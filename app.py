@@ -2928,21 +2928,24 @@ def render_mt5_backtest_engine_view():
             st.rerun()
 
     # Parse current date_from and date_to
+    min_bt_date = date(2015, 1, 1)
     try:
         def_d_from = datetime.fromisoformat(bt_settings.get('date_from', '')).date()
     except Exception:
         def_d_from = today - timedelta(days=180)
+    def_d_from = max(min_bt_date, min(today, def_d_from))
 
     try:
         def_d_to = datetime.fromisoformat(bt_settings.get('date_to', '')).date()
     except Exception:
         def_d_to = today
+    def_d_to = max(min_bt_date, min(today, def_d_to))
 
     dt_col1, dt_col2, dt_col3 = st.columns([1.5, 1.5, 1.5])
     with dt_col1:
-        sel_date_from = st.date_input("From Date:", value=def_d_from, key="bt_date_from_input")
+        sel_date_from = st.date_input("From Date:", value=def_d_from, min_value=min_bt_date, max_value=today, key="bt_date_from_input")
     with dt_col2:
-        sel_date_to = st.date_input("To Date:", value=def_d_to, key="bt_date_to_input")
+        sel_date_to = st.date_input("To Date:", value=def_d_to, min_value=min_bt_date, max_value=today, key="bt_date_to_input")
     with dt_col3:
         raw_bal = float(bt_settings.get('initial_balance', 1000.0))
         sel_initial_bal = st.number_input("💰 Initial Test Balance ($ USD):", min_value=5.0, max_value=10000000.0, value=min(10000000.0, max(5.0, raw_bal)), step=10.0, key="bt_initial_bal_input", help="Set to any test balance (e.g. $10, $20, $100, $1,000, $10,000)")
