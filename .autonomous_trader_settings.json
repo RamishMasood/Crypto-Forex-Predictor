@@ -1,5 +1,5 @@
 {
-  "enabled": true,
+  "enabled": false,
   "selected_symbols": [
     "XAU/USD",
     "BTC/USD"
@@ -16,7 +16,7 @@
     "1m",
     "30m"
   ],
-  "use_dynamic_risk_sizing": true,
+  "use_dynamic_risk_sizing": false,
   "risk_pct": 0.6,
   "micro_risk_pct": 0.6,
   "risk_pct_by_strategy": {
@@ -31,7 +31,7 @@
   "max_open_per_symbol": 1,
   "max_dollar_risk": 200.0,
   "min_pillars_required": 5,
-  "batch_lot_size": 0.01,
+  "batch_lot_size": 0.03,
   "allow_same_tf_trades": false,
   "allow_diff_strat_same_tf": true,
   "breakeven_mode": "tight",

@@ -95,16 +95,16 @@
       }
     },
     "risk_controls": {
-      "use_dynamic_risk_sizing": true,
+      "use_dynamic_risk_sizing": false,
       "risk_per_trade_pct": 0.60,
       "risk_pct_by_strategy": {
         "BOOK_1M_PATS_H2L2_SCALPER": 0.60,
         "BOOK_1M_TURTLE_SOUP_SWEEP": 0.60,
         "TOM_HOUGAARD": 0.75
       },
-      "max_dollar_risk_enabled": false,
-      "max_dollar_risk_usd": 0.0,
-      "fallback_fixed_lot": 0.01,
+      "max_dollar_risk_enabled": true,
+      "max_dollar_risk_usd": 200.0,
+      "fallback_fixed_lot": 0.03,
       "max_open_trades_per_symbol": 1,
       "max_concurrent_positions": 3,
       "max_micro_concurrent": 3,
@@ -209,14 +209,16 @@
       }
     },
     "risk_controls": {
-      "use_dynamic_risk_sizing": true,
+      "use_dynamic_risk_sizing": false,
       "risk_per_trade_pct": 0.60,
       "risk_pct_by_strategy": {
         "BOOK_1M_PATS_H2L2_SCALPER": 0.60,
         "BOOK_1M_TURTLE_SOUP_SWEEP": 0.60,
         "TOM_HOUGAARD": 0.75
       },
-      "max_dollar_risk_usd": 0.0,
+      "max_dollar_risk_enabled": true,
+      "max_dollar_risk_usd": 200.0,
+      "fallback_fixed_lot": 0.03,
       "max_open_trades_per_symbol": 1,
       "max_concurrent_positions": 3,
       "max_micro_concurrent": 3,

@@ -26,8 +26,8 @@ def get_autonomous_default_settings(path: Optional[str] = None) -> Dict[str, Any
     syms = list(auto.get("selected_symbols", ["XAU/USD", "BTC/USD"]))
     tfs = list(auto.get("selected_timeframes", ["1m", "30m"]))
     strats = list(auto.get("active_strategies", ["BOOK_1M_PATS_H2L2_SCALPER", "BOOK_1M_TURTLE_SOUP_SWEEP", "TOM_HOUGAARD"]))
-    max_risk_enabled = bool(risk.get("max_dollar_risk_enabled", False))
-    max_dollar_risk = float(risk.get("max_dollar_risk_usd", 0.0)) if max_risk_enabled else 0.0
+    max_risk_enabled = bool(risk.get("max_dollar_risk_enabled", True))
+    max_dollar_risk = float(risk.get("max_dollar_risk_usd", 200.0)) if max_risk_enabled else 0.0
 
     return {
         "enabled": bool(auto.get("auto_start", False)),
@@ -35,7 +35,7 @@ def get_autonomous_default_settings(path: Optional[str] = None) -> Dict[str, Any
         "manual_selected_symbols": list(syms),
         "timeframes": tfs,
         "manual_timeframes": list(tfs),
-        "use_dynamic_risk_sizing": bool(risk.get("use_dynamic_risk_sizing", True)),
+        "use_dynamic_risk_sizing": bool(risk.get("use_dynamic_risk_sizing", False)),
         "risk_pct": float(risk.get("risk_per_trade_pct", 0.60)),
         "micro_risk_pct": float(risk.get("risk_per_trade_pct", 0.60)),
         "risk_pct_by_strategy": dict(risk.get("risk_pct_by_strategy", {})),
@@ -46,7 +46,7 @@ def get_autonomous_default_settings(path: Optional[str] = None) -> Dict[str, Any
         "max_open_per_symbol": int(risk.get("max_open_trades_per_symbol", 1)),
         "max_dollar_risk": max_dollar_risk,
         "min_pillars_required": 5,
-        "batch_lot_size": float(risk.get("fallback_fixed_lot", 0.01)),
+        "batch_lot_size": float(risk.get("batch_lot_size", risk.get("fallback_fixed_lot", 0.03))),
         "allow_same_tf_trades": False,
         "allow_diff_strat_same_tf": True,
         "breakeven_mode": str(geom.get("breakeven_mode", "tight")),
@@ -92,6 +92,9 @@ def get_backtest_default_settings(path: Optional[str] = None) -> Dict[str, Any]:
     now = datetime.now(timezone.utc)
     start_dt = now - timedelta(days=sim_days)
 
+    max_risk_enabled = bool(risk.get("max_dollar_risk_enabled", True))
+    max_dollar_risk = float(risk.get("max_dollar_risk_usd", 200.0)) if max_risk_enabled else 0.0
+
     return {
         "selected_symbols": list(bt.get("selected_symbols", ["XAU/USD", "BTC/USD"])),
         "timeframes": list(bt.get("selected_timeframes", ["1m", "30m"])),
@@ -103,11 +106,12 @@ def get_backtest_default_settings(path: Optional[str] = None) -> Dict[str, Any]:
         "initial_balance": float(bt.get("initial_balance_usd", 1000.0)),
         "target_trades_per_symbol": 0,
         "scan_delay_mins": 0.25,
-        "batch_lot_size": 0.01,
+        "use_dynamic_risk_sizing": bool(risk.get("use_dynamic_risk_sizing", False)),
+        "batch_lot_size": float(risk.get("batch_lot_size", risk.get("fallback_fixed_lot", 0.03))),
         "max_active_batches": int(risk.get("max_concurrent_positions", 3)),
         "max_micro_concurrent": int(risk.get("max_micro_concurrent", risk.get("max_concurrent_positions", 3))),
         "max_open_per_symbol": int(risk.get("max_open_trades_per_symbol", 1)),
-        "max_dollar_risk": float(risk.get("max_dollar_risk_usd", 0.0)),
+        "max_dollar_risk": max_dollar_risk,
         "min_pillars_required": 5,
         "allow_same_tf_trades": False,
         "allow_diff_strat_same_tf": True,
@@ -160,11 +164,11 @@ def save_current_as_default_presets(
         a["selected_symbols"] = list(auto_settings.get("selected_symbols", a.get("selected_symbols", [])))
         a["selected_timeframes"] = list(auto_settings.get("timeframes", a.get("selected_timeframes", [])))
         r = a.setdefault("risk_controls", {})
+        r["use_dynamic_risk_sizing"] = bool(auto_settings.get("use_dynamic_risk_sizing", False))
         r["risk_per_trade_pct"] = float(auto_settings.get("micro_risk_pct", r.get("risk_per_trade_pct", 0.75)))
         mdr = float(auto_settings.get("max_dollar_risk", 0.0))
         r["max_dollar_risk_enabled"] = mdr > 0.0
-        if mdr > 0.0:
-            r["max_dollar_risk_usd"] = mdr
+        r["max_dollar_risk_usd"] = mdr
         r["fallback_fixed_lot"] = float(auto_settings.get("batch_lot_size", r.get("fallback_fixed_lot", 0.01)))
         r["max_concurrent_positions"] = int(auto_settings.get("max_active_batches", r.get("max_concurrent_positions", 2)))
         r["max_daily_loss_pct"] = float(auto_settings.get("max_daily_loss_pct", r.get("max_daily_loss_pct", 3.0)))
@@ -187,8 +191,12 @@ def save_current_as_default_presets(
         b["selected_symbols"] = list(bt_settings.get("selected_symbols", b.get("selected_symbols", [])))
         b["selected_timeframes"] = list(bt_settings.get("timeframes", b.get("selected_timeframes", [])))
         r = b.setdefault("risk_controls", {})
+        r["use_dynamic_risk_sizing"] = bool(bt_settings.get("use_dynamic_risk_sizing", False))
         r["risk_per_trade_pct"] = float(bt_settings.get("micro_risk_pct", r.get("risk_per_trade_pct", 0.75)))
-        r["max_dollar_risk_usd"] = float(bt_settings.get("max_dollar_risk", r.get("max_dollar_risk_usd", 10.0)))
+        b_mdr = float(bt_settings.get("max_dollar_risk", r.get("max_dollar_risk_usd", 200.0)))
+        r["max_dollar_risk_enabled"] = b_mdr > 0.0
+        r["max_dollar_risk_usd"] = b_mdr
+        r["fallback_fixed_lot"] = float(bt_settings.get("batch_lot_size", r.get("fallback_fixed_lot", 0.03)))
         r["max_concurrent_positions"] = int(bt_settings.get("max_active_batches", r.get("max_concurrent_positions", 2)))
         r["max_daily_loss_pct"] = float(bt_settings.get("max_daily_loss_pct", r.get("max_daily_loss_pct", 3.0)))
         f = b.setdefault("high_probability_filters", {})

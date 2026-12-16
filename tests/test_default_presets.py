@@ -49,6 +49,7 @@ class TestDefaultEnginePresets(unittest.TestCase):
 
         expected_strats = ["BOOK_1M_PATS_H2L2_SCALPER", "BOOK_1M_TURTLE_SOUP_SWEEP", "TOM_HOUGAARD"]
         self.assertFalse(a["enabled"])
+        self.assertFalse(a["use_dynamic_risk_sizing"])
         self.assertEqual(a["active_strategies"], expected_strats)
         self.assertEqual(a["selected_symbols"], ["XAU/USD", "BTC/USD"])
         self.assertEqual(a["timeframes"], ["1m", "30m"])
@@ -56,7 +57,8 @@ class TestDefaultEnginePresets(unittest.TestCase):
         self.assertEqual(a["risk_pct_by_strategy"]["TOM_HOUGAARD"], 0.75)
         self.assertEqual(a["max_daily_loss_pct"], 3.0)
         self.assertTrue(a["enforce_daily_cb_all_strategies"])
-        self.assertEqual(a["max_dollar_risk"], 0.0)
+        self.assertEqual(a["max_dollar_risk"], 200.0)
+        self.assertEqual(a["batch_lot_size"], 0.03)
         self.assertEqual(a["max_open_per_symbol"], 1)
         self.assertEqual((a["tp1_booking_pct"], a["tp2_booking_pct"], a["tp3_booking_pct"]), (65.0, 20.0, 15.0))
         self.assertFalse(a["htf_filter_enabled"])
@@ -65,10 +67,13 @@ class TestDefaultEnginePresets(unittest.TestCase):
         self.assertTrue(a["symbol_strategy_overrides"]["XAU/USD::BOOK_1M_PATS_H2L2_SCALPER"]["pats_vol_regime_enabled"])
         self.assertEqual(a["symbol_strategy_overrides"]["BTC/USD::BOOK_1M_TURTLE_SOUP_SWEEP"]["max_hold_bars"], 25)
 
+        self.assertFalse(b["use_dynamic_risk_sizing"])
         self.assertEqual(b["active_strategies"], expected_strats)
         self.assertEqual(b["selected_symbols"], ["XAU/USD", "BTC/USD"])
         self.assertEqual(b["timeframes"], ["1m", "30m"])
         self.assertEqual(b["initial_balance"], 1000.0)
+        self.assertEqual(b["max_dollar_risk"], 200.0)
+        self.assertEqual(b["batch_lot_size"], 0.03)
         self.assertEqual(b["micro_risk_pct"], 0.60)
         self.assertEqual(b["risk_pct_by_strategy"]["TOM_HOUGAARD"], 0.75)
         self.assertEqual(b["max_daily_loss_pct"], 3.0)
@@ -82,7 +87,7 @@ class TestDefaultEnginePresets(unittest.TestCase):
     def test_autonomous_max_dollar_risk_zero_and_pillar_bypass(self):
         with open(os.path.join(ROOT_DIR, "src", "engine", "autonomous_manager.py"), "r", encoding="utf-8") as f:
             src = f.read()
-        self.assertIn("if max_dollar_risk > 0 and actual_risk_usd > max_dollar_risk:", src)
+        self.assertIn("if max_dollar_risk > 0 and actual_risk_usd > (max_dollar_risk + 1e-4):", src)
         self.assertIn("is_default_eligible = (p_cnt >= min(active_min_pillars, total_req))", src)
         self.assertIn("if strat_key == 'DEFAULT':", src)
 
@@ -266,7 +271,7 @@ class TestDefaultEnginePresets(unittest.TestCase):
                     "timeframes": ["5m"],
                     "manual_timeframes": ["5m"],
                     "active_strategies": ["SESSION_MICRO_ORB_BREAKOUT"],
-                    "max_dollar_risk": 200.0,
+                    "max_dollar_risk": 50.0,
                     "breakeven_mode": "tight",
                     "smart_solution_enabled": True,
                     "tp1_booking_pct": 60.0,
@@ -335,7 +340,7 @@ frag()
                 at.run()
                 self.assertEqual(at.session_state["auto_widget_nonce"], 0)
                 self.assertEqual(at.multiselect(key="auto_cfg_active_strategies_ms_0").value, ["SESSION_MICRO_ORB_BREAKOUT"])
-                self.assertEqual(at.number_input(key="auto_cfg_max_risk_usd_0").value, 200.0)
+                self.assertEqual(at.number_input(key="auto_cfg_max_risk_usd_0").value, 50.0)
 
                 # Click Reset inside @st.fragment -> forces nonce increment & full app rerun
                 at.button(key="btn_reset_defaults_auto").click().run()
@@ -347,7 +352,7 @@ frag()
                     at.multiselect(key="auto_cfg_active_strategies_ms_1").value,
                     ["BOOK_1M_PATS_H2L2_SCALPER", "BOOK_1M_TURTLE_SOUP_SWEEP", "TOM_HOUGAARD"],
                 )
-                self.assertEqual(at.number_input(key="auto_cfg_max_risk_usd_1").value, 0.0)
+                self.assertEqual(at.number_input(key="auto_cfg_max_risk_usd_1").value, 200.0)
                 self.assertEqual(at.number_input(key="auto_cfg_tp1_booking_pct_1").value, 65.0)
                 self.assertEqual(len(at.toast), 0)
                 self.assertFalse(at.session_state["_last_changed"])
@@ -361,10 +366,92 @@ frag()
                 self.assertEqual(saved["selected_symbols"], ["XAU/USD", "BTC/USD"])
                 self.assertEqual(saved["timeframes"], ["1m", "30m"])
                 self.assertEqual(saved["active_strategies"], ["BOOK_1M_PATS_H2L2_SCALPER", "BOOK_1M_TURTLE_SOUP_SWEEP", "TOM_HOUGAARD"])
-                self.assertEqual(saved["max_dollar_risk"], 0.0)
+                self.assertEqual(saved["max_dollar_risk"], 200.0)
+                self.assertFalse(saved["use_dynamic_risk_sizing"])
                 self.assertFalse(saved["enabled"])
         finally:
             am_mod.SETTINGS_FILE = orig_settings_file
+
+    def test_batch_lot_auto_scale_and_single_tp_parity(self):
+        # 1. Backtest compute_batch_lot_split keeps 100% single-TP volume intact (never splits 0.01 to tp2)
+        self.assertEqual(
+            MT5BacktestEngine.compute_batch_lot_split(0.40, vol_min=0.01, vol_step=0.01, booking_pcts=(100.0, 0.0, 0.0)),
+            (0.40, 0.0, 0.0),
+        )
+        # 2. MT5TradeExecutor.calculate_lot_and_risk scales down accurately with volume_step flooring and returns vol_min/vol_step
+        from unittest.mock import MagicMock
+        from src.engine.mt5_executor import MT5TradeExecutor
+        ex = MT5TradeExecutor.__new__(MT5TradeExecutor)
+        ex.get_symbol_trade_specs = MagicMock(return_value={
+            "contract_size": 100.0,
+            "volume_min": 0.01,
+            "volume_step": 0.01,
+            "volume_max": 100.0,
+            "point": 0.01,
+            "digits": 2,
+            "trade_tick_size": 0.01,
+            "trade_tick_value": 1.0,
+        })
+        # Case A: 1.0 lot requested, SL = $5.00 on Gold (1.0 lot risk = $500) -> $200 cap auto-scales to 0.40 lot
+        res_500 = ex.calculate_lot_and_risk(
+            broker_symbol="XAUUSDm", balance_usd=1000.0, entry_price=2650.0, stop_loss_price=2645.0,
+            risk_pct=0.60, tp1_pct=100.0, tp2_pct=0.0, tp3_pct=0.0,
+            tp1_price=2655.0, tp2_price=2655.0, tp3_price=2655.0, total_volume_lots=0.40,
+        )
+        self.assertEqual(res_500["total_lots"], 0.40)
+        self.assertAlmostEqual(res_500["actual_risk_usd"], 200.0, places=2)
+        self.assertEqual(res_500["lot_split"]["tp1_lots"], 0.40)
+        self.assertEqual(res_500["lot_split"]["tp2_lots"], 0.0)
+        # Case B: 1.0 lot requested, SL = $1.20 on Gold (1.0 lot risk = $120 <= $200) -> keeps full 1.00 lot
+        res_120 = ex.calculate_lot_and_risk(
+            broker_symbol="XAUUSDm", balance_usd=1000.0, entry_price=2650.0, stop_loss_price=2648.80,
+            risk_pct=0.60, tp1_pct=100.0, tp2_pct=0.0, tp3_pct=0.0,
+            tp1_price=2652.0, tp2_price=2652.0, tp3_price=2652.0, total_volume_lots=1.00,
+        )
+        self.assertEqual(res_120["total_lots"], 1.00)
+        self.assertAlmostEqual(res_120["actual_risk_usd"], 120.0, places=2)
+
+    def test_missing_1m_history_populates_data_warnings(self):
+        import pandas as pd
+        from datetime import datetime, timezone
+        eng = MT5BacktestEngine()
+        df_30m = pd.DataFrame({
+            "timestamp": pd.date_range("2025-10-01", periods=100, freq="30min", tz="UTC"),
+            "open": [2600.0] * 100,
+            "high": [2602.0] * 100,
+            "low": [2598.0] * 100,
+            "close": [2601.0] * 100,
+            "volume": [100.0] * 100,
+            "spread": [20.0] * 100,
+            "spread_price": [0.20] * 100,
+            "atr": [2.0] * 100,
+        })
+        def _fake_fetch(sym, tf, d0, d1):
+            if tf == "1m":
+                return None, sym.replace("/", "") + "m", 0.20
+            return df_30m.copy(), sym.replace("/", "") + "m", 0.20
+        with patch.object(MT5BacktestEngine, "fetch_mt5_data", side_effect=_fake_fetch), \
+             patch.object(MT5BacktestEngine, "probe_mt5_earliest_timestamp", return_value=datetime(2026, 9, 6, 22, 33, tzinfo=timezone.utc)), \
+             patch("src.engine.backtest_engine.MT5BacktestEngine.save_results"):
+            res = eng.run_backtest(settings={
+                "selected_symbols": ["XAU/USD", "BTC/USD"],
+                "timeframes": ["1m", "30m"],
+                "active_strategies": ["BOOK_1M_PATS_H2L2_SCALPER", "BOOK_1M_TURTLE_SOUP_SWEEP", "TOM_HOUGAARD"],
+                "strategy_pair_whitelist": {
+                    "BOOK_1M_PATS_H2L2_SCALPER": [["XAU/USD", "1m"]],
+                    "BOOK_1M_TURTLE_SOUP_SWEEP": [["BTC/USD", "1m"]],
+                    "TOM_HOUGAARD": [["BTC/USD", "30m"], ["XAU/USD", "30m"]],
+                },
+                "date_from": "2025-10-01",
+                "date_to": "2025-11-30",
+                "batch_lot_size": 1.0,
+                "max_dollar_risk": 200.0,
+            })
+        self.assertGreaterEqual(len(res.get("data_warnings", [])), 2)
+        msgs = " ".join(w["message"] for w in res["data_warnings"])
+        self.assertIn("2026-09-06 22:33 UTC", msgs)
+        with open(os.path.join(ROOT_DIR, "app.py"), "r", encoding="utf-8") as f:
+            self.assertIn("data_warnings", f.read())
 
 
 if __name__ == "__main__":

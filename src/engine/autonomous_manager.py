@@ -3279,7 +3279,7 @@ class AutonomousTraderEngine:
                 eff_risk_pct = float(settings['micro_risk_pct'])
             else:
                 eff_risk_pct = float(risk_pct)
-            use_dyn_sizing = bool(settings.get('use_dynamic_risk_sizing', (strategy_used in MICRO_SCALP_KEYS or strategy_used in risk_pct_map)))
+            use_dyn_sizing = bool(settings.get('use_dynamic_risk_sizing', False))
             active_lot_size = None if (use_dyn_sizing and eff_risk_pct > 0) else (batch_lot_size if (batch_lot_size is not None and batch_lot_size > 0) else float(settings.get('batch_lot_size', 0.03)))
             lot_sizing = self.executor.calculate_lot_and_risk(
                 broker_symbol=broker_sym,
@@ -3304,14 +3304,18 @@ class AutonomousTraderEngine:
             if is_auto_adjusted:
                 logger.info(f"Auto-adjusted lot size for {symbol} ({broker_sym}) to broker minimum: {total_lots} lots (requested: {active_lot_size})")
 
-            # 4. Check Dollar Risk Cap (Requirement 9 & Dynamic Lot Scaling)
-            if max_dollar_risk > 0 and actual_risk_usd > max_dollar_risk:
-                # Attempt to scale down lot size to fit strictly within max_dollar_risk cap
+            # 4. Check Dollar Risk Cap (Batch Lot + Max Risk Cap Auto-Scale Mode)
+            if max_dollar_risk > 0 and actual_risk_usd > (max_dollar_risk + 1e-4):
+                # Attempt to scale down lot size strictly to broker volume_step so actual SL risk <= max_dollar_risk
                 if total_lots > 0 and actual_risk_usd > 0:
+                    import math
                     risk_per_unit_lot = actual_risk_usd / total_lots
                     allowed_lots = max_dollar_risk / risk_per_unit_lot
-                    scaled_lots = max(0.01, round(int(allowed_lots / 0.01) * 0.01, 2))
-                    if scaled_lots < (active_lot_size or total_lots):
+                    sym_vol_min = float(lot_sizing.get('vol_min', 0.01) or 0.01)
+                    sym_vol_step = float(lot_sizing.get('vol_step', 0.01) or 0.01)
+                    scaled_steps = math.floor((allowed_lots + 1e-9) / sym_vol_step)
+                    scaled_lots = max(sym_vol_min, round(scaled_steps * sym_vol_step, 4))
+                    if scaled_lots < ((active_lot_size or total_lots) - 1e-9):
                         recalc = self.executor.calculate_lot_and_risk(
                             broker_symbol=broker_sym,
                             balance_usd=balance_usd,
@@ -3327,7 +3331,7 @@ class AutonomousTraderEngine:
                             total_volume_lots=scaled_lots
                         )
                         recalc_risk = float(recalc.get('actual_risk_usd', 0.0))
-                        if recalc_risk <= max_dollar_risk and recalc.get('total_lots', 0.0) > 0:
+                        if recalc_risk <= (max_dollar_risk + 1e-4) and recalc.get('total_lots', 0.0) > 0:
                             lot_sizing = recalc
                             actual_risk_usd = recalc_risk
                             lot_split = recalc.get('lot_split', {})
@@ -3335,7 +3339,7 @@ class AutonomousTraderEngine:
                             active_lot_size = scaled_lots
                             logger.info(f"Scaled lot size to {scaled_lots} to strictly honor Max Dollar Risk cap (${actual_risk_usd:.2f} <= ${max_dollar_risk:.2f})")
 
-            if max_dollar_risk > 0 and actual_risk_usd > max_dollar_risk:
+            if max_dollar_risk > 0 and actual_risk_usd > (max_dollar_risk + 1e-4):
                 msg = f"RISK FILTER TRIGGERED: Setup on {symbol} ({tf}) has risk of ${actual_risk_usd:.2f}, exceeding max cap of ${max_dollar_risk:.2f}. Trade safely SKIPPED."
                 logger.warning(msg)
                 self._append_activity_log({

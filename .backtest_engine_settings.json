@@ -63,20 +63,21 @@
       ]
     }
   },
-  "date_from": "2026-10-18",
-  "date_to": "2026-12-17",
+  "date_from": "2026-10-22",
+  "date_to": "2026-12-16",
   "initial_balance": 1000.0,
   "target_trades_per_symbol": 0,
   "scan_delay_mins": 0.25,
-  "batch_lot_size": 0.01,
-  "max_active_batches": 7,
+  "use_dynamic_risk_sizing": false,
+  "batch_lot_size": 0.03,
+  "max_active_batches": 3,
   "max_micro_concurrent": 3,
   "max_open_per_symbol": 1,
   "max_dollar_risk": 200.0,
   "min_pillars_required": 5,
   "allow_same_tf_trades": false,
   "allow_diff_strat_same_tf": true,
-  "breakeven_mode": "smart_breathing_be",
+  "breakeven_mode": "tight",
   "active_sessions": [
     "London Session",
     "New York Session"

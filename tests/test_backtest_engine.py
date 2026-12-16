@@ -14,6 +14,7 @@ import unittest
 import os
 import sys
 import json
+import time
 from datetime import datetime, timezone, timedelta
 import pandas as pd
 import numpy as np
@@ -33,8 +34,13 @@ class TestMT5BacktestEngine(unittest.TestCase):
         self.live_state_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '.autonomous_trader_state.json'))
         self.initial_live_state_content = None
         if os.path.exists(self.live_state_path):
-            with open(self.live_state_path, 'r', encoding='utf-8') as f:
-                self.initial_live_state_content = f.read()
+            for _ in range(10):
+                try:
+                    with open(self.live_state_path, 'r', encoding='utf-8') as f:
+                        self.initial_live_state_content = f.read()
+                    break
+                except PermissionError:
+                    time.sleep(0.1)
 
         # Capture and protect canonical backtest state file so unit tests never overwrite it
         self.bt_state_path = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '.backtest_engine_state.json'))
@@ -196,13 +202,79 @@ class TestMT5BacktestEngine(unittest.TestCase):
     def test_zero_disturbance_to_autonomous_live_state(self):
         """Ensure that running backtest operations never mutates .autonomous_trader_state.json."""
         if self.initial_live_state_content is not None and os.path.exists(self.live_state_path):
-            with open(self.live_state_path, 'r', encoding='utf-8') as f:
-                current_live_state = f.read()
+            current_live_state = None
+            for _ in range(10):
+                try:
+                    with open(self.live_state_path, 'r', encoding='utf-8') as f:
+                        current_live_state = f.read()
+                    break
+                except PermissionError:
+                    time.sleep(0.1)
             self.assertEqual(
                 self.initial_live_state_content,
                 current_live_state,
                 ".autonomous_trader_state.json was modified by backtesting! Invariant violated."
             )
+
+    def test_batch_lot_auto_scale_max_dollar_risk_end_to_end(self):
+        """When use_dynamic_risk_sizing=False (default), batch_lot_size=1.0 & max_dollar_risk=200.0 must scale to min(1.0, 200/unit_risk) > 0.01."""
+        # Build synthetic 1m Turtle Soup sweep setup with known ATR=1.50 -> TP=3.30, SL=5.445 (~$544.50 per 1.0 lot on XAU) -> 200/544.5 = 0.36 lot!
+        rows = []
+        base_dt = datetime(2026, 10, 15, 13, 0, tzinfo=timezone.utc)
+        for i in range(45):
+            o = 2650.0 + (0.05 if i % 2 == 0 else -0.05)
+            h = o + 0.70
+            l = o - 0.70
+            c = o + 0.10
+            vol = 100.0
+            if i == 10:
+                l = 2647.50  # 20-bar low
+            if i == 30:
+                # Sweep 2647.50: cur_low <= 2647.50 - 0.25*1.5, reclaim close > 2647.50, strong lower wick >= 40%
+                o = 2647.80
+                l = 2646.50
+                h = 2649.00
+                c = 2648.80
+                vol = 300.0
+            if i == 33:
+                h = 2658.00  # Hit TP cleanly
+                c = 2657.00
+            rows.append({
+                "timestamp": base_dt + timedelta(minutes=i),
+                "open": o, "high": h, "low": l, "close": c,
+                "volume": vol, "spread": 15.0, "spread_price": 0.15, "atr": 1.50,
+            })
+        df_1m = pd.DataFrame(rows)
+        df_15m = pd.DataFrame({
+            "timestamp": [base_dt + timedelta(minutes=15 * j) for j in range(20)],
+            "open": [2650.0] * 20, "high": [2652.0] * 20, "low": [2648.0] * 20, "close": [2650.5] * 20,
+            "volume": [1000.0] * 20, "spread": [15.0] * 20, "spread_price": [0.15] * 20, "atr": [2.0] * 20,
+        })
+        res = self.engine.run_backtest(settings={
+            "selected_symbols": ["XAU/USD"],
+            "timeframes": ["1m"],
+            "active_strategies": ["BOOK_1M_TURTLE_SOUP_SWEEP"],
+            "date_from": "2026-10-15",
+            "date_to": "2026-10-16",
+            "initial_balance": 1000.0,
+            "use_dynamic_risk_sizing": False,
+            "batch_lot_size": 1.0,
+            "max_dollar_risk": 200.0,
+            "worst_case_sl_first": True,
+            "preloaded_feeds": {
+                "data_feeds": {"XAU/USD": {"1m": df_1m, "15m": df_15m}},
+                "broker_symbols": {"XAU/USD": "XAUUSDm"},
+                "spread_maps": {"XAU/USD": 0.15},
+            },
+        })
+        batches = res.get("closed_batches", [])
+        self.assertGreaterEqual(len(batches), 1)
+        b0 = batches[0]
+        self.assertGreater(b0["total_lots"], 0.10)
+        self.assertLessEqual(b0["total_lots"], 1.0)
+        self.assertLessEqual(b0["risk_usd"], 200.01)
+        self.assertEqual(b0["lot_tp1"], b0["total_lots"])
+        self.assertEqual(b0["lot_tp2"], 0.0)
 
 
 if __name__ == '__main__':

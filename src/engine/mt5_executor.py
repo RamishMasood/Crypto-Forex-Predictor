@@ -8,6 +8,7 @@ Provides institutional-grade order routing:
 """
 
 import os
+import math
 import time
 import pandas as pd
 from typing import Dict, Any, List, Optional, Tuple
@@ -90,6 +91,18 @@ class MT5TradeExecutor:
             }
         except Exception:
             return None
+
+    def get_symbol_info(self, symbol: str) -> Optional[Dict[str, Any]]:
+        """Resolve an abstract pair (e.g. 'XAU/USD') to its Exness symbol and return live trade specs (spread, point, etc.)."""
+        try:
+            from ..data.forex_feeds import MT5ExnessProvider
+            broker_sym = MT5ExnessProvider().get_exness_symbol(symbol) or symbol.replace('/', '').upper()
+        except Exception:
+            broker_sym = symbol.replace('/', '').upper()
+        specs = self.get_symbol_trade_specs(broker_sym)
+        if specs is None and not broker_sym.endswith(('m', 'c')):
+            specs = self.get_symbol_trade_specs(broker_sym + 'm') or self.get_symbol_trade_specs(broker_sym + 'c')
+        return specs
 
     @staticmethod
     def compute_safe_partial_close_lots(
@@ -245,12 +258,9 @@ class MT5TradeExecutor:
                     auto_adjusted_min = True
                     total_lots = vol_min
                 else:
-                    steps = round(total_volume_lots / vol_step)
+                    # Floor strictly to broker volume_step so scaled lots never exceed a risk cap or break step rules
+                    steps = math.floor((float(total_volume_lots) + 1e-9) / vol_step)
                     total_lots = max(vol_min, min(vol_max, steps * vol_step))
-                # Absolute safeguard: Total lots can never exceed the intended custom size unless clamped to vol_min
-                max_allowed = max(vol_min, float(total_volume_lots))
-                if total_lots > max_allowed + 1e-4:
-                    total_lots = max_allowed
                 total_lots = round(total_lots, 4)
             else:
                 raw_lots = target_risk_usd / risk_per_one_lot
@@ -341,6 +351,8 @@ class MT5TradeExecutor:
             'tp2_pct': tp2_pct,
             'tp3_pct': tp3_pct,
             'auto_adjusted_min': auto_adjusted_min if 'auto_adjusted_min' in locals() else False,
+            'vol_min': round(vol_min, 4),
+            'vol_step': round(vol_step, 4),
             'min_lot_risk_usd': round(min_lot_risk_usd, 2),
             'lot_split': {
                 'tp1_lots': lot1,

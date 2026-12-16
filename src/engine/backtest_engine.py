@@ -24,6 +24,7 @@ Features:
 
 import os
 import sys
+import math
 import json
 import time
 import logging
@@ -717,6 +718,9 @@ class MT5BacktestEngine:
         norm_p3 = p3_pct / norm_sum
 
         total_lots = max(vol_min, round(round(batch_lot_size / vol_step) * vol_step, 4))
+        # Single-target 100% allocation mode (e.g. 1m Book Scalpers: put 100% of total_lots on TP1)
+        if norm_p1 >= 0.999 and norm_p2 <= 0.001 and norm_p3 <= 0.001:
+            return round(total_lots, 4), 0.0, 0.0
         if abs(total_lots - round(3 * vol_min, 4)) < 1e-5:
             if booking_pcts and norm_p1 >= 0.55 and norm_p3 < 0.15:
                 lot1 = round(2 * vol_min, 4)
@@ -787,17 +791,18 @@ class MT5BacktestEngine:
                 date_to = date_to.replace(tzinfo=timezone.utc)
 
             tf_code = MT5_TF_LOOKUP.get(timeframe, 16385)
-            if (date_to - date_from) > timedelta(days=90):
+            chunk_days = 14 if str(timeframe).lower().strip() in ('1m', '3m') else 90
+            if (date_to - date_from) > timedelta(days=chunk_days):
                 all_chunks = []
                 cur_dt = date_from
                 while cur_dt < date_to:
-                    nxt_dt = min(cur_dt + timedelta(days=90), date_to)
+                    nxt_dt = min(cur_dt + timedelta(days=chunk_days), date_to)
                     chunk_rates = mt5.copy_rates_range(broker_sym, tf_code, cur_dt, nxt_dt)
                     if chunk_rates is not None and len(chunk_rates) > 0:
                         all_chunks.append(pd.DataFrame(chunk_rates))
                     cur_dt = nxt_dt
                 if all_chunks:
-                    rates_df = pd.concat(all_chunks, ignore_index=True).drop_duplicates(subset=['time'])
+                    rates_df = pd.concat(all_chunks, ignore_index=True).drop_duplicates(subset=['time']).sort_values('time')
                     rates = rates_df.to_records(index=False)
                 else:
                     rates = mt5.copy_rates_range(broker_sym, tf_code, date_from, date_to)
@@ -840,6 +845,30 @@ class MT5BacktestEngine:
         except Exception as e:
             logger.error(f"Error fetching MT5 data for {symbol} ({timeframe}): {e}")
             return None, None, None
+
+    @classmethod
+    def probe_mt5_earliest_timestamp(cls, symbol: str, timeframe: str) -> Optional[datetime]:
+        """Probe the earliest cached historical bar timestamp on the local MT5 terminal."""
+        try:
+            import MetaTrader5 as mt5
+            if not mt5.initialize():
+                return None
+            from ..data.forex_feeds import MT5ExnessProvider
+            broker_sym = MT5ExnessProvider().get_exness_symbol(symbol)
+            if not broker_sym:
+                return None
+            tf_code = MT5_TF_LOOKUP.get(timeframe, 16385)
+            probe_start = datetime(2020, 1, 1, tzinfo=timezone.utc)
+            probe_end = datetime(2020, 1, 2, tzinfo=timezone.utc)
+            rates = mt5.copy_rates_range(broker_sym, tf_code, probe_start, probe_end)
+            if rates is not None and len(rates) > 0:
+                return pd.to_datetime(int(rates[0]['time']), unit='s', utc=True).to_pydatetime()
+            rates_pos = mt5.copy_rates_from_pos(broker_sym, tf_code, 0, 80000)
+            if rates_pos is not None and len(rates_pos) > 0:
+                return pd.to_datetime(int(rates_pos[0]['time']), unit='s', utc=True).to_pydatetime()
+        except Exception:
+            pass
+        return None
 
     def run_backtest(
         self,
@@ -919,6 +948,7 @@ class MT5BacktestEngine:
             progress_callback(0.05, "Connecting to Exness MT5 and downloading historical price feeds...")
 
         # 1. Ingest Data for all symbols and timeframes
+        data_warnings: List[Dict[str, Any]] = []
         preloaded_feeds = cfg.get('preloaded_feeds')
         if preloaded_feeds:
             data_feeds = preloaded_feeds.get('data_feeds', {})
@@ -928,6 +958,22 @@ class MT5BacktestEngine:
             data_feeds: Dict[str, Dict[str, pd.DataFrame]] = {}
             broker_symbols: Dict[str, str] = {}
             spread_maps: Dict[str, float] = {}
+
+            def _targeted_strats_for_pair(_sym: str, _tf: str) -> List[str]:
+                _tf_l = str(_tf).lower().strip()
+                _sym_c = _sym.upper().replace('/', '')
+                matched = []
+                for _sk in strategies:
+                    if _sk in strategy_pair_whitelist:
+                        _wl = strategy_pair_whitelist[_sk]
+                        if (_sym, _tf_l) in _wl or (_sym_c, _tf_l) in _wl:
+                            matched.append(_sk)
+                    elif _sk in BOOK_1M_SCALPER_KEYS:
+                        if _tf_l == '1m':
+                            matched.append(_sk)
+                    else:
+                        matched.append(_sk)
+                return matched
 
             total_pairs = len(symbols)
             for p_idx, sym in enumerate(symbols):
@@ -939,6 +985,8 @@ class MT5BacktestEngine:
                 data_feeds[sym] = {}
                 for tf in timeframes:
                     df, broker_sym, sp_val = self.fetch_mt5_data(sym, tf, d_from, d_to)
+                    tf_l = str(tf).lower().strip()
+                    targeted = _targeted_strats_for_pair(sym, tf_l)
                     if df is not None and len(df) >= 30:
                         df.attrs['symbol'] = sym
                         data_feeds[sym][tf] = df
@@ -946,13 +994,51 @@ class MT5BacktestEngine:
                             broker_symbols[sym] = broker_sym
                         if sp_val:
                             spread_maps[sym] = sp_val
+                        if tf_l in ('1m', '3m') and targeted:
+                            first_bar_dt = pd.to_datetime(df['timestamp'].iloc[0], utc=True).to_pydatetime()
+                            if first_bar_dt > (d_from + timedelta(days=3)):
+                                earliest_str = first_bar_dt.strftime("%Y-%m-%d %H:%M UTC")
+                                msg = (
+                                    f"{sym} ({tf}): Requested {d_from.strftime('%Y-%m-%d')} -> {d_to.strftime('%Y-%m-%d')}, "
+                                    f"but Exness MT5 {tf} history starts at {earliest_str} ({len(df):,} bars loaded). "
+                                    f"Earlier dates had 0 {tf} bars for {', '.join(targeted)}."
+                                )
+                                logger.warning(f"⚠️ {msg}")
+                                data_warnings.append({
+                                    'symbol': sym, 'timeframe': tf,
+                                    'requested_from': d_from.strftime('%Y-%m-%d'),
+                                    'requested_to': d_to.strftime('%Y-%m-%d'),
+                                    'earliest_available_utc': earliest_str,
+                                    'bars_returned': int(len(df)),
+                                    'affected_strategies': targeted,
+                                    'message': msg,
+                                })
+                    elif targeted:
+                        bars_cnt = 0 if df is None else len(df)
+                        earliest_dt = self.probe_mt5_earliest_timestamp(sym, tf)
+                        earliest_str = earliest_dt.strftime("%Y-%m-%d %H:%M UTC") if earliest_dt else "Unavailable on MT5"
+                        msg = (
+                            f"{sym} ({tf}): 0 usable bars in {d_from.strftime('%Y-%m-%d')} -> {d_to.strftime('%Y-%m-%d')} "
+                            f"(MT5 retains {tf} history starting {earliest_str}). Strategies affected: {', '.join(targeted)} — select a recent window (last 45-55 days) to backtest {tf}."
+                        )
+                        logger.warning(f"⚠️ {msg}")
+                        data_warnings.append({
+                            'symbol': sym, 'timeframe': tf,
+                            'requested_from': d_from.strftime('%Y-%m-%d'),
+                            'requested_to': d_to.strftime('%Y-%m-%d'),
+                            'earliest_available_utc': earliest_str,
+                            'bars_returned': int(bars_cnt),
+                            'affected_strategies': targeted,
+                            'message': msg,
+                        })
 
-                # Auto-fetch/resample auxiliary HTF feeds (5m, 15m, 1h) when 1m strategies are active without preloaded HTFs
+                # Auto-fetch/resample auxiliary HTF feeds (5m, 15m, 1h) with 7-day warmup lookback when 1m strategies are active without preloaded HTFs
                 if '1m' in data_feeds[sym] and any(sk in MICRO_SCALP_KEYS or sk in BOOK_1M_SCALPER_KEYS for sk in strategies):
                     d1_ref = data_feeds[sym]['1m']
+                    aux_d_from = d_from - timedelta(days=7)
                     for aux_tf, res_rule in (('5m', '5min'), ('15m', '15min'), ('1h', '1h')):
                         if aux_tf not in data_feeds[sym]:
-                            aux_df, _, _ = self.fetch_mt5_data(sym, aux_tf, d_from, d_to)
+                            aux_df, _, _ = self.fetch_mt5_data(sym, aux_tf, aux_d_from, d_to)
                             if aux_df is None or len(aux_df) < 30:
                                 try:
                                     _tmp = d1_ref.copy()
@@ -2098,32 +2184,35 @@ class MT5BacktestEngine:
                         # Determine symbol minimum volume (e.g. 0.10 for ETH, 0.01 for others)
                         sym_vol_min = self.compute_symbol_vol_min(sym)
 
-                        # Lot Split (Dynamic Equity Risk Sizing for Micro-Scalp / Explicit Strategy Risk Pct; Customizable for others)
+                        # Lot Sizing: Batch Lot + Max Risk Cap ($) Auto-Scale Mode by default; Dynamic % sizing is opt-in only
                         effective_batch_lot = max(sym_vol_min, batch_lot_size)
                         unit_risk = self.convert_delta_to_usd(sl_dist, sym, cur_close, contract_size, 1.0, latest_prices)
 
+                        use_dynamic_risk_sizing = bool(cfg.get('use_dynamic_risk_sizing', False))
+                        dyn_allowed = use_dynamic_risk_sizing or (dynamic_risk_pct > 0)
                         micro_risk_pct = float(cfg.get('micro_risk_pct', 0.75) if cfg.get('micro_risk_pct') is not None else 0.75)
                         explicit_strat_risk = risk_pct_by_strategy.get(c_strat_key)
                         eff_risk_pct = 0.0
-                        if explicit_strat_risk is not None and float(explicit_strat_risk) > 0:
-                            eff_risk_pct = float(explicit_strat_risk)
-                        elif c_strat_key in MICRO_SCALP_KEYS and micro_risk_pct > 0:
-                            eff_risk_pct = micro_risk_pct
-                        elif dynamic_risk_pct > 0:
-                            eff_risk_pct = dynamic_risk_pct
+                        if dyn_allowed:
+                            if explicit_strat_risk is not None and float(explicit_strat_risk) > 0:
+                                eff_risk_pct = float(explicit_strat_risk)
+                            elif c_strat_key in MICRO_SCALP_KEYS and micro_risk_pct > 0:
+                                eff_risk_pct = micro_risk_pct
+                            elif dynamic_risk_pct > 0:
+                                eff_risk_pct = dynamic_risk_pct
 
-                        if eff_risk_pct > 0 and unit_risk > 0:
+                        if dyn_allowed and eff_risk_pct > 0 and unit_risk > 0:
                             target_risk_usd = max(0.0, balance) * (eff_risk_pct / 100.0)
                             if max_dollar_risk > 0:
                                 target_risk_usd = min(target_risk_usd, max_dollar_risk)
-                            dyn_lots = int((target_risk_usd / unit_risk) / sym_vol_min) * sym_vol_min
+                            dyn_lots = math.floor(((target_risk_usd / unit_risk) + 1e-9) / sym_vol_min) * sym_vol_min
                             effective_batch_lot = max(sym_vol_min, round(dyn_lots, 4))
                         elif max_dollar_risk > 0 and unit_risk > 0:
-                            # Invariant Rule #2: Dollar risk is strictly controlled via lot sizing, NEVER suffocating SL breathing room
+                            # Batch Lot + Max Risk Cap ($) Auto-Scale Mode: min(batch_lot_size, max_dollar_risk / unit_risk) floored to step
                             allowed_lots = max_dollar_risk / unit_risk
                             if effective_batch_lot > allowed_lots:
-                                # Scale down to fit dollar risk cap (round down to vol_step)
-                                effective_batch_lot = max(sym_vol_min, round(int(allowed_lots / sym_vol_min) * sym_vol_min, 4))
+                                scaled_down = math.floor((allowed_lots + 1e-9) / sym_vol_min) * sym_vol_min
+                                effective_batch_lot = max(sym_vol_min, round(scaled_down, 4))
 
                         lot_p1, lot_p2, lot_p3 = self.compute_batch_lot_split(effective_batch_lot, vol_min=sym_vol_min, vol_step=sym_vol_min, booking_pcts=booking_pcts)
                         tot_lots = round(lot_p1 + lot_p2 + lot_p3, 4)
@@ -2132,7 +2221,7 @@ class MT5BacktestEngine:
                         dollar_risk = tot_lots * unit_risk
 
                         # Strict Dollar Risk Cap Enforcement: Never allow trade to exceed user-specified max_dollar_risk
-                        if max_dollar_risk > 0 and dollar_risk > max_dollar_risk:
+                        if max_dollar_risk > 0 and dollar_risk > (max_dollar_risk + 1e-4):
                             continue
 
                         tf_mins_map = {
@@ -2436,6 +2525,7 @@ class MT5BacktestEngine:
         results = {
             'status': 'STOPPED' if self._stop_requested.is_set() else 'COMPLETED',
             'is_synthetic_feed': is_synthetic_feed,
+            'data_warnings': data_warnings,
             'backtest_executed_at': datetime.now(timezone.utc).isoformat(),
             'date_from': d_from.strftime("%Y-%m-%d"),
             'date_to': d_to.strftime("%Y-%m-%d"),

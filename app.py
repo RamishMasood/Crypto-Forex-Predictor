@@ -1648,7 +1648,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 value=float(settings.get('max_dollar_risk', 10.0)),
                 step=1.0,
                 key=f"auto_cfg_max_risk_usd_{_auto_nonce}",
-                help="Total maximum dollar risk cap for the ENTIRE batch (sum of TP1 + TP2 + TP3). If the projected loss at Stop Loss exceeds this cap (e.g. $50.00), the trade will be safely SKIPPED. (Set 0 to disable)."
+                help="Maximum dollar risk cap for the ENTIRE batch. Auto-scales Batch Lot Size down (`min(batch_lot, cap / risk_per_1_lot)`) so SL loss stays within cap; if even broker min lot exceeds this cap, the trade is skipped. (Set 0 for no cap)."
             )
 
         with cfg_c6:
@@ -3062,8 +3062,10 @@ def render_mt5_backtest_engine_view():
                     with open(auto_set_file, 'r', encoding='utf-8') as f:
                         a_cfg = json.load(f)
                     for k in ['selected_symbols', 'timeframes', 'active_strategies', 'strategy_pair_whitelist', 'symbol_strategy_overrides', 'risk_pct_by_strategy', 'target_trades_per_symbol',
-                              'batch_lot_size', 'max_dollar_risk', 'max_active_batches', 'min_pillars_required', 'allow_same_tf_trades',
+                              'use_dynamic_risk_sizing', 'batch_lot_size', 'max_dollar_risk', 'max_active_batches', 'min_pillars_required', 'allow_same_tf_trades',
                               'allow_diff_strat_same_tf', 'breakeven_mode', 'active_sessions', 'htf_filter_enabled', 'smart_solution_enabled',
+                              'worst_case_sl_first', 'max_daily_loss_pct', 'enforce_daily_cb_all_strategies',
+                              'scalp_exit_mode', 'max_hold_bars', 'pats_min_15m_adx', 'pats_vol_regime_enabled', 'pats_vol_regime_mult',
                               'sl_atr_mult', 'tp1_atr_mult', 'tp2_rr_mult', 'tp3_rr_mult',
                               'tp1_booking_pct', 'tp2_booking_pct', 'tp3_booking_pct']:
                         if k in a_cfg:
@@ -3145,7 +3147,7 @@ def render_mt5_backtest_engine_view():
             key="btn_reset_defaults_bt",
             on_click=_on_reset_bt_defaults_clicked,
             use_container_width=True,
-            help="Reloads config/default_engine_presets.json (🏆 XAU + BTC Dual-Speed Sniper: $1,000, 55d, 1m PATS/Turtle 0.60% + 30m Tom Hougaard 0.75%, worst_case_sl_first=True) without deleting saved results.",
+            help="Reloads config/default_engine_presets.json (🏆 XAU + BTC Dual-Speed Sniper: $1,000, 55d, Batch Lot + Max Risk Cap $200 Auto-Scale, worst_case_sl_first=True) without deleting saved results.",
         )
     with bt_rst_c2:
         if st.button("💾 Save Current Settings as Default JSON", key="btn_save_defaults_bt", use_container_width=True, help="Saves current Backtest Engine settings to config/default_engine_presets.json."):
@@ -3273,6 +3275,10 @@ def render_mt5_backtest_engine_view():
             bt_settings['active_strategies'] = micro_s
             bt_settings['timeframes'] = ["1m", "3m", "5m"]
             bt_settings['strategy_pair_whitelist'] = {}
+            min_1m_from = (today - timedelta(days=55)).isoformat()
+            if str(bt_settings.get('date_from', '')) < min_1m_from:
+                bt_settings['date_from'] = min_1m_from
+                bt_settings['date_to'] = today.isoformat()
             bt_engine.save_settings(bt_settings)
             bt_engine.settings = bt_engine.load_settings()
             _trigger_bt_settings_remount()
@@ -3303,6 +3309,10 @@ def render_mt5_backtest_engine_view():
             bt_settings['tp2_booking_pct'] = 0.0
             bt_settings['tp3_booking_pct'] = 0.0
             bt_settings['strategy_pair_whitelist'] = {}
+            min_1m_from = (today - timedelta(days=55)).isoformat()
+            if str(bt_settings.get('date_from', '')) < min_1m_from:
+                bt_settings['date_from'] = min_1m_from
+                bt_settings['date_to'] = today.isoformat()
             bt_engine.save_settings(bt_settings)
             bt_engine.settings = bt_engine.load_settings()
             _trigger_bt_settings_remount()
@@ -3316,6 +3326,10 @@ def render_mt5_backtest_engine_view():
             bt_settings['tp2_booking_pct'] = 0.0
             bt_settings['tp3_booking_pct'] = 0.0
             bt_settings['strategy_pair_whitelist'] = {}
+            min_1m_from = (today - timedelta(days=55)).isoformat()
+            if str(bt_settings.get('date_from', '')) < min_1m_from:
+                bt_settings['date_from'] = min_1m_from
+                bt_settings['date_to'] = today.isoformat()
             bt_engine.save_settings(bt_settings)
             bt_engine.settings = bt_engine.load_settings()
             _trigger_bt_settings_remount()
@@ -3330,6 +3344,10 @@ def render_mt5_backtest_engine_view():
             bt_settings['max_dollar_risk'] = 15.0
             bt_settings['max_daily_loss_pct'] = 3.0
             bt_settings['strategy_pair_whitelist'] = {}
+            min_1m_from = (today - timedelta(days=55)).isoformat()
+            if str(bt_settings.get('date_from', '')) < min_1m_from:
+                bt_settings['date_from'] = min_1m_from
+                bt_settings['date_to'] = today.isoformat()
             bt_engine.save_settings(bt_settings)
             bt_engine.settings = bt_engine.load_settings()
             _trigger_bt_settings_remount()
@@ -3343,6 +3361,10 @@ def render_mt5_backtest_engine_view():
             bt_settings['tp2_booking_pct'] = 0.0
             bt_settings['tp3_booking_pct'] = 0.0
             bt_settings['strategy_pair_whitelist'] = {}
+            min_1m_from = (today - timedelta(days=55)).isoformat()
+            if str(bt_settings.get('date_from', '')) < min_1m_from:
+                bt_settings['date_from'] = min_1m_from
+                bt_settings['date_to'] = today.isoformat()
             bt_engine.save_settings(bt_settings)
             bt_engine.settings = bt_engine.load_settings()
             _trigger_bt_settings_remount()
@@ -3662,6 +3684,11 @@ def render_mt5_backtest_engine_view():
 
     if res.get('is_synthetic_feed'):
         st.warning("⚠️ **Notice: Synthetic Fallback Data Active.** MetaTrader 5 terminal was offline or returned empty history during this run. Results were simulated on synthetic calibrated test feeds for pipeline verification.")
+
+    for _dw in (res.get('data_warnings') or []):
+        _dw_msg = _dw.get('message') if isinstance(_dw, dict) else str(_dw)
+        if _dw_msg:
+            st.warning(f"⚠️ **MT5 Data Retention Warning:** {_dw_msg}")
 
     # ── Top-Level Weekend Exclusion Filter ──
     flt_col1, flt_col2 = st.columns([3, 1])
