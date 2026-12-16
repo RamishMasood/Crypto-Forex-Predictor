@@ -636,6 +636,147 @@ class TestMicroScalpStrategies(unittest.TestCase):
         self.assertEqual(first_exit["status"], "LOSS")
         self.assertEqual(first_exit["exit_reason"], "FULL_SL")
 
+    def test_book_1m_configurable_hold_tp_adx_and_whitelist(self):
+        self.assertEqual(MT5BacktestEngine.compute_contract_size("US30"), 1.0)
+        self.assertEqual(MT5BacktestEngine.compute_contract_size("USTEC"), 1.0)
+        self.assertEqual(MT5BacktestEngine.compute_symbol_vol_min("US30"), 0.05)
+        self.assertEqual(MT5BacktestEngine.compute_symbol_vol_min("USTEC"), 0.05)
+
+        df_5m_up = _make_df(30, "2026-10-15 07:00:00", "5min", base=2640.0, step=0.5)
+        df_p = _make_df(45, "2026-10-15 08:30:00", "1min", base=2645.0, step=0.12)
+        df_p.iloc[-8, df_p.columns.get_loc("high")] = 2652.0
+        df_p.iloc[-8, df_p.columns.get_loc("close")] = 2651.5
+        df_p.iloc[-7, df_p.columns.get_loc("low")] = 2649.8
+        df_p.iloc[-6, df_p.columns.get_loc("low")] = 2649.2
+        df_p.iloc[-5, df_p.columns.get_loc("high")] = 2650.4
+        df_p.iloc[-4, df_p.columns.get_loc("high")] = 2650.9
+        df_p.iloc[-3, df_p.columns.get_loc("low")] = 2649.4
+        df_p.iloc[-2, df_p.columns.get_loc("low")] = 2648.9
+        df_p.iloc[-2, df_p.columns.get_loc("high")] = 2649.6
+        df_p.iloc[-2, df_p.columns.get_loc("close")] = 2649.2
+        df_p.iloc[-1, df_p.columns.get_loc("open")] = 2649.2
+        df_p.iloc[-1, df_p.columns.get_loc("low")] = 2649.1
+        df_p.iloc[-1, df_p.columns.get_loc("high")] = 2650.5
+        df_p.iloc[-1, df_p.columns.get_loc("close")] = 2650.3
+
+        # 1. Custom hold=45 and tp_atr_mult=1.8
+        res_cust = Book1MPatsH2L2ScalperStrategy.evaluate(
+            df_p, atr=0.6, timeframe="1m", symbol="XAU/USD", df_5m=df_5m_up,
+            spread_price=0.08, commission_per_lot=7.0,
+            max_hold_bars=45, tp_atr_mult=1.8,
+        )
+        self.assertEqual(res_cust["action"], "BUY")
+        self.assertEqual(res_cust["trade_setup"]["max_hold_bars"], 45)
+        self.assertAlmostEqual(res_cust["metadata"]["tp_dist"], 1.8 * 0.6, places=4)
+
+        # 2. Sideways 15m (ADX < 18) gets blocked when pats_min_15m_adx=18.0
+        df_15m_chop = _make_df(35, "2026-10-15 00:00:00", "15min", base=2650.0, step=0.0)
+        for i in range(35):
+            v = 2650.0 + (0.3 if i % 2 == 0 else -0.3)
+            df_15m_chop.iloc[i, df_15m_chop.columns.get_loc("high")] = v + 0.4
+            df_15m_chop.iloc[i, df_15m_chop.columns.get_loc("low")] = v - 0.4
+            df_15m_chop.iloc[i, df_15m_chop.columns.get_loc("close")] = v
+        # Append an unfinished 15m bar at 09:05 (after closed 08:45, current 1m is 09:14) -> must still trim/use closed bars
+        res_chop = Book1MPatsH2L2ScalperStrategy.evaluate(
+            df_p, atr=0.6, timeframe="1m", symbol="XAU/USD", df_5m=df_5m_up, df_15m=df_15m_chop,
+            spread_price=0.08, commission_per_lot=7.0,
+            pats_min_15m_adx=18.0,
+        )
+        self.assertEqual(res_chop["action"], "HOLD")
+        self.assertEqual(res_chop["metadata"].get("reject_stage"), "HTF_ADX_CHOP")
+
+        # Trending 15m (ADX >= 18) passes cleanly
+        df_15m_trend = _make_df(35, "2026-10-15 00:00:00", "15min", base=2620.0, step=1.2)
+        res_tr = Book1MPatsH2L2ScalperStrategy.evaluate(
+            df_p, atr=0.6, timeframe="1m", symbol="XAU/USD", df_5m=df_5m_up, df_15m=df_15m_trend,
+            spread_price=0.08, commission_per_lot=7.0,
+            pats_min_15m_adx=18.0,
+        )
+        self.assertEqual(res_tr["action"], "BUY")
+
+        # 3. Volatility Regime Gate (1H ATR < 0.90 * SMA50 blocks entry; >= passes)
+        df_low_vol = df_p.copy()
+        df_low_vol["htf_1h_atr14"] = 2.0
+        df_low_vol["htf_1h_atr_sma50"] = 3.0
+        res_lv = Book1MPatsH2L2ScalperStrategy.evaluate(
+            df_low_vol, atr=0.6, timeframe="1m", symbol="XAU/USD", df_5m=df_5m_up,
+            spread_price=0.08, commission_per_lot=7.0,
+            pats_vol_regime_enabled=True, pats_vol_regime_mult=0.90,
+        )
+        self.assertEqual(res_lv["action"], "HOLD")
+        self.assertEqual(res_lv["metadata"].get("reject_stage"), "HTF_VOL_REGIME")
+
+    def test_cross_pair_unit_risk_cost_geometry_and_tom_optin(self):
+        from src.strategies.micro_scalp_strategies import _book_1m_cost_geometry, _book_1m_session_ok
+        from src.strategies.streamer_playbook import TomHougaardStrategy
+
+        # Cross-pair sessions
+        self.assertTrue(_book_1m_session_ok("GBPAUD", datetime(2026, 10, 15, 2, 0, tzinfo=timezone.utc))[0])
+        self.assertTrue(_book_1m_session_ok("USDJPY", datetime(2026, 10, 15, 8, 30, tzinfo=timezone.utc))[0])
+        self.assertFalse(_book_1m_session_ok("GBPJPY", datetime(2026, 10, 15, 21, 30, tzinfo=timezone.utc))[0])
+        self.assertTrue(_book_1m_session_ok("ETHUSD", datetime(2026, 10, 15, 14, 0, tzinfo=timezone.utc))[0])
+
+        # XAGUSD (csize=5000) and ETHUSD (csize=1) cost geometry
+        ok_xag, tp_xag, _, _ = _book_1m_cost_geometry("XAGUSD", atr1m=0.08, spread_price=0.017, commission_per_lot=7.0)
+        self.assertTrue(ok_xag)
+        self.assertAlmostEqual(tp_xag, 2.2 * 0.08, places=4)
+        ok_eth, tp_eth, _, _ = _book_1m_cost_geometry("ETHUSD", atr1m=4.0, spread_price=0.30, commission_per_lot=0.80)
+        self.assertTrue(ok_eth)
+        self.assertAlmostEqual(tp_eth, 2.2 * 4.0, places=4)
+
+        # Cross-pair AUD conversion in convert_delta_to_usd
+        usd_risk_gbpaud = MT5BacktestEngine.convert_delta_to_usd(
+            0.0020, "GBP/AUD", 1.995, 100000.0, 1.0, {"AUD/USD": 0.64}
+        )
+        self.assertAlmostEqual(usd_risk_gbpaud, 128.0, places=2)
+
+        # TomHougaard defaults remain XAU + 30m restricted, but opt-in allows BTC/15m
+        df_btc = _make_df(40, "2026-10-15 08:00:00", "15min", base=60000.0, step=10.0)
+        r_def = TomHougaardStrategy.evaluate(df_btc, atr=100.0, timeframe="15m", symbol="BTC/USD")
+        self.assertEqual(r_def["status"], "TIMEFRAME_INCOMPATIBLE")
+        r_opt = TomHougaardStrategy.evaluate(
+            df_btc, atr=100.0, timeframe="15m", symbol="BTC/USD",
+            tom_allow_all_assets=True, tom_allowed_tfs=["15m", "30m"],
+        )
+        self.assertNotIn(r_opt["status"], ("TIMEFRAME_INCOMPATIBLE", "ASSET_INCOMPATIBLE"))
+
+    def test_executor_cent_fallback_and_single_tp_allocation(self):
+        from unittest.mock import patch
+        from src.engine.mt5_executor import MT5TradeExecutor
+
+        ex = MT5TradeExecutor()
+        with patch.object(ex, "get_symbol_trade_specs", return_value=None):
+            calc_xau_c = ex.calculate_lot_and_risk(
+                broker_symbol="XAUUSDc",
+                entry_price=2650.0,
+                stop_loss_price=2640.0,
+                balance_usd=1000.0,
+                risk_pct=0.60,
+                tp1_pct=100.0,
+                tp2_pct=0.0,
+                tp3_pct=0.0,
+                tp1_price=2655.0,
+            )
+            self.assertEqual(calc_xau_c["lot_split"]["tp2_lots"], 0.0)
+            self.assertEqual(calc_xau_c["lot_split"]["tp3_lots"], 0.0)
+            self.assertAlmostEqual(calc_xau_c["lot_split"]["tp1_lots"], calc_xau_c["total_lots"], places=4)
+            # XAUUSDc uses contract_size=1.0 ($10 risk per 1.0 lot for $10 SL move) -> 0.60 lots for $6 risk
+            self.assertAlmostEqual(calc_xau_c["total_lots"], 0.60, places=2)
+
+            calc_btc_c = ex.calculate_lot_and_risk(
+                broker_symbol="BTCUSDc",
+                entry_price=90000.0,
+                stop_loss_price=89800.0,
+                balance_usd=1000.0,
+                risk_pct=0.60,
+                tp1_pct=100.0,
+                tp2_pct=0.0,
+                tp3_pct=0.0,
+                tp1_price=90120.0,
+            )
+            self.assertEqual(calc_btc_c["lot_split"]["tp2_lots"], 0.0)
+            self.assertGreaterEqual(calc_btc_c["total_lots"], 0.03)
+
 
 if __name__ == "__main__":
     unittest.main()

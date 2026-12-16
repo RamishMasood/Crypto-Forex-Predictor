@@ -1,22 +1,33 @@
 {
-  "enabled": false,
+  "enabled": true,
   "selected_symbols": [
-    "XAU/USD"
+    "XAU/USD",
+    "BTC/USD"
   ],
   "manual_selected_symbols": [
-    "XAU/USD"
+    "XAU/USD",
+    "BTC/USD"
   ],
   "timeframes": [
-    "5m"
+    "1m",
+    "30m"
   ],
   "manual_timeframes": [
-    "5m"
+    "1m",
+    "30m"
   ],
-  "risk_pct": 0.75,
-  "micro_risk_pct": 0.75,
+  "use_dynamic_risk_sizing": true,
+  "risk_pct": 0.6,
+  "micro_risk_pct": 0.6,
+  "risk_pct_by_strategy": {
+    "BOOK_1M_PATS_H2L2_SCALPER": 0.6,
+    "BOOK_1M_TURTLE_SOUP_SWEEP": 0.6,
+    "TOM_HOUGAARD": 0.75
+  },
   "scan_interval_sec": 15,
   "target_trades_per_symbol": 0,
   "max_active_batches": 3,
+  "max_micro_concurrent": 3,
   "max_open_per_symbol": 1,
   "max_dollar_risk": 200.0,
   "min_pillars_required": 5,
@@ -30,19 +41,82 @@
   ],
   "htf_filter_enabled": false,
   "recommended_mode": false,
-  "active_strategy_mode": "SESSION_MICRO_ORB_BREAKOUT",
+  "active_strategy_mode": "BOOK_1M_PATS_H2L2_SCALPER",
   "active_strategies": [
-    "SESSION_MICRO_ORB_BREAKOUT"
+    "BOOK_1M_PATS_H2L2_SCALPER",
+    "BOOK_1M_TURTLE_SOUP_SWEEP",
+    "TOM_HOUGAARD"
   ],
+  "strategy_pair_whitelist": {
+    "BOOK_1M_PATS_H2L2_SCALPER": [
+      [
+        "XAU/USD",
+        "1m"
+      ]
+    ],
+    "BOOK_1M_TURTLE_SOUP_SWEEP": [
+      [
+        "BTC/USD",
+        "1m"
+      ]
+    ],
+    "TOM_HOUGAARD": [
+      [
+        "BTC/USD",
+        "30m"
+      ],
+      [
+        "XAU/USD",
+        "30m"
+      ]
+    ]
+  },
+  "symbol_strategy_overrides": {
+    "XAU/USD::BOOK_1M_PATS_H2L2_SCALPER": {
+      "scalp_exit_mode": "PATS_HIGH_WR",
+      "max_hold_bars": 30,
+      "tp_atr_mult": 2.2,
+      "pats_min_15m_adx": 20.0,
+      "pats_vol_regime_enabled": true,
+      "pats_vol_regime_mult": 0.9
+    },
+    "BTC/USD::BOOK_1M_TURTLE_SOUP_SWEEP": {
+      "scalp_exit_mode": "PATS_HIGH_WR",
+      "max_hold_bars": 25,
+      "tp_atr_mult": 2.2
+    },
+    "BTC/USD::TOM_HOUGAARD": {
+      "tom_allow_all_assets": true,
+      "tom_allowed_tfs": [
+        "30m"
+      ]
+    },
+    "XAU/USD::TOM_HOUGAARD": {
+      "tom_allow_all_assets": true,
+      "tom_allowed_tfs": [
+        "30m"
+      ]
+    }
+  },
   "smart_solution_enabled": true,
   "max_daily_loss_pct": 3.0,
-  "sl_atr_mult": 1.5,
-  "tp1_atr_mult": 1.5,
-  "tp2_rr_mult": 2.5,
-  "tp3_rr_mult": 3.0,
-  "tp1_booking_pct": 60.0,
-  "tp2_booking_pct": 40.0,
-  "tp3_booking_pct": 0.0,
+  "enforce_daily_cb_all_strategies": true,
+  "commission_per_lot": 0.0,
+  "sl_atr_mult": 1.8,
+  "tp1_atr_mult": 0.55,
+  "tp2_rr_mult": 1.15,
+  "tp3_rr_mult": 2.2,
+  "tp1_booking_pct": 65.0,
+  "tp2_booking_pct": 20.0,
+  "tp3_booking_pct": 15.0,
   "orb_vol_regime_enabled": true,
-  "orb_vol_regime_mult": 0.9
+  "orb_vol_regime_mult": 0.9,
+  "pats_vol_regime_enabled": true,
+  "pats_vol_regime_mult": 0.9,
+  "pats_min_15m_adx": 20.0,
+  "scalp_exit_mode": "PATS_HIGH_WR",
+  "tom_allow_all_assets": true,
+  "tom_allowed_tfs": [
+    "30m"
+  ]
 }

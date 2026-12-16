@@ -534,20 +534,20 @@ class MT5BacktestEngine:
             return 100.0   # 100 oz per standard lot
         elif 'XAG' in sym or 'SILVER' in sym:
             return 5000.0  # 5,000 oz per lot
-        elif 'BTC' in sym:
-            return 1.0     # 1 BTC per lot
-        elif 'ETH' in sym:
-            return 1.0     # 1 ETH per lot
+        elif 'BTC' in sym or 'ETH' in sym or any(k in sym for k in ['US30', 'USTEC', 'NAS100', 'US100', 'DJ30']):
+            return 1.0     # 1 coin / 1 index contract per lot
         elif any(c in sym for c in ['EUR', 'GBP', 'AUD', 'NZD', 'CAD', 'CHF', 'USD']):
             return 100000.0 # 100k standard forex lot
         return 100.0
 
     @staticmethod
     def compute_symbol_vol_min(symbol: str) -> float:
-        """Determines minimum broker lot size for symbol (e.g. 0.10 for ETH, 0.01 for others)."""
+        """Determines minimum broker lot size for symbol (e.g. 0.10 for ETH, 0.05 for Index CFDs, 0.01 for others)."""
         sym = str(symbol).upper().replace("/", "").replace("_", "")
         if 'ETH' in sym:
             return 0.10
+        if any(k in sym for k in ['US30', 'USTEC', 'NAS100', 'US100', 'DJ30']):
+            return 0.05
         return 0.01
 
     @staticmethod
@@ -669,7 +669,7 @@ class MT5BacktestEngine:
         quote = parts[1] if len(parts) == 2 else sym_clean[3:]
 
         # 1. Quoted in USD
-        if quote in ('USD', 'USDT', 'USDC') or any(k in sym_clean for k in ['XAU', 'BTC', 'ETH', 'SOL', 'GOLD', 'SILVER']):
+        if quote in ('USD', 'USDT', 'USDC') or any(k in sym_clean for k in ['XAU', 'BTC', 'ETH', 'SOL', 'GOLD', 'SILVER', 'US30', 'USTEC', 'NAS100', 'US100', 'DJ30']):
             return raw_val
 
         # 2. USD Base Pairs (USD/JPY, USD/CHF, USD/CAD) -> divide by exchange rate
@@ -876,6 +876,26 @@ class MT5BacktestEngine:
         smart_solution_enabled = bool(cfg.get('smart_solution_enabled', True))
         news_filter_enabled = bool(cfg.get('news_filter_enabled', True))
         comm_per_lot = float(cfg.get('commission_per_lot', 6.0))
+        commission_by_symbol = cfg.get('commission_by_symbol') or {}
+        strategy_symbol_whitelist = cfg.get('strategy_symbol_whitelist') or {}
+        raw_pair_wl = cfg.get('strategy_pair_whitelist') or {}
+        strategy_pair_whitelist: Dict[str, set] = {}
+        for _wsk, _wpairs in raw_pair_wl.items():
+            _norm_set = set()
+            for _wp in (_wpairs or []):
+                if isinstance(_wp, (list, tuple)) and len(_wp) >= 2:
+                    _wsym = str(_wp[0]).strip()
+                    _wtf = str(_wp[1]).lower().strip()
+                    _norm_set.add((_wsym, _wtf))
+                    _norm_set.add((_wsym.upper().replace('/', ''), _wtf))
+            strategy_pair_whitelist[str(_wsk)] = _norm_set
+        symbol_strategy_overrides = cfg.get('symbol_strategy_overrides') or {}
+        risk_pct_by_strategy = cfg.get('risk_pct_by_strategy') or {}
+        dynamic_risk_pct = float(cfg.get('dynamic_risk_pct', 0.0) or 0.0)
+        enforce_daily_cb_all = bool(cfg.get('enforce_daily_cb_all_strategies', False))
+        max_open_per_symbol = int(cfg.get('max_open_per_symbol', 0) or 0)
+        initial_ref_prices = cfg.get('initial_ref_prices') or {}
+        ref_price_feeds = cfg.get('ref_price_feeds') or {}
         slippage_pips = float(cfg.get('slippage_pips', 0.5))
         enable_swaps = bool(cfg.get('enable_swaps', True))
         regime_filter_enabled = bool(cfg.get('regime_filter_enabled', True))
@@ -926,6 +946,28 @@ class MT5BacktestEngine:
                             broker_symbols[sym] = broker_sym
                         if sp_val:
                             spread_maps[sym] = sp_val
+
+                # Auto-fetch/resample auxiliary HTF feeds (5m, 15m, 1h) when 1m strategies are active without preloaded HTFs
+                if '1m' in data_feeds[sym] and any(sk in MICRO_SCALP_KEYS or sk in BOOK_1M_SCALPER_KEYS for sk in strategies):
+                    d1_ref = data_feeds[sym]['1m']
+                    for aux_tf, res_rule in (('5m', '5min'), ('15m', '15min'), ('1h', '1h')):
+                        if aux_tf not in data_feeds[sym]:
+                            aux_df, _, _ = self.fetch_mt5_data(sym, aux_tf, d_from, d_to)
+                            if aux_df is None or len(aux_df) < 30:
+                                try:
+                                    _tmp = d1_ref.copy()
+                                    _tmp['timestamp'] = pd.to_datetime(_tmp['timestamp'], utc=True)
+                                    _agg = {'open': 'first', 'high': 'max', 'low': 'min', 'close': 'last'}
+                                    if 'volume' in _tmp.columns:
+                                        _agg['volume'] = 'sum'
+                                    aux_df = _tmp.set_index('timestamp').sort_index().resample(
+                                        res_rule, label='left', closed='left'
+                                    ).agg(_agg).dropna(subset=['close']).reset_index()
+                                except Exception:
+                                    aux_df = None
+                            if aux_df is not None and len(aux_df) >= 20:
+                                aux_df.attrs['symbol'] = sym
+                                data_feeds[sym][aux_tf] = aux_df
                 
                 prog = 0.05 + (0.25 * ((p_idx + 1) / max(total_pairs, 1)))
                 if progress_callback:
@@ -969,48 +1011,64 @@ class MT5BacktestEngine:
         if progress_callback:
             progress_callback(0.35, "Simulating chronological multi-strategy execution...")
 
-        # Attach closed-bar 1H volatility regime columns onto 5m feeds for SESSION_MICRO_ORB_BREAKOUT (zero lookahead)
-        if 'SESSION_MICRO_ORB_BREAKOUT' in strategies:
+        # Attach closed-bar 1H volatility regime columns onto 5m (ORB) or 1m (PATS VolGate) feeds (zero lookahead)
+        attach_5m_vol = ('SESSION_MICRO_ORB_BREAKOUT' in strategies)
+        attach_1m_vol = bool(cfg.get('pats_vol_regime_enabled', False)) or any(
+            bool((v or {}).get('pats_vol_regime_enabled', False)) for v in symbol_strategy_overrides.values()
+        )
+        if attach_5m_vol or attach_1m_vol:
             for sym_k, tfs_dict in data_feeds.items():
-                df_5m_ref = tfs_dict.get('5m')
-                if df_5m_ref is not None and len(df_5m_ref) >= 180 and 'htf_1h_atr14' not in df_5m_ref.columns:
-                    try:
-                        df_1h_src = tfs_dict.get('1h')
-                        if df_1h_src is not None and len(df_1h_src) >= 15:
-                            df_1h_calc = df_1h_src.copy().sort_values('timestamp')
-                            df_1h_calc['timestamp'] = pd.to_datetime(df_1h_calc['timestamp'], utc=True) + timedelta(hours=1)
-                        else:
-                            df_tmp = df_5m_ref.copy()
-                            df_tmp['timestamp'] = pd.to_datetime(df_tmp['timestamp'], utc=True)
-                            df_1h_calc = df_tmp.set_index('timestamp').sort_index().resample('1h', label='right', closed='right').agg({
-                                'open': 'first', 'high': 'max', 'low': 'min', 'close': 'last'
-                            }).dropna().reset_index()
-                        if len(df_1h_calc) >= 15:
-                            c1h = df_1h_calc['close'].to_numpy(dtype=float)
-                            h1h = df_1h_calc['high'].to_numpy(dtype=float)
-                            l1h = df_1h_calc['low'].to_numpy(dtype=float)
-                            hl1 = h1h - l1h
-                            hc1 = np.abs(h1h - np.roll(c1h, 1))
-                            lc1 = np.abs(l1h - np.roll(c1h, 1))
-                            hc1[0], lc1[0] = hl1[0], hl1[0]
-                            tr1 = np.maximum(hl1, np.maximum(hc1, lc1))
-                            atr1h = pd.Series(tr1).rolling(14, min_periods=1).mean()
-                            sma50_1h = atr1h.rolling(50, min_periods=1).mean()
-                            df_1h_calc['htf_1h_atr14'] = atr1h.to_numpy(dtype=float)
-                            df_1h_calc['htf_1h_atr_sma50'] = sma50_1h.to_numpy(dtype=float)
-                            df_5m_sorted = df_5m_ref.copy()
-                            df_5m_sorted['timestamp'] = pd.to_datetime(df_5m_sorted['timestamp'], utc=True)
-                            tfs_dict['5m'] = pd.merge_asof(
-                                df_5m_sorted.sort_values('timestamp'),
-                                df_1h_calc[['timestamp', 'htf_1h_atr14', 'htf_1h_atr_sma50']].sort_values('timestamp'),
-                                on='timestamp',
-                                direction='backward',
-                            ).reset_index(drop=True)
-                    except Exception:
-                        pass
+                for target_tf, should_attach in (('5m', attach_5m_vol), ('1m', attach_1m_vol)):
+                    if not should_attach:
+                        continue
+                    df_tgt_ref = tfs_dict.get(target_tf)
+                    if df_tgt_ref is not None and len(df_tgt_ref) >= 180 and 'htf_1h_atr14' not in df_tgt_ref.columns:
+                        try:
+                            df_1h_src = tfs_dict.get('1h')
+                            if df_1h_src is not None and len(df_1h_src) >= 15:
+                                df_1h_calc = df_1h_src.copy().sort_values('timestamp')
+                                df_1h_calc['timestamp'] = pd.to_datetime(df_1h_calc['timestamp'], utc=True) + timedelta(hours=1)
+                            else:
+                                df_tmp = df_tgt_ref.copy()
+                                df_tmp['timestamp'] = pd.to_datetime(df_tmp['timestamp'], utc=True)
+                                df_1h_calc = df_tmp.set_index('timestamp').sort_index().resample('1h', label='right', closed='right').agg({
+                                    'open': 'first', 'high': 'max', 'low': 'min', 'close': 'last'
+                                }).dropna().reset_index()
+                            if len(df_1h_calc) >= 15:
+                                c1h = df_1h_calc['close'].to_numpy(dtype=float)
+                                h1h = df_1h_calc['high'].to_numpy(dtype=float)
+                                l1h = df_1h_calc['low'].to_numpy(dtype=float)
+                                hl1 = h1h - l1h
+                                hc1 = np.abs(h1h - np.roll(c1h, 1))
+                                lc1 = np.abs(l1h - np.roll(c1h, 1))
+                                hc1[0], lc1[0] = hl1[0], hl1[0]
+                                tr1 = np.maximum(hl1, np.maximum(hc1, lc1))
+                                atr1h = pd.Series(tr1).rolling(14, min_periods=1).mean()
+                                sma50_1h = atr1h.rolling(50, min_periods=1).mean()
+                                df_1h_calc['htf_1h_atr14'] = atr1h.to_numpy(dtype=float)
+                                df_1h_calc['htf_1h_atr_sma50'] = sma50_1h.to_numpy(dtype=float)
+                                df_tgt_sorted = df_tgt_ref.copy()
+                                df_tgt_sorted['timestamp'] = pd.to_datetime(df_tgt_sorted['timestamp'], utc=True)
+                                tfs_dict[target_tf] = pd.merge_asof(
+                                    df_tgt_sorted.sort_values('timestamp'),
+                                    df_1h_calc[['timestamp', 'htf_1h_atr14', 'htf_1h_atr_sma50']].sort_values('timestamp'),
+                                    on='timestamp',
+                                    direction='backward',
+                                ).reset_index(drop=True)
+                        except Exception:
+                            pass
 
         # 2. Build Chronological Event Timeline
         # Collect all candle close events across symbols and timeframes
+        sim_start_dt = None
+        if cfg.get('sim_start_utc'):
+            try:
+                sim_start_dt = pd.Timestamp(cfg['sim_start_utc'])
+                if sim_start_dt.tzinfo is None:
+                    sim_start_dt = sim_start_dt.tz_localize('UTC')
+            except Exception:
+                sim_start_dt = None
+
         timeline_events = []
         feed_arrays = {}
         for sym, tfs in data_feeds.items():
@@ -1025,11 +1083,18 @@ class MT5BacktestEngine:
                     'spread': df['spread_price'].to_numpy(dtype=float) if 'spread_price' in df.columns else np.zeros(len(df), dtype=float),
                     'ts_int': pd.to_datetime(df['timestamp'], utc=True).dt.as_unit('ns').astype('int64').to_numpy(),
                 }
+                if tf not in timeframes:
+                    continue
                 ts_arr = df['timestamp'].to_numpy()
                 n_rows = len(df)
                 for idx in range(20, n_rows):
+                    ev_ts = pd.Timestamp(ts_arr[idx])
+                    if sim_start_dt is not None:
+                        ev_ts_cmp = ev_ts.tz_localize('UTC') if ev_ts.tzinfo is None else ev_ts
+                        if ev_ts_cmp < sim_start_dt:
+                            continue
                     timeline_events.append({
-                        'timestamp': pd.Timestamp(ts_arr[idx]),
+                        'timestamp': ev_ts,
                         'symbol': sym,
                         'timeframe': tf,
                         'bar_idx': idx
@@ -1055,7 +1120,13 @@ class MT5BacktestEngine:
         equity_curve: List[Tuple[str, float]] = []
         strat_trade_counts: Dict[str, int] = {k: 0 for k in strategies}
         trades_by_symbol: Dict[str, int] = {s: 0 for s in symbols}
-        latest_prices: Dict[str, float] = {}
+        latest_prices: Dict[str, float] = {k: float(v) for k, v in initial_ref_prices.items()}
+        ref_lookup_arrays: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
+        for ref_sym, ref_df in ref_price_feeds.items():
+            if ref_df is not None and len(ref_df) > 0:
+                ref_ts = pd.to_datetime(ref_df['timestamp'], utc=True).dt.as_unit('ns').astype('int64').to_numpy()
+                ref_c = ref_df['close'].to_numpy(dtype=float)
+                ref_lookup_arrays[ref_sym] = (ref_ts, ref_c)
 
         # Trade ID sequence
         next_trade_id = 100001
@@ -1109,6 +1180,12 @@ class MT5BacktestEngine:
             cur_close = float(arr['close'][idx])
             cur_atr = float(arr['atr'][idx])
             latest_prices[sym] = cur_close
+            if ref_lookup_arrays:
+                ev_ns = int(arr['ts_int'][idx])
+                for r_sym, (r_ts, r_c) in ref_lookup_arrays.items():
+                    r_pos = int(np.searchsorted(r_ts, ev_ns, side='right')) - 1
+                    if r_pos >= 0:
+                        latest_prices[r_sym] = float(r_c[r_pos])
 
             contract_size = self.compute_contract_size(sym)
             asset_type = 'crypto' if any(c in sym for c in ['BTC', 'ETH', 'SOL']) else 'forex'
@@ -1200,6 +1277,8 @@ class MT5BacktestEngine:
                             if hit_sl and b.get('news_shield_bar_time') == cur_time and cur_low > (entry_p - 1.80 * cur_atr):
                                 hit_sl = False
                             if hit_sl:
+                                if cur_high >= tp1_p:
+                                    b['ambiguous_same_bar_sl_tp'] = True
                                 exit_price = b['sl_price']
                                 exit_pnl = self.convert_delta_to_usd(exit_price - entry_p, sym, cur_close, contract_size, b['remaining_lots'], latest_prices)
                                 b['accumulated_pnl'] += exit_pnl
@@ -1254,6 +1333,8 @@ class MT5BacktestEngine:
                                 if hit_sl and b.get('news_shield_bar_time') == cur_time and cur_low > (entry_p - 1.80 * cur_atr):
                                     hit_sl = False
                                 if hit_sl:
+                                    if cur_ask_low <= tp1_p:
+                                        b['ambiguous_same_bar_sl_tp'] = True
                                     exit_price = b['sl_price']
                                     exit_pnl = self.convert_delta_to_usd(exit_price - entry_p, sym, cur_close, contract_size, b['remaining_lots'], latest_prices)
                                     b['accumulated_pnl'] += exit_pnl
@@ -1366,6 +1447,8 @@ class MT5BacktestEngine:
                                 if b.get('news_shield_bar_time') == cur_time and cur_ask_high < (entry_p + 1.80 * cur_atr):
                                     hit_sl = False
                                 if hit_sl:
+                                    if cur_ask_low <= tp1_p:
+                                        b['ambiguous_same_bar_sl_tp'] = True
                                     exit_price = b['sl_price']
                                     exit_pnl = self.convert_delta_to_usd(entry_p - exit_price, sym, cur_close, contract_size, b['remaining_lots'], latest_prices)
                                     b['accumulated_pnl'] += exit_pnl
@@ -1420,6 +1503,8 @@ class MT5BacktestEngine:
                                 if hit_sl and b.get('news_shield_bar_time') == cur_time and cur_ask_high < (entry_p + 1.80 * cur_atr):
                                     hit_sl = False
                                 if hit_sl:
+                                    if cur_ask_low <= tp1_p:
+                                        b['ambiguous_same_bar_sl_tp'] = True
                                     exit_price = b['sl_price']
                                     exit_pnl = self.convert_delta_to_usd(entry_p - exit_price, sym, cur_close, contract_size, b['remaining_lots'], latest_prices)
                                     b['accumulated_pnl'] += exit_pnl
@@ -1499,7 +1584,8 @@ class MT5BacktestEngine:
                 if closed_this_bar:
                     # Deduct authentic transaction costs (broker round-trip commission + overnight swaps)
                     b_lots = float(b.get('total_lots', b.get('remaining_lots', 0.03)))
-                    comm_usd = round(comm_per_lot * b_lots, 2)
+                    b_comm_rate = float(b.get('commission_rate', comm_per_lot) if b.get('commission_rate') is not None else comm_per_lot)
+                    comm_usd = round(b_comm_rate * b_lots, 2)
                     swap_usd = self.compute_swap_fee(b.get('executed_at'), cur_time.isoformat(), b_lots, sym) if enable_swaps else 0.0
                     costs_usd = round(comm_usd + swap_usd, 2)
 
@@ -1528,7 +1614,7 @@ class MT5BacktestEngine:
                         b['status'] = "BREAKEVEN"
 
                     # Track Daily Loss Circuit Breaker on closed batch PnL
-                    if b.get('strategy_used') in MICRO_SCALP_KEYS:
+                    if enforce_daily_cb_all or b.get('strategy_used') in MICRO_SCALP_KEYS:
                         daily_realized_pnl += final_pnl
                         if max_daily_loss_pct > 0 and day_start_balance > 0:
                             if daily_realized_pnl <= -(day_start_balance * (max_daily_loss_pct / 100.0)):
@@ -1565,6 +1651,10 @@ class MT5BacktestEngine:
                     can_open = False
 
             if can_open:
+                if max_open_per_symbol > 0 and sum(1 for b in open_batches if b['symbol'] == sym) >= max_open_per_symbol:
+                    can_open = False
+
+            if can_open:
                 # Filter 2: Same TF and Strategy Stacking Rules
                 batches_on_sym_tf = [b for b in open_batches if b['symbol'] == sym and b['timeframe'] == tf]
                 if batches_on_sym_tf and not allow_same_tf and not allow_diff_strat:
@@ -1579,9 +1669,15 @@ class MT5BacktestEngine:
                     slice_start = max(0, idx - 250)
                     historical_slice = df.iloc[slice_start:idx + 1]
 
-                    # Pre-calculate Choppiness Index (CI) for market regime detection
+                    # Pre-calculate Choppiness Index (CI) only when legacy CI strategies are active
+                    _ci_strats = {
+                        'DEFAULT', 'ARIEL_ZWECHER', 'ADAM_KHOO', 'ICT', 'KRISTJAN_QULLAMAGGIE',
+                        'TRADE_PRO', 'MARK_MINERVINI', 'RAYNER_TEO', 'BERND_SKORUPINSKI',
+                        'LARRY_WILLIAMS', 'TOM_HOUGAARD', 'WAQAR_ASIM', 'OLIVER_VELEZ',
+                        'BOB_VOLMAN', 'NDEMAZEAH_GODLOVE', 'PAUL_FTMO', 'NICOLAS_DARVAS'
+                    }
                     cur_ci = 50.0
-                    if len(historical_slice) >= 15:
+                    if regime_filter_enabled and len(historical_slice) >= 15 and any(s in _ci_strats for s in candidate_strats):
                         cur_ci = self.compute_choppiness_index(
                             historical_slice['high'].to_numpy(dtype=float),
                             historical_slice['low'].to_numpy(dtype=float),
@@ -1622,8 +1718,19 @@ class MT5BacktestEngine:
                         # 0. Incompatible asset/timeframe cache check (Instant O(1) skip)
                         if (s_k, sym, tf) in incompatible_cache:
                             continue
+                        if s_k in strategy_symbol_whitelist and sym not in strategy_symbol_whitelist[s_k]:
+                            incompatible_cache.add((s_k, sym, tf))
+                            continue
+                        if s_k in strategy_pair_whitelist:
+                            _tf_l = str(tf).lower().strip()
+                            _wl = strategy_pair_whitelist[s_k]
+                            if (sym, _tf_l) not in _wl and (sym.upper().replace('/', ''), _tf_l) not in _wl:
+                                incompatible_cache.add((s_k, sym, tf))
+                                continue
 
                         is_micro_s = s_k in MICRO_SCALP_KEYS
+                        if enforce_daily_cb_all and daily_cb_active:
+                            continue
 
                         # 1. HARD GUARD: Macroeconomic News Blackout (10m for micro-scalp, 30m for swing, WAQAR_ZAKA trades news)
                         if is_micro_s:
@@ -1699,6 +1806,8 @@ class MT5BacktestEngine:
                         if s_k in MasterStreamerPlaybook.STRATEGY_MAP:
                             strat_cls = MasterStreamerPlaybook.STRATEGY_MAP[s_k]
                             try:
+                                sym_comm_rate = float(commission_by_symbol.get(sym, comm_per_lot))
+                                ov = symbol_strategy_overrides.get(f"{sym}::{s_k}") or symbol_strategy_overrides.get(sym) or {}
                                 st_res = strat_cls.evaluate(
                                     historical_slice,
                                     atr=cur_atr,
@@ -1709,8 +1818,15 @@ class MT5BacktestEngine:
                                     spread_price=cur_spread,
                                     orb_vol_regime_enabled=bool(cfg.get('orb_vol_regime_enabled', True)),
                                     orb_vol_regime_mult=float(cfg.get('orb_vol_regime_mult', 0.90)),
-                                    scalp_exit_mode=str(cfg.get('scalp_exit_mode', 'PATS_HIGH_WR')),
-                                    commission_per_lot=float(comm_per_lot),
+                                    scalp_exit_mode=str(ov.get('scalp_exit_mode', cfg.get('scalp_exit_mode', 'PATS_HIGH_WR'))),
+                                    commission_per_lot=sym_comm_rate,
+                                    max_hold_bars=ov.get('max_hold_bars', cfg.get('max_hold_bars')),
+                                    tp_atr_mult=ov.get('tp_atr_mult', cfg.get('tp_atr_mult')),
+                                    pats_min_15m_adx=ov.get('pats_min_15m_adx', cfg.get('pats_min_15m_adx')),
+                                    pats_vol_regime_enabled=ov.get('pats_vol_regime_enabled', cfg.get('pats_vol_regime_enabled', False)),
+                                    pats_vol_regime_mult=ov.get('pats_vol_regime_mult', cfg.get('pats_vol_regime_mult', 0.90)),
+                                    tom_allow_all_assets=ov.get('tom_allow_all_assets', cfg.get('tom_allow_all_assets', False)),
+                                    tom_allowed_tfs=ov.get('tom_allowed_tfs', cfg.get('tom_allowed_tfs')),
                                 )
                                 if st_res:
                                     st_status = str(st_res.get('status', ''))
@@ -1982,15 +2098,22 @@ class MT5BacktestEngine:
                         # Determine symbol minimum volume (e.g. 0.10 for ETH, 0.01 for others)
                         sym_vol_min = self.compute_symbol_vol_min(sym)
 
-                        # Lot Split (Dynamic 0.75% Equity Risk Sizing for Micro-Scalp Suite; Customizable for others)
+                        # Lot Split (Dynamic Equity Risk Sizing for Micro-Scalp / Explicit Strategy Risk Pct; Customizable for others)
                         effective_batch_lot = max(sym_vol_min, batch_lot_size)
-                        unit_risk = sl_dist * contract_size
-                        if is_jpy and cur_close > 0:
-                            unit_risk /= cur_close
+                        unit_risk = self.convert_delta_to_usd(sl_dist, sym, cur_close, contract_size, 1.0, latest_prices)
 
                         micro_risk_pct = float(cfg.get('micro_risk_pct', 0.75) if cfg.get('micro_risk_pct') is not None else 0.75)
-                        if c_strat_key in MICRO_SCALP_KEYS and micro_risk_pct > 0 and unit_risk > 0:
-                            target_risk_usd = max(0.0, balance) * (micro_risk_pct / 100.0)
+                        explicit_strat_risk = risk_pct_by_strategy.get(c_strat_key)
+                        eff_risk_pct = 0.0
+                        if explicit_strat_risk is not None and float(explicit_strat_risk) > 0:
+                            eff_risk_pct = float(explicit_strat_risk)
+                        elif c_strat_key in MICRO_SCALP_KEYS and micro_risk_pct > 0:
+                            eff_risk_pct = micro_risk_pct
+                        elif dynamic_risk_pct > 0:
+                            eff_risk_pct = dynamic_risk_pct
+
+                        if eff_risk_pct > 0 and unit_risk > 0:
+                            target_risk_usd = max(0.0, balance) * (eff_risk_pct / 100.0)
                             if max_dollar_risk > 0:
                                 target_risk_usd = min(target_risk_usd, max_dollar_risk)
                             dyn_lots = int((target_risk_usd / unit_risk) / sym_vol_min) * sym_vol_min
@@ -2030,7 +2153,7 @@ class MT5BacktestEngine:
                             'entry_price': round(c_entry, 5),
                             'spread_applied': round(cur_spread, 5),
                             'slippage_applied': round(slippage_dist, 5),
-                            'commission_rate': comm_per_lot,
+                            'commission_rate': float(commission_by_symbol.get(sym, comm_per_lot)),
                             'entry_type': 'ASK (Close+Spread)' if c_act == 'BUY' else 'BID (Close)',
                             'total_lots': tot_lots,
                             'sl_price': round(c_sl, 5),
@@ -2200,11 +2323,8 @@ class MT5BacktestEngine:
             df = data_feeds.get(sym, {}).get(tf)
             end_price = float(df['close'].iloc[-1]) if df is not None and len(df) > 0 else b['entry_price']
             contract_size = self.compute_contract_size(sym)
-            b_is_jpy = ('JPY' in sym.upper())
             delta_p = (end_price - b['entry_price']) if b['action'] == 'BUY' else (b['entry_price'] - end_price)
-            rem_pnl = delta_p * b['remaining_lots'] * contract_size
-            if b_is_jpy and end_price > 0:
-                rem_pnl /= end_price
+            rem_pnl = self.convert_delta_to_usd(delta_p, sym, end_price, contract_size, b['remaining_lots'], latest_prices)
             total_pnl = round(b['accumulated_pnl'] + rem_pnl, 2)
             already_credited = round(b.get('realized_balance_credited', 0.0), 2)
             balance += round(total_pnl - already_credited, 2)
@@ -2360,9 +2480,9 @@ class MT5BacktestEngine:
             'settings_used': {k: v for k, v in cfg.items() if k != 'preloaded_feeds'}
         }
 
-        # Save to disk
-        self.save_results(results)
-        self._is_running = False
+        # Save to disk unless explicitly skipped (parallel research sweeps)
+        if not cfg.get('skip_state_save', False):
+            self.save_results(results)
         self._is_running = False
 
         if progress_callback:

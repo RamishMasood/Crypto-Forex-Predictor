@@ -1,35 +1,115 @@
 {
-  "preset_name": "Gold 5m ORB Sniper (Validated Default)",
-  "version": "2.0.0",
+  "preset_name": "🏆 XAU + BTC Dual-Speed Sniper (1m PATS/Turtle + 30m Tom Hougaard)",
+  "version": "3.0.0",
   "validated_benchmark": {
-    "strategy": "SESSION_MICRO_ORB_BREAKOUT",
-    "symbol": "XAU/USD",
-    "timeframe": "5m",
-    "honest_58d_pf": 2.20,
-    "honest_58d_wr_pct": 60.9,
-    "honest_58d_max_dd_pct": 2.93,
-    "verified_90d_pf": 1.80,
-    "verified_90d_max_dd_pct": 4.25
+    "preset": "XAU_BTC_DUAL_SPEED_SNIPER",
+    "symbols": ["XAU/USD", "BTC/USD"],
+    "timeframes": ["1m", "30m"],
+    "worst_case_sl_first": true,
+    "lookahead_bias": false,
+    "engines": {
+      "BOOK_1M_PATS_H2L2_SCALPER": {
+        "symbol": "XAU/USD",
+        "timeframe": "1m",
+        "variant": "P3_Hold30_ADX20_VolGate",
+        "exness_std_55d_trades": 247,
+        "exness_std_55d_wr_pct": 65.6,
+        "exness_std_55d_pf": 1.47,
+        "exness_std_55d_max_dd_pct": 4.44
+      },
+      "BOOK_1M_TURTLE_SOUP_SWEEP": {
+        "symbol": "BTC/USD",
+        "timeframe": "1m",
+        "variant": "Hold25",
+        "exness_std_55d_trades": 41,
+        "exness_std_55d_wr_pct": 68.3,
+        "exness_std_55d_pf": 1.59,
+        "exness_std_55d_max_dd_pct": 2.24
+      },
+      "TOM_HOUGAARD_BTC": {
+        "symbol": "BTC/USD",
+        "timeframe": "30m",
+        "exness_std_1y_trades": 43,
+        "exness_std_1y_wr_pct": 83.7,
+        "exness_std_1y_pf": 1.89,
+        "exness_std_1y_max_dd_pct": 1.69
+      },
+      "TOM_HOUGAARD_XAU": {
+        "symbol": "XAU/USD",
+        "timeframe": "30m",
+        "exness_std_1y_trades": 38,
+        "exness_std_1y_wr_pct": 81.6,
+        "exness_std_1y_pf": 1.63,
+        "exness_std_1y_max_dd_pct": 4.02
+      }
+    }
   },
   "autonomous_engine": {
     "auto_start": false,
     "active_strategies": [
-      "SESSION_MICRO_ORB_BREAKOUT"
+      "BOOK_1M_PATS_H2L2_SCALPER",
+      "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "TOM_HOUGAARD"
     ],
     "selected_symbols": [
-      "XAU/USD"
+      "XAU/USD",
+      "BTC/USD"
     ],
     "selected_timeframes": [
-      "5m"
+      "1m",
+      "30m"
     ],
+    "strategy_pair_whitelist": {
+      "BOOK_1M_PATS_H2L2_SCALPER": [
+        ["XAU/USD", "1m"]
+      ],
+      "BOOK_1M_TURTLE_SOUP_SWEEP": [
+        ["BTC/USD", "1m"]
+      ],
+      "TOM_HOUGAARD": [
+        ["BTC/USD", "30m"],
+        ["XAU/USD", "30m"]
+      ]
+    },
+    "symbol_strategy_overrides": {
+      "XAU/USD::BOOK_1M_PATS_H2L2_SCALPER": {
+        "scalp_exit_mode": "PATS_HIGH_WR",
+        "max_hold_bars": 30,
+        "tp_atr_mult": 2.2,
+        "pats_min_15m_adx": 20.0,
+        "pats_vol_regime_enabled": true,
+        "pats_vol_regime_mult": 0.90
+      },
+      "BTC/USD::BOOK_1M_TURTLE_SOUP_SWEEP": {
+        "scalp_exit_mode": "PATS_HIGH_WR",
+        "max_hold_bars": 25,
+        "tp_atr_mult": 2.2
+      },
+      "BTC/USD::TOM_HOUGAARD": {
+        "tom_allow_all_assets": true,
+        "tom_allowed_tfs": ["30m"]
+      },
+      "XAU/USD::TOM_HOUGAARD": {
+        "tom_allow_all_assets": true,
+        "tom_allowed_tfs": ["30m"]
+      }
+    },
     "risk_controls": {
       "use_dynamic_risk_sizing": true,
-      "risk_per_trade_pct": 0.75,
+      "risk_per_trade_pct": 0.60,
+      "risk_pct_by_strategy": {
+        "BOOK_1M_PATS_H2L2_SCALPER": 0.60,
+        "BOOK_1M_TURTLE_SOUP_SWEEP": 0.60,
+        "TOM_HOUGAARD": 0.75
+      },
       "max_dollar_risk_enabled": false,
+      "max_dollar_risk_usd": 0.0,
       "fallback_fixed_lot": 0.01,
       "max_open_trades_per_symbol": 1,
-      "max_concurrent_positions": 2,
+      "max_concurrent_positions": 3,
+      "max_micro_concurrent": 3,
       "max_daily_loss_pct": 3.0,
+      "enforce_daily_cb_all_strategies": true,
       "anti_revenge_enabled": true,
       "anti_revenge_consecutive_losses": 2,
       "anti_revenge_cooldown_minutes": 20,
@@ -37,14 +117,11 @@
     },
     "high_probability_filters": {
       "session_filter_enabled": true,
-      "allowed_sessions_utc": [
-        { "name": "London Open ORB (DST-Aware Europe/London)", "timezone": "Europe/London", "box_start": "07:00", "box_end": "07:05", "trade_start": "07:05", "trade_end": "08:30" },
-        { "name": "New York Open ORB (DST-Aware America/New_York)", "timezone": "America/New_York", "box_start": "07:30", "box_end": "07:35", "trade_start": "07:35", "trade_end": "09:30" }
-      ],
       "news_blackout_enabled": true,
       "news_blackout_pre_minutes": 10,
       "news_blackout_post_minutes": 10,
       "spread_guard_enabled": true,
+      "commission_per_lot": 0.0,
       "max_spread_price": {
         "XAUUSD": 0.40,
         "EURUSD": 0.00020,
@@ -58,43 +135,93 @@
       "enforce_global_htf_override": false,
       "symbol_suffix_normalization": true,
       "orb_vol_regime_enabled": true,
-      "orb_vol_regime_mult": 0.90
+      "orb_vol_regime_mult": 0.90,
+      "pats_vol_regime_enabled": true,
+      "pats_vol_regime_mult": 0.90,
+      "pats_min_15m_adx": 20.0,
+      "scalp_exit_mode": "PATS_HIGH_WR",
+      "tom_allow_all_assets": true,
+      "tom_allowed_tfs": ["30m"]
     },
     "geometry_and_targets": {
-      "sl_mode": "min_orb_midpoint_or_atr",
-      "sl_atr_multiplier": 1.5,
-      "tp1_r_multiple": 1.5,
-      "tp2_r_multiple": 2.5,
-      "tp3_r_multiple": 3.0,
-      "breakeven_mode": "AFTER_TP1_ONLY",
-      "disable_premature_1atr_be": true,
-      "breakeven_buffer_atr": 0.15
+      "sl_atr_multiplier": 1.80,
+      "tp1_r_multiple": 0.55,
+      "tp2_r_multiple": 1.15,
+      "tp3_r_multiple": 2.20,
+      "breakeven_mode": "tight",
+      "breakeven_buffer_atr": 0.25
     },
     "target_volume_allocation_pct": {
-      "tp1_pct": 60.0,
-      "tp2_pct": 40.0,
-      "tp3_pct": 0.0
+      "tp1_pct": 65.0,
+      "tp2_pct": 20.0,
+      "tp3_pct": 15.0
     }
   },
   "backtesting_engine": {
     "initial_balance_usd": 1000.0,
-    "default_simulation_days": 60,
+    "default_simulation_days": 55,
     "selected_symbols": [
-      "XAU/USD"
+      "XAU/USD",
+      "BTC/USD"
     ],
     "selected_timeframes": [
-      "5m"
+      "1m",
+      "30m"
     ],
     "selected_strategies": [
-      "SESSION_MICRO_ORB_BREAKOUT"
+      "BOOK_1M_PATS_H2L2_SCALPER",
+      "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "TOM_HOUGAARD"
     ],
+    "strategy_pair_whitelist": {
+      "BOOK_1M_PATS_H2L2_SCALPER": [
+        ["XAU/USD", "1m"]
+      ],
+      "BOOK_1M_TURTLE_SOUP_SWEEP": [
+        ["BTC/USD", "1m"]
+      ],
+      "TOM_HOUGAARD": [
+        ["BTC/USD", "30m"],
+        ["XAU/USD", "30m"]
+      ]
+    },
+    "symbol_strategy_overrides": {
+      "XAU/USD::BOOK_1M_PATS_H2L2_SCALPER": {
+        "scalp_exit_mode": "PATS_HIGH_WR",
+        "max_hold_bars": 30,
+        "tp_atr_mult": 2.2,
+        "pats_min_15m_adx": 20.0,
+        "pats_vol_regime_enabled": true,
+        "pats_vol_regime_mult": 0.90
+      },
+      "BTC/USD::BOOK_1M_TURTLE_SOUP_SWEEP": {
+        "scalp_exit_mode": "PATS_HIGH_WR",
+        "max_hold_bars": 25,
+        "tp_atr_mult": 2.2
+      },
+      "BTC/USD::TOM_HOUGAARD": {
+        "tom_allow_all_assets": true,
+        "tom_allowed_tfs": ["30m"]
+      },
+      "XAU/USD::TOM_HOUGAARD": {
+        "tom_allow_all_assets": true,
+        "tom_allowed_tfs": ["30m"]
+      }
+    },
     "risk_controls": {
       "use_dynamic_risk_sizing": true,
-      "risk_per_trade_pct": 0.75,
-      "max_dollar_risk_usd": 10.0,
+      "risk_per_trade_pct": 0.60,
+      "risk_pct_by_strategy": {
+        "BOOK_1M_PATS_H2L2_SCALPER": 0.60,
+        "BOOK_1M_TURTLE_SOUP_SWEEP": 0.60,
+        "TOM_HOUGAARD": 0.75
+      },
+      "max_dollar_risk_usd": 0.0,
       "max_open_trades_per_symbol": 1,
-      "max_concurrent_positions": 2,
+      "max_concurrent_positions": 3,
+      "max_micro_concurrent": 3,
       "max_daily_loss_pct": 3.0,
+      "enforce_daily_cb_all_strategies": true,
       "anti_revenge_consecutive_losses": 2,
       "anti_revenge_cooldown_minutes": 20
     },
@@ -104,24 +231,32 @@
       "news_blackout_pre_minutes": 10,
       "news_blackout_post_minutes": 10,
       "spread_guard_enabled": true,
+      "regime_filter_enabled": true,
       "enforce_global_htf_override": false,
-      "default_simulated_spread_xauusd": 0.20,
+      "worst_case_sl_first": true,
+      "commission_per_lot": 0.0,
+      "enable_swaps": false,
       "orb_vol_regime_enabled": true,
-      "orb_vol_regime_mult": 0.90
+      "orb_vol_regime_mult": 0.90,
+      "pats_vol_regime_enabled": true,
+      "pats_vol_regime_mult": 0.90,
+      "pats_min_15m_adx": 20.0,
+      "scalp_exit_mode": "PATS_HIGH_WR",
+      "tom_allow_all_assets": true,
+      "tom_allowed_tfs": ["30m"]
     },
     "geometry_and_targets": {
-      "sl_atr_multiplier": 1.5,
-      "tp1_r_multiple": 1.5,
-      "tp2_r_multiple": 2.5,
-      "tp3_r_multiple": 3.0,
-      "breakeven_mode": "AFTER_TP1_ONLY",
-      "disable_premature_1atr_be": true,
-      "breakeven_buffer_atr": 0.15
+      "sl_atr_multiplier": 1.80,
+      "tp1_r_multiple": 0.55,
+      "tp2_r_multiple": 1.15,
+      "tp3_r_multiple": 2.20,
+      "breakeven_mode": "tight",
+      "breakeven_buffer_atr": 0.25
     },
     "target_volume_allocation_pct": {
-      "tp1_pct": 60.0,
-      "tp2_pct": 40.0,
-      "tp3_pct": 0.0
+      "tp1_pct": 65.0,
+      "tp2_pct": 20.0,
+      "tp3_pct": 15.0
     }
   }
 }

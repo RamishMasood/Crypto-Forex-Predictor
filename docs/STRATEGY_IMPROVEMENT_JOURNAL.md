@@ -948,3 +948,29 @@ ightarrow$ 30-day rolling step).
   - **1-Year Portfolio Check (`2025-12-16` → `2026-12-16`, `71,010` `5m` bars)**:
     - `Gold 5m ORB (U3a 0.90)` Alone: `80` trades | `46.2% WR` | PF `1.28` | `+$83.14 (+8.31%)` | MaxDD `5.93%` (`112.0d`) | `8/13` prof months | `H1 PF 1.50`, `H2 PF 1.08`.
     - `Gold 5m ORB + TOM_HOUGAARD 30m`: `158` trades | `49.4% WR` | PF `1.51` | `+$440.71 (+44.07%)` | MaxDD `11.26%` (`86.1d`) | `9/13` prof months | `H1 PF 1.74`, `H2 PF 1.28`.
+
+
+---
+
+## 🏆 December 2026 — Production Lock: XAU + BTC Dual-Speed Sniper (`1m` PATS/Turtle + `30m` Tom Hougaard)
+- **Date**: December 16, 2026
+- **Problem / Root Cause**:
+  - Multi-asset research with strict `worst_case_sl_first=True` (forces SL-first on all ambiguous candles) identified the highest-expectancy allowed-assets-only portfolio (`XAU/USD` & `BTC/USD`, excluding Indices/Oil and noisy FX pairs), requiring full live parity in `AutonomousTraderEngine` and default preset synchronization across JSON configs and `app.py`.
+  - Found and resolved 4 parity gaps during integration:
+    1. `MT5BacktestEngine` JSON-serialized `strategy_pair_whitelist` lists (`[["XAU/USD", "1m"]]`) failing tuple membership checks, plus missing auxiliary HTF (`5m`/`15m`/`1h`) fetches when `timeframes = ["1m", "30m"]` only.
+    2. `AutonomousTraderEngine` lacked pinned `strategy_pair_whitelist`, per-strategy `risk_pct_by_strategy`, closed-bar `1H` Volatility Regime gating (`htf_1h_atr14` / `htf_1h_atr_sma50`) & `15m ADX >= 20` chop filtering for `BOOK_1M_PATS_H2L2_SCALPER`, `NO_EARLY_BE` preservation (was overwritten by `smart_solution_enabled`), `5-bar` `BOOK_1M_SCALPER_KEYS` post-close cooldown, and dynamic equity lot sizing (`total_volume_lots=None`).
+    3. `MT5TradeExecutor` offline fallback for Cent symbols (`XAUUSDc`/`BTCUSDc`) lacked `trade_tick_size` / `trade_tick_value = point * contract_size`, and `100%` single-TP allocation split `0.02–0.03` lots across multiple tickets.
+- **Technical Fix Implemented**:
+  - `config/default_engine_presets.json`, `src/config/preset_loader.py`, `.autonomous_trader_settings.json`, `.backtest_engine_settings.json`, `app.py`: Locked **"🏆 XAU + BTC Dual-Speed Sniper (1m PATS/Turtle + 30m Tom Hougaard)"** (`auto_start=false`, `worst_case_sl_first=true`, `max_dollar_risk=0.0`, `max_open_per_symbol=1`, `max_concurrent_positions=3`, `max_daily_loss_pct=3.0%` across all strategies):
+    - `BOOK_1M_PATS_H2L2_SCALPER` → `XAU/USD` (`1m` ONLY): `PATS_HIGH_WR`, `max_hold_bars=30`, `pats_min_15m_adx=20.0`, `pats_vol_regime_enabled=true` (`0.90x`), `0.60%` risk.
+    - `BOOK_1M_TURTLE_SOUP_SWEEP` → `BTC/USD` (`1m` ONLY): `PATS_HIGH_WR`, `max_hold_bars=25`, `0.60%` risk.
+    - `TOM_HOUGAARD` → `BTC/USD` (`30m` ONLY) & `XAU/USD` (`30m` ONLY): `tom_allow_all_assets=true`, `tom_allowed_tfs=["30m"]`, `0.75%` risk.
+    - Preserved `SESSION_MICRO_ORB_BREAKOUT` and other selectable UI presets intact in `app.py`.
+  - `src/engine/autonomous_manager.py` & `src/engine/mt5_executor.py`: Wired full live parity (`_canonical_pair_symbol`, `_is_strategy_pair_allowed`, `_resolve_strategy_override`, `_attach_1h_vol_regime_live`, `risk_pct_by_strategy`, `NO_EARLY_BE` preservation, `5-bar` post-close cooldown, `Time-Stop Close` activity feed logging, `XAUUSDc`/`BTCUSDc` Cent fallback, and single-ticket `100%` TP allocation).
+  - `src/engine/backtest_engine.py`: Normalized JSON `strategy_pair_whitelist` tuples and auto-loaded auxiliary `5m`/`15m`/`1h` HTFs when running `1m` scalpers without `preloaded_feeds`.
+- **Verification**:
+  - **Zero-Override Default JSON Backtest (`scripts/verify_default_dual_speed_preset.py`, `54.5d` Exness MT5, `worst_case_sl_first=True`)**:
+    - Overall: `282` trades (`5.17/d`) | `66.7% WR` | PF `1.55` | `+$348.27 (+34.83%)` | MaxDD `6.12%` | MaxCL `4` | `H1 PF=1.41` | `H2 PF=1.70` | Unpinned Leaks = `0`.
+    - `BOOK_1M_PATS_H2L2_SCALPER` (`XAU/USD 1m`): `234` trades | `65.4% WR` | PF `1.54` | `+$300.33`.
+    - `BOOK_1M_TURTLE_SOUP_SWEEP` (`BTC/USD 1m`): `40` trades | `70.0% WR` | PF `1.61` | `+$33.98`.
+    - `TOM_HOUGAARD` (`XAU/USD` + `BTC/USD 30m`): `8` trades | `87.5% WR` | PF `1.82` | `+$13.97`.

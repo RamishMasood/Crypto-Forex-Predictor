@@ -4502,7 +4502,9 @@ class TomHougaardStrategy:
         sym_str = str(symbol or kwargs.get('symbol') or sym_default or (getattr(df, 'attrs', None) or {}).get('symbol', '') or '').upper()
 
         tf_clean = str(timeframe).lower().strip()
-        if tf_clean not in ['30m']:
+        allowed_tfs = kwargs.get('tom_allowed_tfs') or ['30m']
+        allowed_tfs_norm = [str(t).lower().strip() for t in allowed_tfs]
+        if tf_clean not in allowed_tfs_norm:
             return {
                 'strategy_key': cls.KEY,
                 'strategy_name': cls.NAME,
@@ -4511,10 +4513,11 @@ class TomHougaardStrategy:
                 'status': 'TIMEFRAME_INCOMPATIBLE',
                 'confidence': 0.0,
                 'trade_setup': {},
-                'reasons': [f"Tom Hougaard Trend Expansion is calibrated for 30m trend days. Timeframe '{tf_clean}' is held."]
+                'reasons': [f"Tom Hougaard Trend Expansion is calibrated for {allowed_tfs_norm} trend days. Timeframe '{tf_clean}' is held."]
             }
 
-        if sym_str and not any(m in sym_str for m in ['XAU', 'GOLD']):
+        allow_all_assets = bool(kwargs.get('tom_allow_all_assets', False))
+        if (not allow_all_assets) and sym_str and not any(m in sym_str for m in ['XAU', 'GOLD']):
             return {
                 'strategy_key': cls.KEY,
                 'strategy_name': cls.NAME,

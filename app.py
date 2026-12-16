@@ -1062,6 +1062,106 @@ def render_mt5_closed_history_view(live_exec):
             hide_index=True
         )
 
+_AUTO_WIDGET_KEYS = [
+    "auto_cfg_recommended_mode",
+    "auto_scanner_pairs_multiselect",
+    "auto_scanner_tf_multiselect",
+    "auto_cfg_active_strategies_ms",
+    "auto_cfg_target_trades",
+    "auto_cfg_min_pillars",
+    "auto_cfg_scan_delay_mins",
+    "auto_cfg_max_active_batches",
+    "auto_cfg_max_risk_usd",
+    "auto_cfg_batch_lot_size",
+    "auto_cfg_allow_same_tf_trades",
+    "auto_cfg_allow_diff_strat_same_tf",
+    "auto_cfg_loose_breakeven",
+    "auto_cfg_active_sessions",
+    "auto_cfg_htf_confluence",
+    "auto_cfg_smart_solution",
+    "auto_cfg_sl_atr_mult",
+    "auto_cfg_tp1_atr_mult",
+    "auto_cfg_tp2_rr_mult",
+    "auto_cfg_tp3_rr_mult",
+    "auto_cfg_tp1_booking_pct",
+    "auto_cfg_tp2_booking_pct",
+    "auto_cfg_tp3_booking_pct",
+    "auto_cfg_timeframes_ms",
+    "auto_cfg_tp1_bk",
+    "auto_cfg_tp2_bk",
+    "auto_cfg_tp3_bk",
+]
+
+_BT_WIDGET_KEYS = [
+    "bt_capital_preset_dropdown",
+    "bt_date_from_input",
+    "bt_date_to_input",
+    "bt_initial_bal_input",
+    "bt_symbols_multiselect",
+    "bt_timeframes_multiselect",
+    "bt_active_strats_ms",
+    "bt_target_trades_input",
+    "bt_min_pillars_input",
+    "bt_scan_delay_input",
+    "bt_max_batches_input",
+    "bt_max_risk_input",
+    "bt_batch_lot_input",
+    "bt_active_sessions_input",
+    "bt_same_tf_toggle",
+    "bt_diff_strat_toggle",
+    "bt_loose_be_toggle",
+    "bt_htf_toggle",
+    "bt_smart_solution_toggle",
+    "bt_news_guard_toggle",
+    "bt_sl_atr_mult_input",
+    "bt_tp1_atr_mult_input",
+    "bt_tp2_rr_mult_input",
+    "bt_tp3_rr_mult_input",
+    "bt_tp1_booking_pct_input",
+    "bt_tp2_booking_pct_input",
+    "bt_tp3_booking_pct_input",
+    "bt_tfs_ms",
+]
+
+
+def _clear_prefixed_session_keys(prefixes):
+    for _k in list(st.session_state.keys()):
+        if any(_k == _p or _k.startswith(f"{_p}_") for _p in prefixes):
+            st.session_state.pop(_k, None)
+
+
+def _trigger_auto_settings_remount(just_reset_defaults: bool = False):
+    _clear_prefixed_session_keys(_AUTO_WIDGET_KEYS)
+    st.session_state["auto_widget_nonce"] = int(st.session_state.get("auto_widget_nonce", 0)) + 1
+    if just_reset_defaults:
+        st.session_state["_auto_defaults_just_reset"] = True
+        st.session_state["_auto_force_full_rerun"] = True
+
+
+def _trigger_bt_settings_remount(just_reset_defaults: bool = False):
+    _clear_prefixed_session_keys(_BT_WIDGET_KEYS)
+    st.session_state["bt_widget_nonce"] = int(st.session_state.get("bt_widget_nonce", 0)) + 1
+    if just_reset_defaults:
+        st.session_state["_bt_defaults_just_reset"] = True
+        st.session_state["_bt_force_full_rerun"] = True
+
+
+def _on_reset_auto_defaults_clicked():
+    from src.engine.autonomous_manager import AutonomousTraderEngine, get_engine
+    AutonomousTraderEngine.reset_to_default_settings()
+    _eng = get_engine()
+    _eng.settings = _eng.load_settings()
+    _trigger_auto_settings_remount(just_reset_defaults=True)
+
+
+def _on_reset_bt_defaults_clicked():
+    from src.engine.backtest_engine import MT5BacktestEngine, get_backtest_engine
+    MT5BacktestEngine.reset_to_default_settings()
+    _bt = get_backtest_engine()
+    _bt.settings = _bt.load_settings()
+    _trigger_bt_settings_remount(just_reset_defaults=True)
+
+
 @st.fragment(run_every=4)
 def render_mt5_autonomous_engine_view(live_exec):
         st.markdown("#### 🤖 Autonomous 5/5 Pillar Multi-Timeframe Scanner & AI Learning Engine")
@@ -1069,6 +1169,13 @@ def render_mt5_autonomous_engine_view(live_exec):
         from src.engine.recommended_presets import RecommendedPresetsManager
         auto_engine = get_engine()
         settings = auto_engine.load_settings()
+        auto_engine.settings = settings
+        if st.session_state.pop("_auto_force_full_rerun", False):
+            st.rerun(scope="app")
+        _auto_nonce = int(st.session_state.setdefault("auto_widget_nonce", 0))
+        _just_reset_auto = bool(st.session_state.pop("_auto_defaults_just_reset", False))
+        if _just_reset_auto:
+            st.toast("Reset Autonomous Engine to XAU + BTC Dual-Speed Sniper validated defaults.", icon="🔄")
         state = auto_engine.load_state()
         journal = auto_engine.load_journal()
 
@@ -1204,37 +1311,28 @@ def render_mt5_autonomous_engine_view(live_exec):
         from src.config.preset_loader import save_current_as_default_presets
         auto_rst_c1, auto_rst_c2 = st.columns(2)
         with auto_rst_c1:
-            if st.button("🔄 Reset to Best Validated Defaults", key="btn_reset_defaults_auto", use_container_width=True, help="Reloads config/default_engine_presets.json (Gold 5m ORB Sniper: 0.75% Risk, 3% Daily CB, 60/40/0 TP, auto_start=False) without deleting trade history."):
-                d_auto = AutonomousTraderEngine.reset_to_default_settings()
-                st.session_state["auto_cfg_active_strategies_ms"] = list(d_auto["active_strategies"])
-                st.session_state["auto_scanner_pairs_multiselect"] = list(d_auto["selected_symbols"])
-                st.session_state["auto_scanner_tf_multiselect"] = list(d_auto["timeframes"])
-                st.session_state["auto_cfg_recommended_mode"] = bool(d_auto["recommended_mode"])
-                st.session_state["auto_cfg_target_trades"] = int(d_auto["target_trades_per_symbol"])
-                st.session_state["auto_cfg_max_active_batches"] = int(d_auto["max_active_batches"])
-                st.session_state["auto_cfg_max_risk_usd"] = float(d_auto["max_dollar_risk"])
-                st.session_state["auto_cfg_batch_lot_size"] = float(d_auto["batch_lot_size"])
-                st.session_state["auto_cfg_htf_confluence"] = bool(d_auto["htf_filter_enabled"])
-                st.session_state["auto_cfg_sl_atr_mult"] = float(d_auto["sl_atr_mult"])
-                st.session_state["auto_cfg_tp1_atr_mult"] = float(d_auto["tp1_atr_mult"])
-                st.session_state["auto_cfg_tp2_rr_mult"] = float(d_auto["tp2_rr_mult"])
-                st.session_state["auto_cfg_tp3_rr_mult"] = float(d_auto["tp3_rr_mult"])
-                st.session_state["auto_cfg_tp1_bk"] = float(d_auto["tp1_booking_pct"])
-                st.session_state["auto_cfg_tp2_bk"] = float(d_auto["tp2_booking_pct"])
-                st.session_state["auto_cfg_tp3_bk"] = float(d_auto["tp3_booking_pct"])
-                st.toast("Reset Autonomous Engine to Gold 5m ORB Sniper validated defaults.", icon="🔄")
-                st.rerun()
+            st.button(
+                "🔄 Reset to Best Validated Defaults",
+                key="btn_reset_defaults_auto",
+                on_click=_on_reset_auto_defaults_clicked,
+                use_container_width=True,
+                help="Reloads config/default_engine_presets.json (🏆 XAU + BTC Dual-Speed Sniper: 1m PATS/Turtle 0.60% + 30m Tom Hougaard 0.75%, Daily CB 3.0%, auto_start=False) without deleting trade history.",
+            )
         with auto_rst_c2:
             if st.button("💾 Save Current Settings as Default JSON", key="btn_save_defaults_auto", use_container_width=True, help="Saves current Autonomous Engine settings to config/default_engine_presets.json (auto_start stays false)."):
                 save_current_as_default_presets(auto_settings=settings)
                 st.toast("Saved Autonomous settings to config/default_engine_presets.json.", icon="💾")
+
+        if settings.get("strategy_pair_whitelist"):
+            wl_parts = [f"{k}: {', '.join(f'{p[0]}({p[1]})' for p in v)}" for k, v in settings["strategy_pair_whitelist"].items()]
+            st.caption(f"📌 Pinned Dual-Speed Whitelist Active — {' | '.join(wl_parts)}")
 
         # ── 1.5. Institutional Recommended Auto-Pilot Toggle ─────────────────────
         rec_mode_active = bool(settings.get('recommended_mode', False))
         rec_toggle = st.toggle(
             "🌟 Institutional Recommended Auto-Pilot Mode (Hands-Off Optimal Execution)",
             value=rec_mode_active,
-            key="auto_cfg_recommended_mode",
+            key=f"auto_cfg_recommended_mode_{_auto_nonce}",
             help="ON: Locks engine to mathematically backtested optimal parameters per pair (e.g. CADJPY on Loose 15m/1h, ETH on Tight 4h, BTC on 1h/4h). Disables manual overrides to guarantee maximum win rates."
         )
 
@@ -1305,7 +1403,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 f"🎯 Select Exness Trading Pairs to Scan & Trade ({len(all_pairs)} Available):",
                 options=all_pairs,
                 default=valid_selected,
-                key="auto_scanner_pairs_multiselect",
+                key=f"auto_scanner_pairs_multiselect_{_auto_nonce}",
                 disabled=rec_toggle,
                 help="Choose which currency pairs, metals (XAU/USD, XAUUSD247, XAG/USD), or cryptos the autonomous engine should trade. (Locked when Recommended Mode is ON)."
             )
@@ -1316,7 +1414,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 "⏱️ Active Scan Timeframes (1m/3m Unchecked by Default to Eliminate Wicks):",
                 options=AVAILABLE_TIMEFRAMES,
                 default=tf_default,
-                key="auto_scanner_tf_multiselect",
+                key=f"auto_scanner_tf_multiselect_{_auto_nonce}",
                 disabled=rec_toggle,
                 help="Autonomous engine checks every selected timeframe for setups. (Locked when Recommended Mode is ON)."
             )
@@ -1330,97 +1428,121 @@ def render_mt5_autonomous_engine_view(live_exec):
             if st.button("🌟 Select All", key="btn_strat_all_auto", use_container_width=True):
                 all_strats = list(AVAILABLE_STRATEGIES.keys())
                 settings['active_strategies'] = all_strats
-                st.session_state["auto_cfg_active_strategies_ms"] = all_strats
+                settings['strategy_pair_whitelist'] = {}
                 auto_engine.save_settings(settings)
-                st.rerun()
+                auto_engine.settings = auto_engine.load_settings()
+                _trigger_auto_settings_remount(just_reset_defaults=True)
+                st.rerun(scope="app")
         with strat_preset_col2:
             if st.button("🏛️ Default Core", key="btn_strat_def_auto", use_container_width=True):
                 def_strats = ["DEFAULT"]
                 settings['active_strategies'] = def_strats
-                st.session_state["auto_cfg_active_strategies_ms"] = def_strats
+                settings['strategy_pair_whitelist'] = {}
                 auto_engine.save_settings(settings)
-                st.rerun()
+                auto_engine.settings = auto_engine.load_settings()
+                _trigger_auto_settings_remount(just_reset_defaults=True)
+                st.rerun(scope="app")
         with strat_preset_col3:
             if st.button("💎 SMC & Scalp", key="btn_strat_smc_auto", use_container_width=True, help="Vivek, Bernd, ICT, Waqar Asim, Bob Volman, Al Brooks, Toby Crabel"):
                 smc_strats = ["DEFAULT", "VIVEK_YADAV", "BERND_SKORUPINSKI", "ICT", "WAQAR_ASIM", "BOB_VOLMAN", "AL_BROOKS", "TOBY_CRABEL"]
                 settings['active_strategies'] = smc_strats
-                st.session_state["auto_cfg_active_strategies_ms"] = smc_strats
+                settings['strategy_pair_whitelist'] = {}
                 auto_engine.save_settings(settings)
-                st.rerun()
+                auto_engine.settings = auto_engine.load_settings()
+                _trigger_auto_settings_remount(just_reset_defaults=True)
+                st.rerun(scope="app")
         with strat_preset_col4:
             if st.button("🌪️ Momentum", key="btn_strat_trend_auto", use_container_width=True, help="Qullamaggie, Paul FTMO, Ross, Rayner, Adam, Trade Pro, Dennis, Minervini, Hougaard, Larry Williams, Nicolas Darvas, Linda Raschke"):
                 trend_strats = ["KRISTJAN_QULLAMAGGIE", "PAUL_FTMO", "ROSS_CAMERON", "RAYNER_TEO", "ADAM_KHOO", "TRADE_PRO", "RICHARD_DENNIS", "MARK_MINERVINI", "TOM_HOUGAARD", "LARRY_WILLIAMS", "NICOLAS_DARVAS", "LINDA_RASCHKE"]
                 settings['active_strategies'] = trend_strats
-                st.session_state["auto_cfg_active_strategies_ms"] = trend_strats
+                settings['strategy_pair_whitelist'] = {}
                 auto_engine.save_settings(settings)
-                st.rerun()
+                auto_engine.settings = auto_engine.load_settings()
+                _trigger_auto_settings_remount(just_reset_defaults=True)
+                st.rerun(scope="app")
         with strat_preset_col5:
             if st.button("🧠 Crypto/Macro", key="btn_strat_crypto_auto", use_container_width=True, help="GCR, Waqar Zaka, Eugene Ng, Crypto Cred, Ariel, Oliver"):
                 crypto_strats = ["GCR", "WAQAR_ZAKA", "EUGENE_NG_AH_SIO", "CRYPTO_CRED", "ARIEL_ZWECHER", "OLIVER_VELEZ"]
                 settings['active_strategies'] = crypto_strats
-                st.session_state["auto_cfg_active_strategies_ms"] = crypto_strats
+                settings['strategy_pair_whitelist'] = {}
                 auto_engine.save_settings(settings)
-                st.rerun()
+                auto_engine.settings = auto_engine.load_settings()
+                _trigger_auto_settings_remount(just_reset_defaults=True)
+                st.rerun(scope="app")
         with strat_preset_col6:
             if st.button("⚡ Micro-Scalp Suite (1m/3m/5m)", key="btn_strat_micro_auto", use_container_width=True, help="6 High-Frequency 1m/3m/5m Autonomous Scalping Strategies"):
                 micro_strats = list(MICRO_SCALP_STRATEGIES)
                 settings['active_strategies'] = micro_strats
                 settings['timeframes'] = ["1m", "3m", "5m"]
-                st.session_state["auto_cfg_active_strategies_ms"] = micro_strats
-                st.session_state["auto_cfg_timeframes_ms"] = ["1m", "3m", "5m"]
+                settings['manual_timeframes'] = ["1m", "3m", "5m"]
+                settings['strategy_pair_whitelist'] = {}
                 auto_engine.save_settings(settings)
-                st.rerun()
+                auto_engine.settings = auto_engine.load_settings()
+                _trigger_auto_settings_remount(just_reset_defaults=True)
+                st.rerun(scope="app")
         with strat_preset_col7:
             if st.button("🏆 Micro-Scalp Elite Live (5m)", key="btn_strat_micro_elite_auto", use_container_width=True, help="Gold 5m ORB Sniper: SESSION_MICRO_ORB_BREAKOUT on XAU/USD (5m) | London & NY Open"):
                 elite_strats = list(MICRO_SCALP_ELITE_STRATEGIES)
                 settings['active_strategies'] = elite_strats
                 settings['timeframes'] = ["5m"]
+                settings['manual_timeframes'] = ["5m"]
                 settings['selected_symbols'] = ["XAU/USD"]
+                settings['manual_selected_symbols'] = ["XAU/USD"]
                 settings['micro_risk_pct'] = 1.0
                 settings['max_daily_loss_pct'] = 3.0
-                st.session_state["auto_cfg_active_strategies_ms"] = elite_strats
-                st.session_state["auto_cfg_timeframes_ms"] = ["5m"]
+                settings['strategy_pair_whitelist'] = {}
                 auto_engine.save_settings(settings)
-                st.rerun()
+                auto_engine.settings = auto_engine.load_settings()
+                _trigger_auto_settings_remount(just_reset_defaults=True)
+                st.rerun(scope="app")
         with strat_preset_col8:
             if st.button("⚡ 1m High-WR Lab (Experimental)", key="btn_strat_1m_lab_auto", use_container_width=True, help="Experimental 1m High-Win-Rate Mean-Reversion Lab (Quant VWAP Z-Score + Connors Micro Dip)"):
                 lab_strats = list(QUANT_1M_HIGH_WR_STRATEGIES)
                 settings['active_strategies'] = lab_strats
                 settings['timeframes'] = ["1m"]
-                st.session_state["auto_cfg_active_strategies_ms"] = lab_strats
-                st.session_state["auto_cfg_timeframes_ms"] = ["1m"]
+                settings['manual_timeframes'] = ["1m"]
+                settings['strategy_pair_whitelist'] = {}
                 auto_engine.save_settings(settings)
-                st.rerun()
+                auto_engine.settings = auto_engine.load_settings()
+                _trigger_auto_settings_remount(just_reset_defaults=True)
+                st.rerun(scope="app")
         with strat_preset_col9:
             if st.button("⚡ 1m Momentum Sniper Lab", key="btn_strat_1m_mom_auto", use_container_width=True, help="Spread-Resistant 1m Institutional Momentum Snipers (Gold Impulse Pullback + Quant Squeeze Explosion)"):
                 mom_strats = list(MOMENTUM_1M_SNIPER_STRATEGIES)
                 settings['active_strategies'] = mom_strats
                 settings['timeframes'] = ["1m"]
-                st.session_state["auto_cfg_active_strategies_ms"] = mom_strats
-                st.session_state["auto_cfg_timeframes_ms"] = ["1m"]
+                settings['manual_timeframes'] = ["1m"]
+                settings['strategy_pair_whitelist'] = {}
                 auto_engine.save_settings(settings)
-                st.rerun()
+                auto_engine.settings = auto_engine.load_settings()
+                _trigger_auto_settings_remount(just_reset_defaults=True)
+                st.rerun(scope="app")
         with strat_preset_col10:
             if st.button("🚀 Dual-Engine Live (Gold 5m + BTC 1m)", key="btn_strat_dual_engine_auto", use_container_width=True, help="Dual-Engine Live: Gold 5m ORB (XAU/USD 5m) + Quant 1m Squeeze Explosion (BTC/USD 1m) | 0.75% Risk, 3.0% Daily CB"):
                 dual_strats = list(DUAL_ENGINE_LIVE_STRATEGIES)
                 settings['active_strategies'] = dual_strats
                 settings['timeframes'] = ["5m", "1m"]
+                settings['manual_timeframes'] = ["5m", "1m"]
                 settings['selected_symbols'] = ["XAU/USD", "BTC/USD"]
+                settings['manual_selected_symbols'] = ["XAU/USD", "BTC/USD"]
                 settings['micro_risk_pct'] = 0.75
                 settings['max_daily_loss_pct'] = 3.0
-                st.session_state["auto_cfg_active_strategies_ms"] = dual_strats
-                st.session_state["auto_cfg_timeframes_ms"] = ["5m", "1m"]
+                settings['strategy_pair_whitelist'] = {}
                 auto_engine.save_settings(settings)
-                st.rerun()
+                auto_engine.settings = auto_engine.load_settings()
+                _trigger_auto_settings_remount(just_reset_defaults=True)
+                st.rerun(scope="app")
         with strat_preset_col11:
             if st.button("📘 Book 1m Price-Action Lab", key="btn_strat_book_1m_auto", use_container_width=True, help="Experimental Book-Synthesized 1m Scalpers (PATS H2/L2 Second Entry + Turtle Soup Sweep)"):
                 book_strats = list(BOOK_1M_SCALPER_STRATEGIES)
                 settings['active_strategies'] = book_strats
                 settings['timeframes'] = ["1m"]
-                st.session_state["auto_cfg_active_strategies_ms"] = book_strats
-                st.session_state["auto_cfg_timeframes_ms"] = ["1m"]
+                settings['manual_timeframes'] = ["1m"]
+                settings['strategy_pair_whitelist'] = {}
                 auto_engine.save_settings(settings)
-                st.rerun()
+                auto_engine.settings = auto_engine.load_settings()
+                _trigger_auto_settings_remount(just_reset_defaults=True)
+                st.rerun(scope="app")
 
         saved_active_strats = settings.get('active_strategies', [])
         legacy_13 = {
@@ -1445,18 +1567,18 @@ def render_mt5_autonomous_engine_view(live_exec):
         if not saved_active_strats:
             saved_active_strats = list(AVAILABLE_STRATEGIES.keys())
 
-        # If session_state contains legacy sets, upgrade session_state as well so widget re-renders with all 28!
-        if 'auto_cfg_active_strategies_ms' in st.session_state:
-            curr_ms = set(st.session_state['auto_cfg_active_strategies_ms'])
+        _auto_strat_key = f"auto_cfg_active_strategies_ms_{_auto_nonce}"
+        if _auto_strat_key in st.session_state:
+            curr_ms = set(st.session_state[_auto_strat_key])
             if curr_ms in [legacy_13, legacy_19, legacy_24]:
-                st.session_state['auto_cfg_active_strategies_ms'] = list(AVAILABLE_STRATEGIES.keys())
+                st.session_state[_auto_strat_key] = list(AVAILABLE_STRATEGIES.keys())
 
         chosen_strats = st.multiselect(
             "Select which strategies the Autonomous Engine scans and executes simultaneously:",
             options=list(AVAILABLE_STRATEGIES.keys()),
             default=saved_active_strats,
             format_func=lambda x: AVAILABLE_STRATEGIES.get(x, x),
-            key="auto_cfg_active_strategies_ms",
+            key=_auto_strat_key,
             help="Multi-select any combination of the 27 master streamer strategies + institutional default core (28 total). The engine will evaluate all selected strategies on each scan and execute the highest-conviction setup."
         )
 
@@ -1478,7 +1600,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 max_value=1000,
                 value=max(0, min(1000, int(settings.get('target_trades_per_symbol', 0)))),
                 step=1,
-                key="auto_cfg_target_trades",
+                key=f"auto_cfg_target_trades_{_auto_nonce}",
                 help="Customizable target batches/trades per pair (0 = Unlimited, or e.g. 10, 15, 50, 100, 200). Engine stops scanning a pair once non-zero target is fulfilled."
             )
 
@@ -1491,7 +1613,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 options=pillar_opts,
                 index=pil_idx,
                 format_func=lambda x: f"🎯 {x}/5 Pillars (100% Strict)" if x == 5 else f"⚡ {x}/5 Pillars Confluence",
-                key="auto_cfg_min_pillars",
+                key=f"auto_cfg_min_pillars_{_auto_nonce}",
                 help="Execution threshold: Choose whether trades require strict 5/5 alignment, or 4/5, 3/5, 2/5 high-confluence setups."
             )
 
@@ -1503,7 +1625,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 max_value=60.0,
                 value=float(max(0.25, current_delay_mins)),
                 step=0.5,
-                key="auto_cfg_scan_delay_mins",
+                key=f"auto_cfg_scan_delay_mins_{_auto_nonce}",
                 help="Pause duration between consecutive multi-timeframe scan passes (e.g. 3.0 min = scans every 3 minutes)."
             )
 
@@ -1514,7 +1636,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 max_value=1000,
                 value=int(settings.get('max_active_batches', 1)),
                 step=1,
-                key="auto_cfg_max_active_batches",
+                key=f"auto_cfg_max_active_batches_{_auto_nonce}",
                 help="Maximum concurrent running trade batches allowed simultaneously (e.g. 1, 5, 10, 50, 100). Set to 1 if you want the engine to strictly wait until the current batch is closed before opening another."
             )
 
@@ -1525,7 +1647,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 max_value=2000.0,
                 value=float(settings.get('max_dollar_risk', 10.0)),
                 step=1.0,
-                key="auto_cfg_max_risk_usd",
+                key=f"auto_cfg_max_risk_usd_{_auto_nonce}",
                 help="Total maximum dollar risk cap for the ENTIRE batch (sum of TP1 + TP2 + TP3). If the projected loss at Stop Loss exceeds this cap (e.g. $50.00), the trade will be safely SKIPPED. (Set 0 to disable)."
             )
 
@@ -1537,7 +1659,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 value=float(settings.get('batch_lot_size', 0.03)),
                 step=0.01,
                 format="%.2f",
-                key="auto_cfg_batch_lot_size",
+                key=f"auto_cfg_batch_lot_size_{_auto_nonce}",
                 help="Total volume per trade batch. (0.03 = 0.01 each on TP1/TP2/TP3. For pairs with higher broker minimum like ETH/USD (min 0.10), lot is automatically clamped to broker min without affecting other pairs)."
             )
 
@@ -1546,7 +1668,7 @@ def render_mt5_autonomous_engine_view(live_exec):
             allow_same_tf_cfg = st.toggle(
                 "🔁 Multi-Trades / Same TF",
                 value=bool(settings.get('allow_same_tf_trades', True)),
-                key="auto_cfg_allow_same_tf_trades",
+                key=f"auto_cfg_allow_same_tf_trades_{_auto_nonce}",
                 help="ON: Allows opening multiple concurrent trades on the same timeframe (e.g. multiple 4h setups). OFF: Restricts to max 1 active batch per timeframe."
             )
 
@@ -1554,7 +1676,7 @@ def render_mt5_autonomous_engine_view(live_exec):
             allow_diff_strat_cfg = st.toggle(
                 "🔀 Diff Strats / Same TF",
                 value=bool(settings.get('allow_diff_strat_same_tf', False)),
-                key="auto_cfg_allow_diff_strat_same_tf",
+                key=f"auto_cfg_allow_diff_strat_same_tf_{_auto_nonce}",
                 help="ON: Allows multiple concurrent trades on the same timeframe ONLY if they are from different strategies (e.g. ICT + Vivek Yadav on 15m). The SAME strategy cannot take duplicate trades on the same timeframe. OFF: Allows same-strategy stacking if Multi-Trades is ON."
             )
 
@@ -1563,7 +1685,7 @@ def render_mt5_autonomous_engine_view(live_exec):
             loose_be_cfg = st.toggle(
                 "🕊️ Loose Breakeven",
                 value=(current_be_mode == 'loose'),
-                key="auto_cfg_loose_breakeven",
+                key=f"auto_cfg_loose_breakeven_{_auto_nonce}",
                 disabled=rec_toggle,
                 help="ON: Loose Breakeven Mode (2-Stage Breathing Room). (Locked to per-pair optimum when Recommended Mode is ON)."
             )
@@ -1590,7 +1712,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 "🌍 Active Trading Sessions (Peak Liquidity Windows):",
                 options=all_session_opts,
                 default=default_sessions,
-                key="auto_cfg_active_sessions",
+                key=f"auto_cfg_active_sessions_{_auto_nonce}",
                 disabled=rec_toggle,
                 help="Restricts trade entries to high-volume market hours. Note: Streamers with designated author killzones in the Playbook (ICT, Vivek Yadav, Ross Cameron, etc.) automatically enforce their exact author hours."
             )
@@ -1600,7 +1722,7 @@ def render_mt5_autonomous_engine_view(live_exec):
             htf_confluence_cfg = st.toggle(
                 "📈 HTF Trend Confluence",
                 value=bool(settings.get('htf_filter_enabled', True)),
-                key="auto_cfg_htf_confluence",
+                key=f"auto_cfg_htf_confluence_{_auto_nonce}",
                 disabled=rec_toggle,
                 help="ON: Gated execution. (Locked ON when Recommended Mode is active to prevent counter-trend traps)."
             )
@@ -1610,7 +1732,7 @@ def render_mt5_autonomous_engine_view(live_exec):
             smart_solution_cfg = st.toggle(
                 "🧠 Smart Solution",
                 value=bool(settings.get('smart_solution_enabled', True)),
-                key="auto_cfg_smart_solution",
+                key=f"auto_cfg_smart_solution_{_auto_nonce}",
                 help="Breathing-Room Breakeven (0.25 ATR cushion): Validated on 167 MT5 trades to preserve 79.5% win rate and let runners breathe to TP2 without premature choking."
             )
 
@@ -1634,7 +1756,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 value=float(settings.get('sl_atr_mult', 1.80)),
                 step=0.05,
                 format="%.2f",
-                key="auto_cfg_sl_atr_mult",
+                key=f"auto_cfg_sl_atr_mult_{_auto_nonce}",
                 help="Base Stop Loss distance in ATR multiples. Default: 1.80x ATR (Golden SL breathing room)."
             )
         with geom_c2:
@@ -1645,7 +1767,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 value=float(settings.get('tp1_atr_mult', 0.55)),
                 step=0.05,
                 format="%.2f",
-                key="auto_cfg_tp1_atr_mult",
+                key=f"auto_cfg_tp1_atr_mult_{_auto_nonce}",
                 help="Take Profit 1 target in ATR multiples. Default: 0.55x ATR (Banks +45% higher scalp profit & triggers Breakeven)."
             )
         with geom_c3:
@@ -1656,7 +1778,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 value=float(settings.get('tp2_rr_mult', 1.15)),
                 step=0.05,
                 format="%.2f",
-                key="auto_cfg_tp2_rr_mult",
+                key=f"auto_cfg_tp2_rr_mult_{_auto_nonce}",
                 help="Take Profit 2 runner target in Risk:Reward multiples. Default: 1.15x R:R (1:1+ positive risk-reward)."
             )
         with geom_c4:
@@ -1667,7 +1789,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 value=float(settings.get('tp3_rr_mult', 2.20)),
                 step=0.10,
                 format="%.2f",
-                key="auto_cfg_tp3_rr_mult",
+                key=f"auto_cfg_tp3_rr_mult_{_auto_nonce}",
                 help="Take Profit 3 macro runner in Risk:Reward multiples. Default: 2.20x R:R (Macro expansion runner)."
             )
 
@@ -1681,7 +1803,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 value=float(settings.get('tp1_booking_pct', 65.0)),
                 step=5.0,
                 format="%.1f",
-                key="auto_cfg_tp1_booking_pct",
+                key=f"auto_cfg_tp1_booking_pct_{_auto_nonce}",
                 help="Percentage of total batch volume closed when TP1 is hit. Default: 65.0%."
             )
         with bk_c2:
@@ -1692,7 +1814,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 value=float(settings.get('tp2_booking_pct', 20.0)),
                 step=5.0,
                 format="%.1f",
-                key="auto_cfg_tp2_booking_pct",
+                key=f"auto_cfg_tp2_booking_pct_{_auto_nonce}",
                 help="Percentage of total batch volume closed when TP2 is hit. Default: 20.0%."
             )
         with bk_c3:
@@ -1703,7 +1825,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 value=float(settings.get('tp3_booking_pct', 15.0)),
                 step=5.0,
                 format="%.1f",
-                key="auto_cfg_tp3_booking_pct",
+                key=f"auto_cfg_tp3_booking_pct_{_auto_nonce}",
                 help="Percentage of total batch volume closed when TP3 is hit. Default: 15.0%."
             )
 
@@ -1713,16 +1835,21 @@ def render_mt5_autonomous_engine_view(live_exec):
         else:
             st.caption(f"✅ **Target Volume Allocation Valid**: {tp1_bk_cfg:.0f}% @ TP1 | {tp2_bk_cfg:.0f}% @ TP2 | {tp3_bk_cfg:.0f}% @ TP3 (Total: 100%)")
 
-        # Persist settings changes
+        # Persist settings changes (normalized comparisons to prevent false overwrites)
         new_interval_sec = int(scan_delay_mins * 60)
+        _saved_syms_cmp = sorted(list(settings.get('selected_symbols') or []))
+        _saved_tfs_cmp = sorted(list(settings.get('timeframes') or []))
+        _saved_strats_cmp = sorted(list(settings.get('active_strategies') or ['DEFAULT']))
+        _saved_sess_cmp = sorted(list(settings.get('active_sessions') or []))
+        _saved_be_cmp = 'loose' if str(settings.get('breakeven_mode', 'tight')).lower().strip() == 'loose' else 'tight'
         settings_changed = (
-            chosen_symbols != settings.get('selected_symbols')
-            or chosen_tfs != settings.get('timeframes')
-            or target_trades != settings.get('target_trades_per_symbol')
-            or min_pillars_cfg != settings.get('min_pillars_required')
-            or new_interval_sec != settings.get('scan_interval_sec')
-            or max_batches_cfg != settings.get('max_active_batches')
-            or max_risk_usd_cfg != settings.get('max_dollar_risk')
+            sorted(chosen_symbols) != _saved_syms_cmp
+            or sorted(chosen_tfs) != _saved_tfs_cmp
+            or int(target_trades) != int(settings.get('target_trades_per_symbol', 0) or 0)
+            or int(min_pillars_cfg) != int(settings.get('min_pillars_required', 5) or 5)
+            or abs(new_interval_sec - int(settings.get('scan_interval_sec', 180) or 180)) > 1
+            or int(max_batches_cfg) != int(settings.get('max_active_batches', 1) or 1)
+            or abs(float(max_risk_usd_cfg) - float(settings.get('max_dollar_risk', 0.0) or 0.0)) > 1e-4
             or abs(batch_lot_size_cfg - float(settings.get('batch_lot_size', 0.03))) > 1e-4
             or abs(sl_mult_cfg - float(settings.get('sl_atr_mult', 1.80))) > 1e-4
             or abs(tp1_mult_cfg - float(settings.get('tp1_atr_mult', 0.55))) > 1e-4
@@ -1731,16 +1858,16 @@ def render_mt5_autonomous_engine_view(live_exec):
             or abs(tp1_bk_cfg - float(settings.get('tp1_booking_pct', 65.0))) > 1e-4
             or abs(tp2_bk_cfg - float(settings.get('tp2_booking_pct', 20.0))) > 1e-4
             or abs(tp3_bk_cfg - float(settings.get('tp3_booking_pct', 15.0))) > 1e-4
-            or allow_same_tf_cfg != settings.get('allow_same_tf_trades', True)
-            or allow_diff_strat_cfg != settings.get('allow_diff_strat_same_tf', False)
-            or be_mode_cfg != settings.get('breakeven_mode', 'tight')
-            or chosen_sessions != settings.get('active_sessions')
-            or htf_confluence_cfg != settings.get('htf_filter_enabled', True)
-            or smart_solution_cfg != settings.get('smart_solution_enabled', True)
-            or rec_toggle != settings.get('recommended_mode', False)
-            or chosen_strats != settings.get('active_strategies', ['DEFAULT'])
+            or bool(allow_same_tf_cfg) != bool(settings.get('allow_same_tf_trades', True))
+            or bool(allow_diff_strat_cfg) != bool(settings.get('allow_diff_strat_same_tf', False))
+            or be_mode_cfg != _saved_be_cmp
+            or sorted(chosen_sessions) != _saved_sess_cmp
+            or bool(htf_confluence_cfg) != bool(settings.get('htf_filter_enabled', True))
+            or bool(smart_solution_cfg) != bool(settings.get('smart_solution_enabled', True))
+            or bool(rec_toggle) != bool(settings.get('recommended_mode', False))
+            or sorted(chosen_strats) != _saved_strats_cmp
         )
-        if settings_changed:
+        if settings_changed and not _just_reset_auto:
             if not rec_toggle:
                 settings['manual_selected_symbols'] = chosen_symbols
                 settings['manual_timeframes'] = chosen_tfs
@@ -2793,6 +2920,12 @@ def render_mt5_backtest_engine_view():
 
     bt_engine = get_backtest_engine()
     bt_settings = bt_engine.load_settings() if hasattr(bt_engine, 'load_settings') else {}
+    bt_engine.settings = bt_settings
+    if st.session_state.pop("_bt_force_full_rerun", False):
+        st.rerun(scope="app")
+    _bt_nonce = int(st.session_state.setdefault("bt_widget_nonce", 0))
+    if st.session_state.pop("_bt_defaults_just_reset", False):
+        st.toast("Reset Backtest Engine to XAU + BTC Dual-Speed Sniper validated defaults.", icon="🔄")
 
     # Ultra-resilient state loading with multiple fallbacks
     bt_state = {}
@@ -2851,21 +2984,17 @@ def render_mt5_backtest_engine_view():
             if st.button(btn_lbl, key=f"btn_qk_cap_{amt}", use_container_width=True, help=f"Quick apply {BACKTEST_CAPITAL_PRESETS[amt]['label']}"):
                 apply_capital_preset_to_settings(bt_settings, amt)
                 p_inf = BACKTEST_CAPITAL_PRESETS[amt]
-                st.session_state["bt_initial_bal_input"] = float(p_inf['initial_balance'])
-                st.session_state["bt_max_risk_input"] = float(p_inf['max_dollar_risk'])
-                st.session_state["bt_batch_lot_input"] = float(p_inf['batch_lot_size'])
-                st.session_state["bt_max_batches_input"] = int(p_inf['max_active_batches'])
-                st.session_state["bt_symbols_multiselect"] = list(p_inf['selected_symbols'])
-                st.session_state["bt_active_strats_ms"] = list(p_inf['active_strategies'])
                 bt_engine.save_settings(bt_settings)
+                bt_engine.settings = bt_engine.load_settings()
+                _trigger_bt_settings_remount()
                 st.toast(f"✅ Loaded {p_inf['label']}!", icon="🎯")
-                st.rerun()
+                st.rerun(scope="app")
 
     sel_preset_str = st.selectbox(
         "Choose Capital Tier Preset ($5, $10, $15, $20, $30 ... $10,000):",
         options=list(preset_opt_map.keys()),
         index=default_p_idx,
-        key="bt_capital_preset_dropdown",
+        key=f"bt_capital_preset_dropdown_{_bt_nonce}",
         help="Select any capital level to auto-configure optimal settings. Select 'Custom / Manual' to freely set your own."
     )
 
@@ -2873,20 +3002,18 @@ def render_mt5_backtest_engine_view():
     if chosen_amt is not None and chosen_amt != bt_settings.get('current_capital_preset'):
         apply_capital_preset_to_settings(bt_settings, chosen_amt)
         p_inf = BACKTEST_CAPITAL_PRESETS[chosen_amt]
-        st.session_state["bt_initial_bal_input"] = float(p_inf['initial_balance'])
-        st.session_state["bt_max_risk_input"] = float(p_inf['max_dollar_risk'])
-        st.session_state["bt_batch_lot_input"] = float(p_inf['batch_lot_size'])
-        st.session_state["bt_max_batches_input"] = int(p_inf['max_active_batches'])
-        st.session_state["bt_symbols_multiselect"] = list(p_inf['selected_symbols'])
-        st.session_state["bt_active_strats_ms"] = list(p_inf['active_strategies'])
         bt_engine.save_settings(bt_settings)
+        bt_engine.settings = bt_engine.load_settings()
+        _trigger_bt_settings_remount()
         st.toast(f"✅ Loaded {p_inf['label']}!", icon="🎯")
-        st.rerun()
+        st.rerun(scope="app")
     elif chosen_amt is None and bt_settings.get('current_capital_preset') is not None:
         bt_settings['current_capital_preset'] = None
         bt_engine.save_settings(bt_settings)
+        bt_engine.settings = bt_engine.load_settings()
+        _trigger_bt_settings_remount()
         st.toast("⚙️ Switched to Custom / Manual Configuration mode.", icon="🔧")
-        st.rerun()
+        st.rerun(scope="app")
 
     active_p_info = BACKTEST_CAPITAL_PRESETS.get(bt_settings.get('current_capital_preset'))
     if active_p_info:
@@ -2934,7 +3061,7 @@ def render_mt5_backtest_engine_view():
                 try:
                     with open(auto_set_file, 'r', encoding='utf-8') as f:
                         a_cfg = json.load(f)
-                    for k in ['selected_symbols', 'timeframes', 'active_strategies', 'target_trades_per_symbol',
+                    for k in ['selected_symbols', 'timeframes', 'active_strategies', 'strategy_pair_whitelist', 'symbol_strategy_overrides', 'risk_pct_by_strategy', 'target_trades_per_symbol',
                               'batch_lot_size', 'max_dollar_risk', 'max_active_batches', 'min_pillars_required', 'allow_same_tf_trades',
                               'allow_diff_strat_same_tf', 'breakeven_mode', 'active_sessions', 'htf_filter_enabled', 'smart_solution_enabled',
                               'sl_atr_mult', 'tp1_atr_mult', 'tp2_rr_mult', 'tp3_rr_mult',
@@ -2943,8 +3070,10 @@ def render_mt5_backtest_engine_view():
                             bt_settings[k] = a_cfg[k]
                     bt_settings['news_filter_enabled'] = True
                     bt_engine.save_settings(bt_settings)
+                    bt_engine.settings = bt_engine.load_settings()
+                    _trigger_bt_settings_remount()
                     st.toast("✅ Autonomous settings successfully mirrored into Backtester!", icon="🎯")
-                    st.rerun()
+                    st.rerun(scope="app")
                 except Exception as e:
                     st.error(f"Failed to sync autonomous settings: {e}")
 
@@ -2956,93 +3085,76 @@ def render_mt5_backtest_engine_view():
             d_f = today - timedelta(days=30)
             bt_settings['date_from'] = d_f.isoformat()
             bt_settings['date_to'] = today.isoformat()
-            st.session_state["bt_date_from_input"] = d_f
-            st.session_state["bt_date_to_input"] = today
             bt_engine.save_settings(bt_settings)
-            st.rerun()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with dp_c2:
         if st.button("📅 2 Months", key="bt_preset_2m", use_container_width=True):
             d_f = today - timedelta(days=60)
             bt_settings['date_from'] = d_f.isoformat()
             bt_settings['date_to'] = today.isoformat()
-            st.session_state["bt_date_from_input"] = d_f
-            st.session_state["bt_date_to_input"] = today
             bt_engine.save_settings(bt_settings)
-            st.rerun()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with dp_c3:
         if st.button("📅 3 Months", key="bt_preset_3m", use_container_width=True):
             d_f = today - timedelta(days=90)
             bt_settings['date_from'] = d_f.isoformat()
             bt_settings['date_to'] = today.isoformat()
-            st.session_state["bt_date_from_input"] = d_f
-            st.session_state["bt_date_to_input"] = today
             bt_engine.save_settings(bt_settings)
-            st.rerun()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with dp_c3:
         if st.button("📅 6 Months", key="bt_preset_6m", use_container_width=True):
             d_f = today - timedelta(days=180)
             bt_settings['date_from'] = d_f.isoformat()
             bt_settings['date_to'] = today.isoformat()
-            st.session_state["bt_date_from_input"] = d_f
-            st.session_state["bt_date_to_input"] = today
             bt_engine.save_settings(bt_settings)
-            st.rerun()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with dp_c4:
         if st.button("📅 1 Year", key="bt_preset_1y", use_container_width=True):
             d_f = today - timedelta(days=365)
             bt_settings['date_from'] = d_f.isoformat()
             bt_settings['date_to'] = today.isoformat()
-            st.session_state["bt_date_from_input"] = d_f
-            st.session_state["bt_date_to_input"] = today
             bt_engine.save_settings(bt_settings)
-            st.rerun()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with dp_c5:
         if st.button("📅 3 Years", key="bt_preset_3y", use_container_width=True):
             d_f = today - timedelta(days=1095)
             bt_settings['date_from'] = d_f.isoformat()
             bt_settings['date_to'] = today.isoformat()
-            st.session_state["bt_date_from_input"] = d_f
-            st.session_state["bt_date_to_input"] = today
             bt_engine.save_settings(bt_settings)
-            st.rerun()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with dp_c6:
         if st.button("📅 5 Years", key="bt_preset_5y", use_container_width=True):
             d_f = today - timedelta(days=1825)
             bt_settings['date_from'] = d_f.isoformat()
             bt_settings['date_to'] = today.isoformat()
-            st.session_state["bt_date_from_input"] = d_f
-            st.session_state["bt_date_to_input"] = today
             bt_engine.save_settings(bt_settings)
-            st.rerun()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
 
     from src.config.preset_loader import save_current_as_default_presets
     bt_rst_c1, bt_rst_c2 = st.columns(2)
     with bt_rst_c1:
-        if st.button("🔄 Reset to Best Validated Defaults", key="btn_reset_defaults_bt", use_container_width=True, help="Reloads config/default_engine_presets.json (Gold 5m ORB Sniper: $1,000, 60d, 0.75% Risk, 3% Daily CB, 60/40/0 TP) without deleting saved results."):
-            d_bt = MT5BacktestEngine.reset_to_default_settings()
-            st.session_state["bt_active_strats_ms"] = list(d_bt["active_strategies"])
-            st.session_state["bt_symbols_multiselect"] = list(d_bt["selected_symbols"])
-            st.session_state["bt_timeframes_multiselect"] = list(d_bt["timeframes"])
-            st.session_state["bt_tfs_ms"] = list(d_bt["timeframes"])
-            st.session_state["bt_initial_bal_input"] = float(d_bt["initial_balance"])
-            st.session_state["bt_target_trades_input"] = int(d_bt["target_trades_per_symbol"])
-            st.session_state["bt_max_batches_input"] = int(d_bt["max_active_batches"])
-            st.session_state["bt_max_risk_input"] = float(d_bt["max_dollar_risk"])
-            st.session_state["bt_batch_lot_input"] = float(d_bt["batch_lot_size"])
-            st.session_state["bt_htf_toggle"] = bool(d_bt["htf_filter_enabled"])
-            st.session_state["bt_news_guard_toggle"] = bool(d_bt["news_filter_enabled"])
-            st.session_state["bt_sl_atr_mult_input"] = float(d_bt["sl_atr_mult"])
-            st.session_state["bt_tp1_atr_mult_input"] = float(d_bt["tp1_atr_mult"])
-            st.session_state["bt_tp2_rr_mult_input"] = float(d_bt["tp2_rr_mult"])
-            st.session_state["bt_tp3_rr_mult_input"] = float(d_bt["tp3_rr_mult"])
-            st.session_state["bt_date_from_input"] = datetime.fromisoformat(d_bt["date_from"]).date()
-            st.session_state["bt_date_to_input"] = datetime.fromisoformat(d_bt["date_to"]).date()
-            st.toast("Reset Backtest Engine to Gold 5m ORB Sniper validated defaults.", icon="🔄")
-            st.rerun()
+        st.button(
+            "🔄 Reset to Best Validated Defaults",
+            key="btn_reset_defaults_bt",
+            on_click=_on_reset_bt_defaults_clicked,
+            use_container_width=True,
+            help="Reloads config/default_engine_presets.json (🏆 XAU + BTC Dual-Speed Sniper: $1,000, 55d, 1m PATS/Turtle 0.60% + 30m Tom Hougaard 0.75%, worst_case_sl_first=True) without deleting saved results.",
+        )
     with bt_rst_c2:
         if st.button("💾 Save Current Settings as Default JSON", key="btn_save_defaults_bt", use_container_width=True, help="Saves current Backtest Engine settings to config/default_engine_presets.json."):
             save_current_as_default_presets(bt_settings=bt_settings)
             st.toast("Saved Backtest settings to config/default_engine_presets.json.", icon="💾")
+
+    if bt_settings.get("strategy_pair_whitelist"):
+        bt_wl_parts = [f"{k}: {', '.join(f'{p[0]}({p[1]})' for p in v)}" for k, v in bt_settings["strategy_pair_whitelist"].items()]
+        st.caption(f"📌 Pinned Dual-Speed Whitelist Active (worst_case_sl_first={bool(bt_settings.get('worst_case_sl_first', False))}) — {' | '.join(bt_wl_parts)}")
 
     # Parse current date_from and date_to
     min_bt_date = date(2015, 1, 1)
@@ -3060,12 +3172,12 @@ def render_mt5_backtest_engine_view():
 
     dt_col1, dt_col2, dt_col3 = st.columns([1.5, 1.5, 1.5])
     with dt_col1:
-        sel_date_from = st.date_input("From Date:", value=def_d_from, min_value=min_bt_date, max_value=today, key="bt_date_from_input")
+        sel_date_from = st.date_input("From Date:", value=def_d_from, min_value=min_bt_date, max_value=today, key=f"bt_date_from_input_{_bt_nonce}")
     with dt_col2:
-        sel_date_to = st.date_input("To Date:", value=def_d_to, min_value=min_bt_date, max_value=today, key="bt_date_to_input")
+        sel_date_to = st.date_input("To Date:", value=def_d_to, min_value=min_bt_date, max_value=today, key=f"bt_date_to_input_{_bt_nonce}")
     with dt_col3:
         raw_bal = float(bt_settings.get('initial_balance', 1000.0))
-        sel_initial_bal = st.number_input("💰 Initial Test Balance ($ USD):", min_value=5.0, max_value=10000000.0, value=min(10000000.0, max(5.0, raw_bal)), step=10.0, key="bt_initial_bal_input", help="Set to any test balance (e.g. $10, $20, $100, $1,000, $10,000)")
+        sel_initial_bal = st.number_input("💰 Initial Test Balance ($ USD):", min_value=5.0, max_value=10000000.0, value=min(10000000.0, max(5.0, raw_bal)), step=10.0, key=f"bt_initial_bal_input_{_bt_nonce}", help="Set to any test balance (e.g. $10, $20, $100, $1,000, $10,000)")
 
     # 2. Pairs & Timeframes (Exact copy of Autonomous)
     st.markdown("##### 💱 Pairs & Multi-Timeframe Scan Feeds:")
@@ -3096,14 +3208,14 @@ def render_mt5_backtest_engine_view():
             f"Selected MT5 Symbols ({len(bt_available_symbols)} Available):",
             options=bt_available_symbols,
             default=valid_bt_syms,
-            key="bt_symbols_multiselect"
+            key=f"bt_symbols_multiselect_{_bt_nonce}"
         )
     with pair_c2:
         sel_tfs = st.multiselect(
             "Active Backtest Timeframes:",
             options=AVAILABLE_TIMEFRAMES,
             default=valid_bt_tfs,
-            key="bt_timeframes_multiselect"
+            key=f"bt_timeframes_multiselect_{_bt_nonce}"
         )
 
     # 3. Strategies Selector & Presets (Institutional Core + 27 Streamers + 10 Micro-Scalp)
@@ -3114,46 +3226,57 @@ def render_mt5_backtest_engine_view():
         if st.button("🌟 Select All", key="btn_strat_all_bt", use_container_width=True):
             all_strats = list(AVAILABLE_STRATEGIES.keys())
             bt_settings['active_strategies'] = all_strats
+            bt_settings['strategy_pair_whitelist'] = {}
             bt_engine.save_settings(bt_settings)
-            st.session_state["bt_active_strats_ms"] = all_strats
-            st.rerun()
+            bt_engine.settings = bt_engine.load_settings()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with sp_col2:
         if st.button("🏛️ Default Core", key="btn_strat_def_bt", use_container_width=True):
             def_s = ["DEFAULT"]
             bt_settings['active_strategies'] = def_s
+            bt_settings['strategy_pair_whitelist'] = {}
             bt_engine.save_settings(bt_settings)
-            st.session_state["bt_active_strats_ms"] = def_s
-            st.rerun()
+            bt_engine.settings = bt_engine.load_settings()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with sp_col3:
         if st.button("💎 SMC & Scalp", key="btn_strat_smc_bt", use_container_width=True, help="Vivek, Bernd, ICT, Waqar Asim, Bob Volman, Al Brooks, Toby Crabel"):
             smc_s = ["DEFAULT", "VIVEK_YADAV", "BERND_SKORUPINSKI", "ICT", "WAQAR_ASIM", "BOB_VOLMAN", "AL_BROOKS", "TOBY_CRABEL"]
             bt_settings['active_strategies'] = smc_s
+            bt_settings['strategy_pair_whitelist'] = {}
             bt_engine.save_settings(bt_settings)
-            st.session_state["bt_active_strats_ms"] = smc_s
-            st.rerun()
+            bt_engine.settings = bt_engine.load_settings()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with sp_col4:
         if st.button("🌪️ Momentum", key="btn_strat_trend_bt", use_container_width=True, help="Qullamaggie, Paul FTMO, Ross, Rayner, Adam, Trade Pro, Dennis, Minervini, Hougaard, Larry Williams, Nicolas Darvas, Linda Raschke"):
             trend_s = ["KRISTJAN_QULLAMAGGIE", "PAUL_FTMO", "ROSS_CAMERON", "RAYNER_TEO", "ADAM_KHOO", "TRADE_PRO", "RICHARD_DENNIS", "MARK_MINERVINI", "TOM_HOUGAARD", "LARRY_WILLIAMS", "NICOLAS_DARVAS", "LINDA_RASCHKE"]
             bt_settings['active_strategies'] = trend_s
+            bt_settings['strategy_pair_whitelist'] = {}
             bt_engine.save_settings(bt_settings)
-            st.session_state["bt_active_strats_ms"] = trend_s
-            st.rerun()
+            bt_engine.settings = bt_engine.load_settings()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with sp_col5:
         if st.button("🧠 Crypto/Macro", key="btn_strat_crypto_bt", use_container_width=True, help="GCR, Waqar Zaka, Eugene Ng, Crypto Cred, Ariel, Oliver"):
             cry_s = ["GCR", "WAQAR_ZAKA", "EUGENE_NG_AH_SIO", "CRYPTO_CRED", "ARIEL_ZWECHER", "OLIVER_VELEZ"]
             bt_settings['active_strategies'] = cry_s
+            bt_settings['strategy_pair_whitelist'] = {}
             bt_engine.save_settings(bt_settings)
-            st.session_state["bt_active_strats_ms"] = cry_s
-            st.rerun()
+            bt_engine.settings = bt_engine.load_settings()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with sp_col6:
         if st.button("⚡ Micro-Scalp Suite (1m/3m/5m)", key="btn_strat_micro_bt", use_container_width=True, help="Select all 6 High-Frequency 1m/3m/5m Scalping Strategies + 1m/3m/5m timeframes"):
             micro_s = list(_BT_MICRO_SCALP)
             bt_settings['active_strategies'] = micro_s
             bt_settings['timeframes'] = ["1m", "3m", "5m"]
+            bt_settings['strategy_pair_whitelist'] = {}
             bt_engine.save_settings(bt_settings)
-            st.session_state["bt_active_strats_ms"] = micro_s
-            st.session_state["bt_tfs_ms"] = ["1m", "3m", "5m"]
-            st.rerun()
+            bt_engine.settings = bt_engine.load_settings()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with sp_col7:
         if st.button("🏆 Micro-Scalp Elite Live (5m)", key="btn_strat_micro_elite_bt", use_container_width=True, help="Gold 5m ORB Sniper: SESSION_MICRO_ORB_BREAKOUT on XAU/USD (5m)"):
             elite_s = list(_BT_MICRO_ELITE)
@@ -3166,10 +3289,11 @@ def render_mt5_backtest_engine_view():
             bt_settings['tp1_booking_pct'] = 60.0
             bt_settings['tp2_booking_pct'] = 40.0
             bt_settings['tp3_booking_pct'] = 0.0
+            bt_settings['strategy_pair_whitelist'] = {}
             bt_engine.save_settings(bt_settings)
-            st.session_state["bt_active_strats_ms"] = elite_s
-            st.session_state["bt_tfs_ms"] = ["5m"]
-            st.rerun()
+            bt_engine.settings = bt_engine.load_settings()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with sp_col8:
         if st.button("⚡ 1m High-WR Lab (Experimental)", key="btn_strat_1m_lab_bt", use_container_width=True, help="Experimental 1m High-Win-Rate Mean-Reversion Lab (Quant VWAP Z-Score + Connors Micro Dip)"):
             lab_s = list(_BT_1M_LAB)
@@ -3178,10 +3302,11 @@ def render_mt5_backtest_engine_view():
             bt_settings['tp1_booking_pct'] = 100.0
             bt_settings['tp2_booking_pct'] = 0.0
             bt_settings['tp3_booking_pct'] = 0.0
+            bt_settings['strategy_pair_whitelist'] = {}
             bt_engine.save_settings(bt_settings)
-            st.session_state["bt_active_strats_ms"] = lab_s
-            st.session_state["bt_tfs_ms"] = ["1m"]
-            st.rerun()
+            bt_engine.settings = bt_engine.load_settings()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with sp_col9:
         if st.button("⚡ 1m Momentum Sniper Lab", key="btn_strat_1m_mom_bt", use_container_width=True, help="Spread-Resistant 1m Institutional Momentum Snipers (Gold Impulse Pullback + Quant Squeeze Explosion)"):
             mom_s = list(_BT_1M_MOM)
@@ -3190,10 +3315,11 @@ def render_mt5_backtest_engine_view():
             bt_settings['tp1_booking_pct'] = 100.0
             bt_settings['tp2_booking_pct'] = 0.0
             bt_settings['tp3_booking_pct'] = 0.0
+            bt_settings['strategy_pair_whitelist'] = {}
             bt_engine.save_settings(bt_settings)
-            st.session_state["bt_active_strats_ms"] = mom_s
-            st.session_state["bt_tfs_ms"] = ["1m"]
-            st.rerun()
+            bt_engine.settings = bt_engine.load_settings()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with sp_col10:
         if st.button("🚀 Dual-Engine Live (Gold 5m + BTC 1m)", key="btn_strat_dual_engine_bt", use_container_width=True, help="Dual-Engine Live: Gold 5m ORB (XAU/USD 5m) + Quant 1m Squeeze Explosion (BTC/USD 1m) | 0.75% Risk, 3.0% Daily CB"):
             dual_s = list(_BT_DUAL_ENGINE)
@@ -3203,10 +3329,11 @@ def render_mt5_backtest_engine_view():
             bt_settings['micro_risk_pct'] = 0.75
             bt_settings['max_dollar_risk'] = 15.0
             bt_settings['max_daily_loss_pct'] = 3.0
+            bt_settings['strategy_pair_whitelist'] = {}
             bt_engine.save_settings(bt_settings)
-            st.session_state["bt_active_strats_ms"] = dual_s
-            st.session_state["bt_tfs_ms"] = ["5m", "1m"]
-            st.rerun()
+            bt_engine.settings = bt_engine.load_settings()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
     with sp_col11:
         if st.button("📘 Book 1m Price-Action Lab", key="btn_strat_book_1m_bt", use_container_width=True, help="Experimental Book-Synthesized 1m Scalpers (PATS H2/L2 Second Entry + Turtle Soup Sweep)"):
             book_s = list(_BT_BOOK_1M)
@@ -3215,10 +3342,11 @@ def render_mt5_backtest_engine_view():
             bt_settings['tp1_booking_pct'] = 100.0
             bt_settings['tp2_booking_pct'] = 0.0
             bt_settings['tp3_booking_pct'] = 0.0
+            bt_settings['strategy_pair_whitelist'] = {}
             bt_engine.save_settings(bt_settings)
-            st.session_state["bt_active_strats_ms"] = book_s
-            st.session_state["bt_tfs_ms"] = ["1m"]
-            st.rerun()
+            bt_engine.settings = bt_engine.load_settings()
+            _trigger_bt_settings_remount()
+            st.rerun(scope="app")
 
     current_bt_strats = bt_settings.get('active_strategies', list(AVAILABLE_STRATEGIES.keys()))
     valid_bt_strats = [s for s in current_bt_strats if s in AVAILABLE_STRATEGIES]
@@ -3230,7 +3358,7 @@ def render_mt5_backtest_engine_view():
         options=list(AVAILABLE_STRATEGIES.keys()),
         default=valid_bt_strats,
         format_func=lambda x: AVAILABLE_STRATEGIES.get(x, x),
-        key="bt_active_strats_ms"
+        key=f"bt_active_strats_ms_{_bt_nonce}"
     )
 
     # 4. Risk & Geometry Controls
@@ -3244,7 +3372,7 @@ def render_mt5_backtest_engine_view():
             max_value=10000,
             value=min(10000, max(0, raw_target)),
             step=1,
-            key="bt_target_trades_input",
+            key=f"bt_target_trades_input_{_bt_nonce}",
             help="Target completed batches per pair (e.g. 10, 20, 50). Set to 0 for unlimited historical simulation."
         )
     with rc2:
@@ -3253,7 +3381,7 @@ def render_mt5_backtest_engine_view():
             "🏛️ Execution Pillar Threshold:",
             options=[3, 4, 5],
             index=[3, 4, 5].index(raw_pil) if raw_pil in [3, 4, 5] else 2,
-            key="bt_min_pillars_input",
+            key=f"bt_min_pillars_input_{_bt_nonce}",
             help="Minimum pillar gate required to execute trade setups."
         )
     with rc3:
@@ -3264,7 +3392,7 @@ def render_mt5_backtest_engine_view():
             max_value=3600.0,
             value=min(3600.0, max(0.0, raw_delay)),
             step=0.25,
-            key="bt_scan_delay_input",
+            key=f"bt_scan_delay_input_{_bt_nonce}",
             help="Simulated scan delay between timeframe checks (synced with Autonomous interval)."
         )
     with rc4:
@@ -3275,7 +3403,7 @@ def render_mt5_backtest_engine_view():
             max_value=10000,
             value=min(10000, max(1, raw_batches)),
             step=1,
-            key="bt_max_batches_input",
+            key=f"bt_max_batches_input_{_bt_nonce}",
             help="Maximum concurrent running trade batches allowed simultaneously."
         )
     with rc5:
@@ -3286,7 +3414,7 @@ def render_mt5_backtest_engine_view():
             max_value=50000.0,
             value=min(50000.0, max(0.0, raw_risk)),
             step=1.0,
-            key="bt_max_risk_input",
+            key=f"bt_max_risk_input_{_bt_nonce}",
             help="Maximum dollar risk cap per batch. Trades exceeding this cap are scaled down or skipped."
         )
     with rc6:
@@ -3298,7 +3426,7 @@ def render_mt5_backtest_engine_view():
             value=min(100.0, max(0.01, raw_lot)),
             step=0.01,
             format="%.2f",
-            key="bt_batch_lot_input",
+            key=f"bt_batch_lot_input_{_bt_nonce}",
             help="Total batch lot size (0.03 = 0.01 on TP1/TP2/TP3. For pairs with higher min like ETH 0.10, auto-takes min and closes at TP1)."
         )
 
@@ -3312,24 +3440,24 @@ def render_mt5_backtest_engine_view():
         "🌍 Active Trading Sessions (Peak Liquidity Windows):",
         options=all_session_opts,
         default=valid_sessions,
-        key="bt_active_sessions_input",
+        key=f"bt_active_sessions_input_{_bt_nonce}",
         help="Restricts trade entries to high-volume market hours. Note: Strategies with dedicated author killzones in the Playbook automatically enforce their exact author hours."
     )
 
     # Toggles
     tog1, tog2, tog3, tog4, tog5, tog6 = st.columns(6)
     with tog1:
-        sel_same_tf = st.toggle("🔁 Multi-Trades / Same TF", value=bool(bt_settings.get('allow_same_tf_trades', False)), key="bt_same_tf_toggle")
+        sel_same_tf = st.toggle("🔁 Multi-Trades / Same TF", value=bool(bt_settings.get('allow_same_tf_trades', False)), key=f"bt_same_tf_toggle_{_bt_nonce}")
     with tog2:
-        sel_diff_strat = st.toggle("🔀 Diff Strats / Same TF", value=bool(bt_settings.get('allow_diff_strat_same_tf', True)), key="bt_diff_strat_toggle")
+        sel_diff_strat = st.toggle("🔀 Diff Strats / Same TF", value=bool(bt_settings.get('allow_diff_strat_same_tf', True)), key=f"bt_diff_strat_toggle_{_bt_nonce}")
     with tog3:
-        sel_loose_be = st.toggle("🕊️ Loose Breakeven", value=(bt_settings.get('breakeven_mode', 'tight') == 'loose'), key="bt_loose_be_toggle")
+        sel_loose_be = st.toggle("🕊️ Loose Breakeven", value=(bt_settings.get('breakeven_mode', 'tight') == 'loose'), key=f"bt_loose_be_toggle_{_bt_nonce}")
     with tog4:
-        sel_htf = st.toggle("🔭 HTF Confluence Filter", value=bool(bt_settings.get('htf_filter_enabled', True)), key="bt_htf_toggle")
+        sel_htf = st.toggle("🔭 HTF Confluence Filter", value=bool(bt_settings.get('htf_filter_enabled', True)), key=f"bt_htf_toggle_{_bt_nonce}")
     with tog5:
-        sel_smart_sol = st.toggle("🧠 Smart Solution", value=bool(bt_settings.get('smart_solution_enabled', True)), key="bt_smart_solution_toggle", help="0.25 ATR breathing cushion on TP1 lock to allow runners to reach TP2")
+        sel_smart_sol = st.toggle("🧠 Smart Solution", value=bool(bt_settings.get('smart_solution_enabled', True)), key=f"bt_smart_solution_toggle_{_bt_nonce}", help="0.25 ATR breathing cushion on TP1 lock to allow runners to reach TP2")
     with tog6:
-        sel_news_guard = st.toggle("🚨 Economic News Guard", value=bool(bt_settings.get('news_filter_enabled', True)), key="bt_news_guard_toggle", help="Filter out trades during high-impact macroeconomic releases (FOMC, CPI, NFP)")
+        sel_news_guard = st.toggle("🚨 Economic News Guard", value=bool(bt_settings.get('news_filter_enabled', True)), key=f"bt_news_guard_toggle_{_bt_nonce}", help="Filter out trades during high-impact macroeconomic releases (FOMC, CPI, NFP)")
 
     st.markdown("##### 🎯 Dynamic Target & Stop Geometry (ATR & R:R Multipliers):")
     bt_geom1, bt_geom2, bt_geom3, bt_geom4 = st.columns(4)
@@ -3341,7 +3469,7 @@ def render_mt5_backtest_engine_view():
             value=float(bt_settings.get('sl_atr_mult', 1.80)),
             step=0.05,
             format="%.2f",
-            key="bt_sl_atr_mult_input",
+            key=f"bt_sl_atr_mult_input_{_bt_nonce}",
             help="Base Stop Loss distance in ATR multiples. Default: 1.80x ATR."
         )
     with bt_geom2:
@@ -3352,7 +3480,7 @@ def render_mt5_backtest_engine_view():
             value=float(bt_settings.get('tp1_atr_mult', 0.55)),
             step=0.05,
             format="%.2f",
-            key="bt_tp1_atr_mult_input",
+            key=f"bt_tp1_atr_mult_input_{_bt_nonce}",
             help="Take Profit 1 target in ATR multiples. Default: 0.55x ATR."
         )
     with bt_geom3:
@@ -3363,7 +3491,7 @@ def render_mt5_backtest_engine_view():
             value=float(bt_settings.get('tp2_rr_mult', 1.15)),
             step=0.05,
             format="%.2f",
-            key="bt_tp2_rr_mult_input",
+            key=f"bt_tp2_rr_mult_input_{_bt_nonce}",
             help="Take Profit 2 runner target in Risk:Reward multiples. Default: 1.15x R:R."
         )
     with bt_geom4:
@@ -3374,7 +3502,7 @@ def render_mt5_backtest_engine_view():
             value=float(bt_settings.get('tp3_rr_mult', 2.20)),
             step=0.10,
             format="%.2f",
-            key="bt_tp3_rr_mult_input",
+            key=f"bt_tp3_rr_mult_input_{_bt_nonce}",
             help="Take Profit 3 macro runner in Risk:Reward multiples. Default: 2.20x R:R."
         )
 
@@ -3388,7 +3516,7 @@ def render_mt5_backtest_engine_view():
             value=float(bt_settings.get('tp1_booking_pct', 65.0)),
             step=5.0,
             format="%.1f",
-            key="bt_tp1_booking_pct_input",
+            key=f"bt_tp1_booking_pct_input_{_bt_nonce}",
             help="Percentage of total batch volume closed when TP1 is hit. Default: 65.0%."
         )
     with bt_bk2:
@@ -3399,7 +3527,7 @@ def render_mt5_backtest_engine_view():
             value=float(bt_settings.get('tp2_booking_pct', 20.0)),
             step=5.0,
             format="%.1f",
-            key="bt_tp2_booking_pct_input",
+            key=f"bt_tp2_booking_pct_input_{_bt_nonce}",
             help="Percentage of total batch volume closed when TP2 is hit. Default: 20.0%."
         )
     with bt_bk3:
@@ -3410,7 +3538,7 @@ def render_mt5_backtest_engine_view():
             value=float(bt_settings.get('tp3_booking_pct', 15.0)),
             step=5.0,
             format="%.1f",
-            key="bt_tp3_booking_pct_input",
+            key=f"bt_tp3_booking_pct_input_{_bt_nonce}",
             help="Percentage of total batch volume closed when TP3 is hit. Default: 15.0%."
         )
 

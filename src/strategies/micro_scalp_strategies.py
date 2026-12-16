@@ -16,10 +16,18 @@ All strategies strictly enforce:
 - 65% TP1 / 35% TP2 Target Volume Allocation (100% BB_Middle for BandSnap)
 """
 
+from __future__ import annotations
+
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
+try:
+    from scipy.signal import lfilter as _sp_lfilter, lfilter_zi as _sp_lfilter_zi
+except Exception:
+    _sp_lfilter = None
+    _sp_lfilter_zi = None
 
 _TZ_LONDON = ZoneInfo("Europe/London")
 _TZ_NY = ZoneInfo("America/New_York")
@@ -270,18 +278,44 @@ def _get_utc_series(df: pd.DataFrame) -> Optional[pd.Series]:
 
 
 def _ema(arr: np.ndarray, span: int) -> np.ndarray:
-    return pd.Series(arr, dtype=float).ewm(span=span, adjust=False).mean().to_numpy(dtype=float)
+    a = np.asarray(arr, dtype=float)
+    n = len(a)
+    if n == 0:
+        return a
+    if _sp_lfilter is not None and not np.isnan(a).any():
+        alpha = 2.0 / (float(span) + 1.0)
+        b = np.array([alpha], dtype=float)
+        denom = np.array([1.0, -(1.0 - alpha)], dtype=float)
+        zi = _sp_lfilter_zi(b, denom) * a[0]
+        out, _ = _sp_lfilter(b, denom, a, zi=zi)
+        return out
+    return pd.Series(a, dtype=float).ewm(span=span, adjust=False).mean().to_numpy(dtype=float)
 
 
 def _sma(arr: np.ndarray, period: int) -> np.ndarray:
-    return pd.Series(arr, dtype=float).rolling(period, min_periods=1).mean().to_numpy(dtype=float)
+    a = np.asarray(arr, dtype=float)
+    n = len(a)
+    if n == 0:
+        return a
+    if not np.isnan(a).any() and period >= 1:
+        p = int(period)
+        cs = np.cumsum(a, dtype=float)
+        out = np.empty(n, dtype=float)
+        if p >= n:
+            out[:] = cs / np.arange(1, n + 1, dtype=float)
+        else:
+            out[:p] = cs[:p] / np.arange(1, p + 1, dtype=float)
+            out[p:] = (cs[p:] - cs[:-p]) / float(p)
+        return out
+    return pd.Series(a, dtype=float).rolling(period, min_periods=1).mean().to_numpy(dtype=float)
 
 
 def _atr(h: np.ndarray, l: np.ndarray, c: np.ndarray, period: int = 14) -> np.ndarray:
-    c_prev = np.roll(c, 1)
+    c_prev = np.empty_like(c, dtype=float)
     c_prev[0] = c[0]
+    c_prev[1:] = c[:-1]
     tr = np.maximum(h - l, np.maximum(np.abs(h - c_prev), np.abs(l - c_prev)))
-    return pd.Series(tr, dtype=float).rolling(period, min_periods=1).mean().to_numpy(dtype=float)
+    return _sma(tr, period)
 
 
 def _rsi(c: np.ndarray, period: int = 14) -> np.ndarray:
@@ -1917,22 +1951,28 @@ class Quant1MSqueezeExplosionStrategy:
 def _book_1m_session_ok(sym_norm: str, ts: Optional[datetime]) -> Tuple[bool, str]:
     if ts is None:
         return True, "NO_TS"
+    ts_utc = ts.astimezone(timezone.utc)
     ts_ldn = ts.astimezone(_TZ_LONDON)
     ts_ny = ts.astimezone(_TZ_NY)
+    utc_m = ts_utc.hour * 60 + ts_utc.minute
     ldn_m = ts_ldn.hour * 60 + ts_ldn.minute
     ny_m = ts_ny.hour * 60 + ts_ny.minute
-    if sym_norm in ("XAUUSD", "GBPUSD"):
+    if sym_norm in ("XAUUSD", "XAGUSD", "GBPUSD", "EURUSD"):
         if (7 * 60) <= ldn_m < (11 * 60 + 30) or (8 * 60) <= ny_m < (12 * 60):
             return True, "LDN_NY"
         return False, f"Outside {sym_norm} 1m liquid window (07:00-11:30 LDN / 08:00-12:00 NY)"
+    if sym_norm in ("USDJPY", "GBPJPY", "GBPAUD"):
+        if (7 * 60) <= ldn_m < (11 * 60 + 30) or (8 * 60) <= ny_m < (12 * 60) or (0 <= utc_m < 4 * 60):
+            return True, "ASIA_LDN_NY"
+        return False, f"Outside {sym_norm} 1m liquid window (00:00-04:00 UTC Asia/Syd | 07:00-11:30 LDN | 08:00-12:00 NY)"
     if sym_norm in ("USTEC", "US30"):
         if (9 * 60 + 30) <= ny_m < (12 * 60 + 30) or (13 * 60 + 30) <= ny_m < (15 * 60 + 45):
             return True, "NY_CASH"
         return False, f"Outside {sym_norm} NY cash window (09:30-12:30 / 13:30-15:45 NY)"
-    if sym_norm == "BTCUSD":
+    if sym_norm in ("BTCUSD", "ETHUSD"):
         if (8 * 60) <= ny_m < (16 * 60):
             return True, "NY_CRYPTO"
-        return False, "Outside BTCUSD peak US liquidity (08:00-16:00 NY)"
+        return False, f"Outside {sym_norm} peak US liquidity (08:00-16:00 NY)"
     return True, "ANY"
 
 
@@ -1942,15 +1982,28 @@ def _book_1m_cost_geometry(
     spread_price: float,
     commission_per_lot: float,
     exit_mode: str = "PATS_HIGH_WR",
+    tp_atr_mult: float = 2.2,
+    cur_price: float = 0.0,
 ) -> Tuple[bool, float, float, str]:
     if "XAU" in sym_norm:
         c_size = 100.0
-    elif any(k in sym_norm for k in ("BTC", "USTEC", "US30", "US100", "NAS100")):
+    elif "XAG" in sym_norm:
+        c_size = 5000.0
+    elif any(k in sym_norm for k in ("BTC", "ETH", "SOL", "USTEC", "US30", "US100", "NAS100", "DJ30")):
         c_size = 1.0
     else:
         c_size = 100000.0
-    cost_price = max(0.0, float(spread_price or 0.0)) + (max(0.0, float(commission_per_lot or 0.0)) / c_size)
-    tp_dist = max(2.2 * atr1m, 6.0 * cost_price)
+    comm_usd = max(0.0, float(commission_per_lot or 0.0))
+    comm_in_price = comm_usd / c_size
+    if comm_usd > 0 and c_size >= 100000.0:
+        if sym_norm.endswith("JPY"):
+            jpy_rate = float(cur_price) if (sym_norm == "USDJPY" and cur_price > 10.0) else 160.0
+            comm_in_price = (comm_usd * jpy_rate) / c_size
+        elif sym_norm.endswith("AUD"):
+            comm_in_price = (comm_usd / 0.64) / c_size
+    cost_price = max(0.0, float(spread_price or 0.0)) + comm_in_price
+    tp_mult = float(tp_atr_mult) if (tp_atr_mult is not None and float(tp_atr_mult) > 0) else 2.2
+    tp_dist = max(tp_mult * atr1m, 6.0 * cost_price)
     if atr1m <= 0 or tp_dist > 5.0 * atr1m:
         return False, 0.0, 0.0, f"Flat market: TP_dist {tp_dist:.5f} > 5.0x ATR {atr1m:.5f} (cost={cost_price:.5f})"
     mode = str(exit_mode or "PATS_HIGH_WR").upper().strip()
@@ -1964,7 +2017,7 @@ class Book1MPatsH2L2ScalperStrategy:
     NAME = "📘 PATS 1m H2/L2 Second Entry (Exp)"
     CATEGORY = "Book 1m Price-Action Lab"
     BE_MODE = "NO_EARLY_BE"
-    ALLOWED_SYMBOLS = {"XAUUSD", "BTCUSD", "USTEC", "US30", "GBPUSD"}
+    ALLOWED_SYMBOLS = {"XAUUSD", "XAGUSD", "BTCUSD", "ETHUSD", "GBPUSD", "EURUSD", "USDJPY", "GBPJPY", "GBPAUD", "USTEC", "US30"}
     ALLOWED_TIMEFRAMES = {"1m"}
     ALLOWED_SESSIONS_UTC = "DST-Aware Liquid Windows (LDN/NY Cash)"
     MAX_SPREAD_POINTS = {"XAUUSD": "$0.40", "BTCUSD": "0.08%", "USTEC": "2.0", "US30": "2.5", "GBPUSD": "0.00020"}
@@ -2071,10 +2124,54 @@ class Book1MPatsH2L2ScalperStrategy:
         if action is None:
             return _base_hold(cls, "HOLD", "Waiting for PATS H2/L2 second entry at 1m EMA(21).")
 
+        kw_adx = kwargs.get("pats_min_15m_adx")
+        min_15m_adx = float(kw_adx) if (kw_adx is not None and float(kw_adx) > 0) else 0.0
+        if min_15m_adx > 0:
+            df_15m = _resample_tf(df, "15min", timeframe, kwargs.get("df_15m"))
+            if df_15m is not None and len(df_15m) >= 2:
+                ts_15_ser = _get_utc_series(df_15m)
+                if ts is not None and ts_15_ser is not None and len(ts_15_ser) > 0:
+                    last_15 = ts_15_ser.iloc[-1]
+                    if pd.notna(last_15) and (last_15 + pd.Timedelta(minutes=14)) > ts:
+                        df_15m = df_15m.iloc[:-1]
+            if df_15m is not None and len(df_15m) >= 20:
+                adx15 = float(_adx(
+                    df_15m["high"].to_numpy(dtype=float),
+                    df_15m["low"].to_numpy(dtype=float),
+                    df_15m["close"].to_numpy(dtype=float),
+                    14,
+                )[-1])
+                if adx15 < min_15m_adx:
+                    return _base_hold(
+                        cls,
+                        "HOLD",
+                        f"15m ADX {adx15:.1f} < {min_15m_adx:.1f} (sideways chop, skip PATS H2/L2).",
+                        metadata={"reject_stage": "HTF_ADX_CHOP", "adx15": round(adx15, 2)},
+                    )
+
+        if bool(kwargs.get("pats_vol_regime_enabled", False)):
+            vol_mult = float(kwargs.get("pats_vol_regime_mult", 0.90) or 0.90)
+            if "htf_1h_atr14" in df.columns and "htf_1h_atr_sma50" in df.columns:
+                atr1h = float(df["htf_1h_atr14"].iloc[-1])
+                sma50_1h = float(df["htf_1h_atr_sma50"].iloc[-1])
+                if np.isfinite(atr1h) and np.isfinite(sma50_1h) and sma50_1h > 0 and atr1h < vol_mult * sma50_1h:
+                    return _base_hold(
+                        cls,
+                        "HOLD",
+                        f"1H ATR {atr1h:.5f} < {vol_mult:.2f}x SMA50 {sma50_1h:.5f} (dead compression, skip PATS H2/L2).",
+                        metadata={"reject_stage": "HTF_VOL_REGIME"},
+                    )
+
         sp_price = float(kwargs.get("spread_price") or 0.0)
         comm_lot = float(kwargs.get("commission_per_lot") or 0.0)
         exit_mode = str(kwargs.get("scalp_exit_mode", "PATS_HIGH_WR"))
-        ok_g, tp_dist, sl_dist, g_msg = _book_1m_cost_geometry(sym_norm, cur_atr, sp_price, comm_lot, exit_mode)
+        kw_tp_mult = kwargs.get("tp_atr_mult")
+        tp_atr_mult = float(kw_tp_mult) if (kw_tp_mult is not None and float(kw_tp_mult) > 0) else 2.2
+        kw_hold = kwargs.get("max_hold_bars")
+        max_hold_bars = int(kw_hold) if (kw_hold is not None and int(kw_hold) > 0) else cls.MAX_HOLD_BARS
+        ok_g, tp_dist, sl_dist, g_msg = _book_1m_cost_geometry(
+            sym_norm, cur_atr, sp_price, comm_lot, exit_mode, tp_atr_mult=tp_atr_mult, cur_price=cur_close
+        )
         if not ok_g:
             return _base_hold(cls, "HOLD", g_msg, metadata={"reject_stage": "SPREAD_FLAT"})
 
@@ -2101,11 +2198,17 @@ class Book1MPatsH2L2ScalperStrategy:
                 "tp3": round(tp1, 5),
                 "atr_used": round(cur_atr, 5),
                 "booking_pcts": (100.0, 0.0, 0.0),
-                "max_hold_bars": cls.MAX_HOLD_BARS,
+                "max_hold_bars": max_hold_bars,
                 "be_trigger_r": 999.0,
             },
             "reasons": [f"{action} PATS 1m Second Entry ({exit_mode}): TP={tp_dist:.4f}, SL={sl_dist:.4f}"],
-            "metadata": {"exit_mode": exit_mode, "tp_dist": tp_dist, "sl_dist": sl_dist},
+            "metadata": {
+                "exit_mode": exit_mode,
+                "tp_dist": tp_dist,
+                "sl_dist": sl_dist,
+                "tp_atr_mult": tp_atr_mult,
+                "max_hold_bars": max_hold_bars,
+            },
         }
 
 
@@ -2114,7 +2217,7 @@ class Book1MTurtleSoupSweepStrategy:
     NAME = "🐢 Turtle Soup 1m Liquidity Sweep (Exp)"
     CATEGORY = "Book 1m Price-Action Lab"
     BE_MODE = "NO_EARLY_BE"
-    ALLOWED_SYMBOLS = {"XAUUSD", "BTCUSD", "USTEC", "US30", "GBPUSD"}
+    ALLOWED_SYMBOLS = {"XAUUSD", "XAGUSD", "BTCUSD", "ETHUSD", "GBPUSD", "EURUSD", "USDJPY", "GBPJPY", "GBPAUD", "USTEC", "US30"}
     ALLOWED_TIMEFRAMES = {"1m"}
     ALLOWED_SESSIONS_UTC = "DST-Aware Liquid Windows (LDN/NY Cash)"
     MAX_SPREAD_POINTS = {"XAUUSD": "$0.40", "BTCUSD": "0.08%", "USTEC": "2.0", "US30": "2.5", "GBPUSD": "0.00020"}
@@ -2140,18 +2243,6 @@ class Book1MTurtleSoupSweepStrategy:
         sess_ok, sess_msg = _book_1m_session_ok(sym_norm, ts)
         if not sess_ok:
             return _base_hold(cls, "SESSION_INCOMPATIBLE", sess_msg)
-
-        # 15m ADX(14) < 28 regime filter
-        df_15m = _resample_tf(df, "15min", timeframe, kwargs.get("df_15m"))
-        if df_15m is not None and len(df_15m) >= 20:
-            adx15 = float(_adx(
-                df_15m["high"].to_numpy(dtype=float),
-                df_15m["low"].to_numpy(dtype=float),
-                df_15m["close"].to_numpy(dtype=float),
-                14,
-            )[-1])
-            if adx15 >= 28.0:
-                return _base_hold(cls, "HOLD", f"15m ADX {adx15:.1f} >= 28.0 (trending, skip Turtle Soup fade).")
 
         o = df["open"].to_numpy(dtype=float)
         h = df["high"].to_numpy(dtype=float)
@@ -2201,11 +2292,35 @@ class Book1MTurtleSoupSweepStrategy:
         if not buy_ok and not sell_ok:
             return _base_hold(cls, "HOLD", "Waiting for Turtle Soup 20-bar liquidity sweep.")
 
+        # 15m ADX(14) < 28 regime filter (strictly closed-bar aligned, evaluated on sweep candidates)
+        df_15m = _resample_tf(df, "15min", timeframe, kwargs.get("df_15m"))
+        if df_15m is not None and len(df_15m) >= 2:
+            ts_15_ser = _get_utc_series(df_15m)
+            if ts is not None and ts_15_ser is not None and len(ts_15_ser) > 0:
+                last_15 = ts_15_ser.iloc[-1]
+                if pd.notna(last_15) and (last_15 + pd.Timedelta(minutes=14)) > ts:
+                    df_15m = df_15m.iloc[:-1]
+        if df_15m is not None and len(df_15m) >= 20:
+            adx15 = float(_adx(
+                df_15m["high"].to_numpy(dtype=float),
+                df_15m["low"].to_numpy(dtype=float),
+                df_15m["close"].to_numpy(dtype=float),
+                14,
+            )[-1])
+            if adx15 >= 28.0:
+                return _base_hold(cls, "HOLD", f"15m ADX {adx15:.1f} >= 28.0 (trending, skip Turtle Soup fade).")
+
         action = "BUY" if buy_ok else "SELL"
         sp_price = float(kwargs.get("spread_price") or 0.0)
         comm_lot = float(kwargs.get("commission_per_lot") or 0.0)
         exit_mode = str(kwargs.get("scalp_exit_mode", "PATS_HIGH_WR"))
-        ok_g, tp_dist, sl_dist, g_msg = _book_1m_cost_geometry(sym_norm, cur_atr, sp_price, comm_lot, exit_mode)
+        kw_tp_mult = kwargs.get("tp_atr_mult")
+        tp_atr_mult = float(kw_tp_mult) if (kw_tp_mult is not None and float(kw_tp_mult) > 0) else 2.2
+        kw_hold = kwargs.get("max_hold_bars")
+        max_hold_bars = int(kw_hold) if (kw_hold is not None and int(kw_hold) > 0) else cls.MAX_HOLD_BARS
+        ok_g, tp_dist, sl_dist, g_msg = _book_1m_cost_geometry(
+            sym_norm, cur_atr, sp_price, comm_lot, exit_mode, tp_atr_mult=tp_atr_mult, cur_price=cur_close
+        )
         if not ok_g:
             return _base_hold(cls, "HOLD", g_msg, metadata={"reject_stage": "SPREAD_FLAT"})
 
@@ -2232,11 +2347,17 @@ class Book1MTurtleSoupSweepStrategy:
                 "tp3": round(tp1, 5),
                 "atr_used": round(cur_atr, 5),
                 "booking_pcts": (100.0, 0.0, 0.0),
-                "max_hold_bars": cls.MAX_HOLD_BARS,
+                "max_hold_bars": max_hold_bars,
                 "be_trigger_r": 999.0,
             },
             "reasons": [f"{action} Turtle Soup 1m Sweep ({exit_mode}): TP={tp_dist:.4f}, SL={sl_dist:.4f}"],
-            "metadata": {"exit_mode": exit_mode, "tp_dist": tp_dist, "sl_dist": sl_dist},
+            "metadata": {
+                "exit_mode": exit_mode,
+                "tp_dist": tp_dist,
+                "sl_dist": sl_dist,
+                "tp_atr_mult": tp_atr_mult,
+                "max_hold_bars": max_hold_bars,
+            },
         }
 
 

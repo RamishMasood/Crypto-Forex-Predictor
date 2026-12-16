@@ -7,8 +7,9 @@ import threading
 import concurrent.futures
 from datetime import datetime, timezone, timedelta
 import re
+import numpy as np
 import pandas as pd
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 if ROOT_DIR not in sys.path:
@@ -34,6 +35,8 @@ from src.strategies.micro_scalp_strategies import (
     check_micro_1m_spread_and_vol_gate,
     check_spread_resistant_1m_gate,
     normalize_micro_symbol,
+    Book1MPatsH2L2ScalperStrategy,
+    Book1MTurtleSoupSweepStrategy,
 )
 
 class SafeStreamHandler(logging.StreamHandler):
@@ -162,6 +165,135 @@ class AutonomousTraderEngine:
                 asset_type=asset_type
             )
         return SessionManager.is_session_allowed(generic_allowed_sessions or ["24/7 (Any Session)"])
+
+    @staticmethod
+    def _canonical_pair_symbol(symbol: str) -> str:
+        """Canonicalize Exness symbol variants (m/c/.r) to pair form (e.g. XAUUSDc -> XAU/USD)."""
+        s = str(symbol or '').upper().strip()
+        for sfx in ('.R', '.P', '#'):
+            if s.endswith(sfx):
+                s = s[:-len(sfx)]
+        if s.endswith(('M', 'C')) and len(s) >= 6:
+            s_base = s[:-1]
+            if any(k in s_base for k in ('USD', 'EUR', 'GBP', 'JPY', 'AUD', 'NZD', 'CAD', 'CHF', 'XAU', 'XAG', 'BTC', 'ETH', 'GOLD', 'SILVER')):
+                s = s_base
+        s_flat = s.replace('/', '').replace('-', '').replace('_', '')
+        if 'XAU' in s_flat or 'GOLD' in s_flat:
+            return 'XAU/USD'
+        if 'XAG' in s_flat or 'SILVER' in s_flat:
+            return 'XAG/USD'
+        if s_flat.startswith('BTC') and 'USD' in s_flat:
+            return 'BTC/USD'
+        if s_flat.startswith('ETH') and 'USD' in s_flat:
+            return 'ETH/USD'
+        if len(s_flat) == 6 and '/' not in s:
+            return f"{s_flat[:3]}/{s_flat[3:]}"
+        return s
+
+    @classmethod
+    def _is_strategy_pair_allowed(
+        cls,
+        strat_key: str,
+        symbol: str,
+        timeframe: str,
+        settings: Optional[Dict[str, Any]] = None,
+    ) -> Tuple[bool, str]:
+        """Enforce strict (strategy -> [(symbol, timeframe)]) pinning when strategy_pair_whitelist is configured."""
+        wl = (settings or {}).get('strategy_pair_whitelist') or {}
+        if not wl or strat_key not in wl:
+            return True, ""
+        allowed_pairs = wl.get(strat_key) or []
+        canon_sym = cls._canonical_pair_symbol(symbol)
+        norm_flat = canon_sym.replace('/', '').upper()
+        tf_low = str(timeframe or '').lower().strip()
+        for item in allowed_pairs:
+            if not isinstance(item, (list, tuple)) or len(item) < 2:
+                continue
+            w_sym = cls._canonical_pair_symbol(str(item[0]))
+            w_flat = w_sym.replace('/', '').upper()
+            w_tf = str(item[1]).lower().strip()
+            if (w_sym == canon_sym or w_flat == norm_flat) and w_tf == tf_low:
+                return True, ""
+        return False, f"{strat_key} blocked by strategy_pair_whitelist for {canon_sym} ({tf_low})"
+
+    @classmethod
+    def _resolve_strategy_override(
+        cls,
+        symbol: str,
+        strat_key: str,
+        settings: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Lookup per-(symbol, strategy) overrides from settings (supporting raw or canonical symbol keys)."""
+        ov_map = (settings or {}).get('symbol_strategy_overrides') or {}
+        if not ov_map:
+            return {}
+        canon_sym = cls._canonical_pair_symbol(symbol)
+        for cand in (
+            f"{symbol}::{strat_key}",
+            f"{canon_sym}::{strat_key}",
+            f"{canon_sym.replace('/', '')}::{strat_key}",
+            symbol,
+            canon_sym,
+        ):
+            if cand in ov_map and isinstance(ov_map[cand], dict):
+                return dict(ov_map[cand])
+        return {}
+
+    def _fetch_live_ohlcv(self, symbol: str, timeframe: str, limit: int = 120) -> Optional[pd.DataFrame]:
+        """Fetch live OHLCV bars cleanly from configured MT5 / Forex / Crypto feeds."""
+        try:
+            ff = getattr(self.orch, 'forex_feeds', None)
+            if ff is not None:
+                if hasattr(ff, 'fetch_ohlcv'):
+                    df_f = ff.fetch_ohlcv(symbol, timeframe, limit=limit)
+                    if df_f is not None and len(df_f) > 0:
+                        return df_f
+                if hasattr(ff, 'get_ohlcv'):
+                    df_g = ff.get_ohlcv(symbol, timeframe=timeframe, limit=limit)
+                    if df_g is not None and len(df_g) > 0:
+                        return df_g
+        except Exception:
+            pass
+        return None
+
+    @staticmethod
+    def _attach_1h_vol_regime_live(df_1m: pd.DataFrame, df_1h: Optional[pd.DataFrame]) -> pd.DataFrame:
+        """Attach strictly closed-bar backward-aligned 1H ATR(14) & SMA50 onto a 1m DataFrame (zero lookahead)."""
+        if df_1m is None or len(df_1m) == 0 or 'timestamp' not in df_1m.columns:
+            return df_1m
+        try:
+            df_out = df_1m.copy()
+            df_out['timestamp'] = pd.to_datetime(df_out['timestamp'], utc=True)
+            if df_1h is not None and len(df_1h) >= 16 and 'timestamp' in df_1h.columns:
+                df_1h_calc = df_1h.copy().sort_values('timestamp')
+                # Exclude potentially still-forming final 1H candle in live feed to guarantee strict closed-bar parity
+                df_1h_calc = df_1h_calc.iloc[:-1].copy()
+                df_1h_calc['timestamp'] = pd.to_datetime(df_1h_calc['timestamp'], utc=True) + timedelta(hours=1)
+            else:
+                return df_1m
+            if len(df_1h_calc) < 15:
+                return df_1m
+            c1h = df_1h_calc['close'].to_numpy(dtype=float)
+            h1h = df_1h_calc['high'].to_numpy(dtype=float)
+            l1h = df_1h_calc['low'].to_numpy(dtype=float)
+            hl1 = h1h - l1h
+            hc1 = np.abs(h1h - np.roll(c1h, 1))
+            lc1 = np.abs(l1h - np.roll(c1h, 1))
+            hc1[0], lc1[0] = hl1[0], hl1[0]
+            tr1 = np.maximum(hl1, np.maximum(hc1, lc1))
+            atr1h = pd.Series(tr1).rolling(14, min_periods=1).mean()
+            sma50_1h = atr1h.rolling(50, min_periods=1).mean()
+            df_1h_calc['htf_1h_atr14'] = atr1h.to_numpy(dtype=float)
+            df_1h_calc['htf_1h_atr_sma50'] = sma50_1h.to_numpy(dtype=float)
+            merged = pd.merge_asof(
+                df_out.sort_values('timestamp'),
+                df_1h_calc[['timestamp', 'htf_1h_atr14', 'htf_1h_atr_sma50']].sort_values('timestamp'),
+                on='timestamp',
+                direction='backward',
+            ).reset_index(drop=True)
+            return merged
+        except Exception:
+            return df_1m
 
     @staticmethod
     def load_settings() -> Dict[str, Any]:
@@ -1580,6 +1712,10 @@ class AutonomousTraderEngine:
             be_mode = 'smart_breathing_be' if smart_solution_on else current_settings.get('breakeven_mode', 'tight')
             if smart_solution_on:
                 for bid, binfo in open_batches.items():
+                    raw_be_b = str(binfo.get('breakeven_mode') or '').upper()
+                    if binfo.get('strategy_used') in BOOK_1M_SCALPER_KEYS or raw_be_b == 'NO_EARLY_BE':
+                        binfo['breakeven_mode'] = 'NO_EARLY_BE'
+                        continue
                     binfo['smart_solution'] = True
                     binfo['breakeven_mode'] = 'smart_breathing_be'
                     if not binfo.get('soft_breakeven_sl'):
@@ -1666,7 +1802,18 @@ class AutonomousTraderEngine:
                                 for tkt in binfo.get('tickets', []):
                                     if tkt in open_tickets:
                                         self.executor.close_position(tkt)
-                                        logger.info(f"TIME STOP ({m_hold}m): Closed stale ticket #{tkt} ({binfo.get('symbol')}) for {binfo.get('strategy_used')}")
+                                        ts_msg = f"TIME STOP ({m_hold}m): Closed stale ticket #{tkt} ({binfo.get('symbol')}) for {binfo.get('strategy_used')}"
+                                        logger.info(ts_msg)
+                                        self._append_activity_log({
+                                            "timestamp": now_ts_utc.strftime("%H:%M:%S UTC"),
+                                            "cycle": state.get('cycle_count', 0),
+                                            "symbol": str(binfo.get('symbol', '')),
+                                            "timeframe": str(binfo.get('timeframe', '1m')),
+                                            "action": "CLOSE",
+                                            "pillars": "STRAT",
+                                            "status": f"Time-Stop Close ({m_hold}m)",
+                                            "details": ts_msg,
+                                        })
                         except Exception:
                             pass
 
@@ -1935,7 +2082,7 @@ class AutonomousTraderEngine:
                     # Global stats & Active Reinforcement Learning Loop
                     cd_map = state.setdefault('micro_cooldowns', {})
                     cd_key = f"{trade.get('strategy_used', 'DEFAULT')}|{normalize_micro_symbol(trade.get('symbol', ''))}"
-                    if trade.get('strategy_used') in MOMENTUM_1M_SNIPER_KEYS:
+                    if trade.get('strategy_used') in (MOMENTUM_1M_SNIPER_KEYS + BOOK_1M_SCALPER_KEYS):
                         state.setdefault('mom_1m_last_closes', {})[cd_key] = now_utc.isoformat()
                     if outcome == 'WIN':
                         state['wins'] = state.get('wins', 0) + 1
@@ -2216,6 +2363,28 @@ class AutonomousTraderEngine:
                 if tf not in rec_profile.get('timeframes', []):
                     continue
 
+            # Pre-check strategy_pair_whitelist before running heavy ML/SMC prediction
+            pre_pair_wl = curr_settings.get('strategy_pair_whitelist') or {}
+            if pre_pair_wl and active_strats_check:
+                any_wl_allowed = False
+                for _ask in active_strats_check:
+                    _ok_w, _ = self._is_strategy_pair_allowed(_ask, symbol, tf, curr_settings)
+                    if _ok_w:
+                        any_wl_allowed = True
+                        break
+                if not any_wl_allowed:
+                    self._append_activity_log({
+                        "timestamp": datetime.now(timezone.utc).strftime("%H:%M:%S UTC"),
+                        "cycle": cycle,
+                        "symbol": symbol,
+                        "timeframe": tf,
+                        "action": "HOLD",
+                        "pillars": "-",
+                        "status": "SKIPPED (Pair Whitelist)",
+                        "details": f"No active strategy pinned to {self._canonical_pair_symbol(symbol)} ({tf}) in strategy_pair_whitelist.",
+                    })
+                    continue
+
             if _SCAN_STOP_EVENT.is_set() or not self.load_settings().get('enabled', False):
                 logger.info(f"Stop signal detected. Aborting scan on {symbol}.")
                 return None
@@ -2410,10 +2579,11 @@ class AutonomousTraderEngine:
                 mom_1m_last_closes = st_micro.get('mom_1m_last_closes', {})
                 mom_1m_session_counts = st_micro.get('mom_1m_session_counts', {})
 
-                # Global Daily Loss Circuit Breaker (-3.0% default) for Micro-Scalp Suite
+                # Global Daily Loss Circuit Breaker (-3.0% default) for Micro-Scalp & Dual-Speed Suite
                 max_daily_loss_pct = float(curr_settings.get('max_daily_loss_pct', 3.0) if curr_settings.get('max_daily_loss_pct') is not None else 3.0)
+                enforce_daily_cb_all = bool(curr_settings.get('enforce_daily_cb_all_strategies', False))
                 is_daily_cb_tripped = False
-                if max_daily_loss_pct > 0 and any(sk in MICRO_SCALP_KEYS for sk in active_strats):
+                if max_daily_loss_pct > 0 and (enforce_daily_cb_all or any(sk in MICRO_SCALP_KEYS for sk in active_strats)):
                     today_utc_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
                     today_realized_pnl = 0.0
                     for h_b in st_micro.get('trade_history', []):
@@ -2431,12 +2601,82 @@ class AutonomousTraderEngine:
                     if today_realized_pnl <= -(day_start_bal * (max_daily_loss_pct / 100.0)):
                         is_daily_cb_tripped = True
 
+                sym_canon = self._canonical_pair_symbol(symbol)
+                sp_price_live = spread_guard.get('spread_price') if spread_guard else None
+                if (sp_price_live is None or float(sp_price_live) <= 0) and mt5_spread_pts and mt5_point:
+                    sp_price_live = mt5_spread_pts * mt5_point
+
+                _live_cache: Dict[str, Optional[pd.DataFrame]] = {}
                 for strat_key in active_strats:
                     if strat_key == 'DEFAULT':
                         continue
 
-                    # Strategy evaluation from MasterStreamerPlaybook
-                    st_res = all_pb.get(strat_key)
+                    wl_ok, wl_reason = self._is_strategy_pair_allowed(strat_key, symbol, tf, curr_settings)
+                    if not wl_ok:
+                        micro_skip_reasons.append(("Skipped: Pair Whitelist", wl_reason))
+                        continue
+
+                    if is_daily_cb_tripped and enforce_daily_cb_all:
+                        micro_skip_reasons.append((f"Daily Circuit Breaker Triggered (-{max_daily_loss_pct:.1f}%)", f"Daily CB halted {strat_key} entries until 00:00 UTC next day"))
+                        continue
+
+                    # Direct Full-Parity Evaluation for Pinned Dual-Speed Strategies (1m PATS/Turtle + 30m Tom Hougaard)
+                    st_res = None
+                    if strat_key in ('BOOK_1M_PATS_H2L2_SCALPER', 'BOOK_1M_TURTLE_SOUP_SWEEP'):
+                        ov = self._resolve_strategy_override(symbol, strat_key, curr_settings)
+                        df_base = pred.get('df_indicators')
+                        if df_base is None or len(df_base) < 40:
+                            df_base = self._fetch_live_ohlcv(symbol, tf, limit=200)
+                        if df_base is not None and len(df_base) >= 40:
+                            if 'df_5m' not in _live_cache:
+                                _live_cache['df_5m'] = self._fetch_live_ohlcv(symbol, '5m', limit=100)
+                            if 'df_15m' not in _live_cache:
+                                _live_cache['df_15m'] = self._fetch_live_ohlcv(symbol, '15m', limit=100)
+                            use_vol_gate = bool(ov.get('pats_vol_regime_enabled', curr_settings.get('pats_vol_regime_enabled', False)))
+                            df_eval_1m = df_base
+                            if strat_key == 'BOOK_1M_PATS_H2L2_SCALPER' and use_vol_gate:
+                                if 'df_1h' not in _live_cache:
+                                    _live_cache['df_1h'] = self._fetch_live_ohlcv(symbol, '1h', limit=100)
+                                df_eval_1m = self._attach_1h_vol_regime_live(df_base, _live_cache['df_1h'])
+                            atr_live = float(pred.get('market_data', {}).get('atr') or 0.0)
+                            strat_cls = Book1MPatsH2L2ScalperStrategy if strat_key == 'BOOK_1M_PATS_H2L2_SCALPER' else Book1MTurtleSoupSweepStrategy
+                            st_res = strat_cls.evaluate(
+                                df_eval_1m,
+                                atr=atr_live,
+                                timeframe=tf,
+                                symbol=sym_canon,
+                                df_5m=_live_cache['df_5m'],
+                                df_15m=_live_cache['df_15m'],
+                                spread_price=float(sp_price_live or 0.0),
+                                commission_per_lot=float(ov.get('commission_per_lot', curr_settings.get('commission_per_lot', 0.0)) or 0.0),
+                                scalp_exit_mode=str(ov.get('scalp_exit_mode', curr_settings.get('scalp_exit_mode', 'PATS_HIGH_WR'))),
+                                max_hold_bars=ov.get('max_hold_bars', curr_settings.get('max_hold_bars')),
+                                tp_atr_mult=ov.get('tp_atr_mult', curr_settings.get('tp_atr_mult')),
+                                pats_min_15m_adx=ov.get('pats_min_15m_adx', curr_settings.get('pats_min_15m_adx')),
+                                pats_vol_regime_enabled=use_vol_gate,
+                                pats_vol_regime_mult=float(ov.get('pats_vol_regime_mult', curr_settings.get('pats_vol_regime_mult', 0.90)) or 0.90),
+                            )
+                    elif strat_key == 'TOM_HOUGAARD':
+                        ov = self._resolve_strategy_override(symbol, strat_key, curr_settings)
+                        from src.strategies.streamer_playbook import TomHougaardStrategy
+                        df_th = pred.get('df_indicators')
+                        if df_th is None or len(df_th) < 220:
+                            df_long = self._fetch_live_ohlcv(symbol, tf, limit=250)
+                            if df_long is not None and len(df_long) >= 50:
+                                df_th = df_long
+                        atr_th = float(pred.get('market_data', {}).get('atr') or 0.0)
+                        if df_th is not None and len(df_th) >= 30:
+                            st_res = TomHougaardStrategy.evaluate(
+                                df_th,
+                                atr=atr_th,
+                                timeframe=tf,
+                                symbol=sym_canon,
+                                tom_allow_all_assets=bool(ov.get('tom_allow_all_assets', curr_settings.get('tom_allow_all_assets', False))),
+                                tom_allowed_tfs=ov.get('tom_allowed_tfs', curr_settings.get('tom_allowed_tfs')),
+                            )
+                    else:
+                        # Strategy evaluation from MasterStreamerPlaybook
+                        st_res = all_pb.get(strat_key)
                     if not st_res:
                         # Fallback for VIVEK_YADAV to check TFP Liquidation Heatmap Trap directly
                         if strat_key == 'VIVEK_YADAV':
@@ -2461,9 +2701,24 @@ class AutonomousTraderEngine:
                     st_setup = st_res.get('trade_setup') or {}
                     st_conf = float(st_res.get('confidence', 70.0))
 
-                    if strat_key == 'SESSION_MICRO_ORB_BREAKOUT' and (st_res.get('metadata') or {}).get('reject_stage') == 'VOL_REGIME':
+                    st_meta = st_res.get('metadata') or {}
+                    rej_stage = str(st_meta.get('reject_stage') or '')
+                    if strat_key == 'SESSION_MICRO_ORB_BREAKOUT' and rej_stage == 'VOL_REGIME':
                         r_txt = (st_res.get('reasons') or ['Skipped: 1H Volatility Regime Below 0.90x SMA50'])[0]
                         micro_skip_reasons.append((r_txt, f"{strat_key} on {symbol}: {r_txt}"))
+                        continue
+                    elif strat_key in BOOK_1M_SCALPER_KEYS and rej_stage == 'HTF_ADX_CHOP':
+                        adx15_v = float(st_meta.get('adx15', 0.0) or 0.0)
+                        r_txt = (st_res.get('reasons') or [f"15m ADX {adx15_v:.1f} < 20.0"])[0]
+                        micro_skip_reasons.append((f"Skipped: 15m ADX Chop ({adx15_v:.1f} < 20)", f"{strat_key} on {symbol}: {r_txt}"))
+                        continue
+                    elif strat_key in BOOK_1M_SCALPER_KEYS and rej_stage == 'HTF_VOL_REGIME':
+                        r_txt = (st_res.get('reasons') or ["1H Vol Regime < 0.90x SMA50"])[0]
+                        micro_skip_reasons.append(("Skipped: 1H Vol Regime < 0.90x SMA50", f"{strat_key} on {symbol}: {r_txt}"))
+                        continue
+                    elif strat_key in BOOK_1M_SCALPER_KEYS and rej_stage in ('SPREAD_FLAT', 'SPREAD_FLOOR'):
+                        r_txt = (st_res.get('reasons') or [f"Spread Gate ({rej_stage})"])[0]
+                        micro_skip_reasons.append((f"Skipped: {rej_stage}", f"{strat_key} on {symbol}: {r_txt}"))
                         continue
 
                     if st_act in ['BUY', 'SELL']:
@@ -2505,13 +2760,14 @@ class AutonomousTraderEngine:
 
                         # Micro-Timeframe Guardrails (Concurrency, Daily CB, News 10m, Dynamic Spread, 2-SL 20m Cooldown, ORB 1/dir/session)
                         if strat_key in MICRO_SCALP_KEYS:
-                            # 0a. Strict Concurrency: Max 1 Open Trade/Symbol & Max 2 Concurrent Micro-Scalp Positions
+                            # 0a. Strict Concurrency: Max 1 Open Trade/Symbol & Configurable Max Concurrent Micro-Scalp Positions
+                            max_micro_conc = max(1, int(curr_settings.get('max_micro_concurrent', curr_settings.get('max_active_batches', 2)) or 2))
                             micro_open_list = [binfo for binfo in open_batches.values() if binfo.get('strategy_used') in MICRO_SCALP_KEYS]
                             if any(normalize_micro_symbol(binfo.get('symbol', '')) == normalize_micro_symbol(symbol) for binfo in micro_open_list):
                                 micro_skip_reasons.append(("Skipped: Max 1 Open/Symbol", f"Already holding an open Micro-Scalp position on {symbol}"))
                                 continue
-                            if len(micro_open_list) >= 2:
-                                micro_skip_reasons.append(("Skipped: Max 2 Concurrent", f"Already holding {len(micro_open_list)} concurrent Micro-Scalp positions"))
+                            if len(micro_open_list) >= max_micro_conc:
+                                micro_skip_reasons.append((f"Skipped: Max {max_micro_conc} Concurrent", f"Already holding {len(micro_open_list)} concurrent Micro-Scalp positions"))
                                 continue
 
                             # 0b. Global Daily Loss Circuit Breaker
@@ -2576,6 +2832,17 @@ class AutonomousTraderEngine:
                                         if int(mom_1m_session_counts.get(cap_k, 0)) >= 3:
                                             vol_ok = False
                                             vol_msg = f"Skipped: Session Cap (3/session) reached for {strat_key} on {symbol}"
+                            elif strat_key in BOOK_1M_SCALPER_KEYS:
+                                b_key = f"{strat_key}|{normalize_micro_symbol(symbol)}"
+                                b_last_s = mom_1m_last_closes.get(b_key)
+                                if b_last_s:
+                                    try:
+                                        b_dt = datetime.fromisoformat(b_last_s)
+                                        if (datetime.now(timezone.utc) - b_dt).total_seconds() < 300:
+                                            micro_skip_reasons.append(("Skipped: 1m 5-Bar Cooldown", f"{strat_key} 5-bar post-close cooldown active on {symbol}"))
+                                            continue
+                                    except Exception:
+                                        pass
                             elif strat_key in QUANT_1M_HIGH_WR_KEYS:
                                 vol_ok, vol_msg = check_micro_1m_spread_and_vol_gate(
                                     symbol=symbol,
@@ -2603,6 +2870,17 @@ class AutonomousTraderEngine:
                                         m_dt = datetime.fromisoformat(m_last_s)
                                         if (datetime.now(timezone.utc) - m_dt).total_seconds() < 600:
                                             micro_skip_reasons.append(("Skipped: 10m Post-Close Cooldown", f"{strat_key} 10-bar cooldown active on {symbol}"))
+                                            continue
+                                    except Exception:
+                                        pass
+                            elif strat_key in BOOK_1M_SCALPER_KEYS:
+                                b_key = f"{strat_key}|{normalize_micro_symbol(symbol)}"
+                                b_last_s = mom_1m_last_closes.get(b_key)
+                                if b_last_s:
+                                    try:
+                                        b_dt = datetime.fromisoformat(b_last_s)
+                                        if (datetime.now(timezone.utc) - b_dt).total_seconds() < 300:
+                                            micro_skip_reasons.append(("Skipped: 1m 5-Bar Cooldown", f"{strat_key} 5-bar post-close cooldown active on {symbol}"))
                                             continue
                                     except Exception:
                                         pass
@@ -2842,6 +3120,12 @@ class AutonomousTraderEngine:
                 logger.warning(f"BLOCKED EXECUTION: Institutional Core (DEFAULT) is NOT selected by user. Aborting trade.")
                 return False
 
+            # HARD GUARD 2B: Strict Pinned Strategy-Pair-Timeframe Whitelist
+            wl_allowed, wl_reason = self._is_strategy_pair_allowed(strategy_used, symbol, tf, settings)
+            if not wl_allowed:
+                logger.warning(f"BLOCKED EXECUTION (PAIR WHITELIST): {wl_reason}. Aborting cross-combo leak.")
+                return False
+
             # HARD GUARD 3: High-Impact Macroeconomic News Blackout (30m pre/post window)
             try:
                 sym_norm = self.normalize_symbol(symbol).replace('/', '').upper()
@@ -2880,6 +3164,8 @@ class AutonomousTraderEngine:
             tp1_bk = float(settings.get('tp1_booking_pct', 65.0) or 65.0)
             tp2_bk = float(settings.get('tp2_booking_pct', 20.0) or 20.0)
             tp3_bk = float(settings.get('tp3_booking_pct', 15.0) or 15.0)
+            if strategy_used in MICRO_SCALP_KEYS and isinstance(setup.get('booking_pcts'), (tuple, list)) and len(setup.get('booking_pcts')) == 3:
+                tp1_bk, tp2_bk, tp3_bk = [float(x) for x in setup['booking_pcts']]
 
             effective_atr = float(pred.get('market_data', {}).get('atr') or (abs(entry_price - sl_price) / 1.8) if sl_price > 0 else 0.0)
             has_custom_geom = (
@@ -2888,7 +3174,7 @@ class AutonomousTraderEngine:
                 abs(tp2_rr_mult - 1.15) > 0.01 or
                 abs(tp3_rr_mult - 2.20) > 0.01
             )
-            if has_custom_geom and effective_atr > 0 and entry_price > 0:
+            if has_custom_geom and (strategy_used not in MICRO_SCALP_KEYS) and effective_atr > 0 and entry_price > 0:
                 c_sl_dist = sl_atr_mult * effective_atr
                 c_tp1_dist = tp1_atr_mult * effective_atr
                 if action == 'BUY':
@@ -2985,14 +3271,22 @@ class AutonomousTraderEngine:
                     )
                     return False
 
-            # 3. Calculate position sizing & lot split
-            active_lot_size = batch_lot_size if (batch_lot_size is not None and batch_lot_size > 0) else float(self.load_settings().get('batch_lot_size', 0.03))
+            # 3. Calculate position sizing & lot split (Per-Strategy Dynamic Risk % parity)
+            risk_pct_map = settings.get('risk_pct_by_strategy') or {}
+            if strategy_used in risk_pct_map and float(risk_pct_map[strategy_used] or 0.0) > 0:
+                eff_risk_pct = float(risk_pct_map[strategy_used])
+            elif strategy_used in MICRO_SCALP_KEYS and float(settings.get('micro_risk_pct', 0.0) or 0.0) > 0:
+                eff_risk_pct = float(settings['micro_risk_pct'])
+            else:
+                eff_risk_pct = float(risk_pct)
+            use_dyn_sizing = bool(settings.get('use_dynamic_risk_sizing', (strategy_used in MICRO_SCALP_KEYS or strategy_used in risk_pct_map)))
+            active_lot_size = None if (use_dyn_sizing and eff_risk_pct > 0) else (batch_lot_size if (batch_lot_size is not None and batch_lot_size > 0) else float(settings.get('batch_lot_size', 0.03)))
             lot_sizing = self.executor.calculate_lot_and_risk(
                 broker_symbol=broker_sym,
                 balance_usd=balance_usd,
                 entry_price=entry_price,
                 stop_loss_price=sl_price,
-                risk_pct=risk_pct,
+                risk_pct=eff_risk_pct,
                 tp1_pct=tp1_bk,
                 tp2_pct=tp2_bk,
                 tp3_pct=tp3_bk,
@@ -3017,13 +3311,13 @@ class AutonomousTraderEngine:
                     risk_per_unit_lot = actual_risk_usd / total_lots
                     allowed_lots = max_dollar_risk / risk_per_unit_lot
                     scaled_lots = max(0.01, round(int(allowed_lots / 0.01) * 0.01, 2))
-                    if scaled_lots < active_lot_size:
+                    if scaled_lots < (active_lot_size or total_lots):
                         recalc = self.executor.calculate_lot_and_risk(
                             broker_symbol=broker_sym,
                             balance_usd=balance_usd,
                             entry_price=entry_price,
                             stop_loss_price=sl_price,
-                            risk_pct=risk_pct,
+                            risk_pct=eff_risk_pct,
                             tp1_pct=tp1_bk,
                             tp2_pct=tp2_bk,
                             tp3_pct=tp3_bk,
@@ -3091,8 +3385,10 @@ class AutonomousTraderEngine:
                     state['open_batches'] = {}
 
                 rec_profile = setup_data.get('recommended_profile')
-                strategy_be_mode = setup.get('breakeven_mode')
-                if smart_solution_on:
+                strategy_be_mode = setup.get('breakeven_mode') or setup_data.get('breakeven_mode')
+                if strategy_used in BOOK_1M_SCALPER_KEYS or str(strategy_be_mode or '').upper() == 'NO_EARLY_BE':
+                    active_be_mode = 'NO_EARLY_BE'
+                elif smart_solution_on:
                     active_be_mode = 'smart_breathing_be'
                 else:
                     active_be_mode = strategy_be_mode or (rec_profile.get('breakeven_mode') if rec_profile else self.load_settings().get('breakeven_mode', 'tight'))
@@ -3339,10 +3635,10 @@ class AutonomousTraderEngine:
                             logger.info(f"[SymbolGuard] Skipping scan for {sym}: already has {len(active_on_sym)} active batch running.")
                             return None
 
-                        # COOLDOWN GUARD: 10-minute (600s) cooldown per symbol after batch entry
+                        # COOLDOWN GUARD: 5-minute (300s) for Micro-Scalpers / 10-minute (600s) otherwise per symbol
                         last_trades = curr_st.get('symbol_last_trade_time', {})
                         last_t = float(last_trades.get(norm_s, 0.0))
-                        cooldown_sec = 600
+                        cooldown_sec = 300 if any(sk in MICRO_SCALP_KEYS for sk in settings.get('active_strategies', [])) else 600
                         time_elapsed = time.time() - last_t
                         if time_elapsed < cooldown_sec:
                             rem = int(cooldown_sec - time_elapsed)

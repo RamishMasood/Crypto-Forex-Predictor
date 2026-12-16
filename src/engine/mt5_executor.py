@@ -141,11 +141,18 @@ class MT5TradeExecutor:
         specs = self.get_symbol_trade_specs(broker_symbol)
         if not specs:
             # Fallback when MT5 IPC is disconnected or terminal is offline
-            is_gold = 'XAU' in broker_symbol.upper() or 'GOLD' in broker_symbol.upper()
+            upper_bsym = broker_symbol.upper()
+            is_gold = 'XAU' in upper_bsym or 'GOLD' in upper_bsym
+            is_btc = 'BTC' in upper_bsym
+            is_eth = 'ETH' in upper_bsym
             is_cent = broker_symbol.lower().endswith('c')
-            
+
             if is_gold:
                 contract_size = 1.0 if is_cent else 100.0
+                point_val = 0.01
+                digits_val = 2
+            elif is_btc or is_eth:
+                contract_size = 1.0
                 point_val = 0.01
                 digits_val = 2
             else:
@@ -159,7 +166,9 @@ class MT5TradeExecutor:
                 'volume_step': 0.01,
                 'volume_max': 100.0,
                 'point': point_val,
-                'digits': digits_val
+                'digits': digits_val,
+                'trade_tick_size': point_val,
+                'trade_tick_value': point_val * contract_size,
             }
 
         sl_distance = abs(entry_price - stop_loss_price)
@@ -253,11 +262,16 @@ class MT5TradeExecutor:
             actual_risk_usd = total_lots * risk_per_one_lot
             actual_risk_pct = (actual_risk_usd / balance_usd * 100.0) if balance_usd > 0 else risk_pct
 
+            # Single-target 100% allocation mode (e.g. 1m Book Scalpers: no split into runner tickets)
+            if tp1_pct >= 99.9 and tp2_pct <= 0.1 and tp3_pct <= 0.1:
+                lot1 = round(total_lots, 4)
+                lot2 = 0.0
+                lot3 = 0.0
             # Mandatory 65% TP1 Allocation:
             # - TP1 receives ~65% of the total position volume to secure high-probability profit.
             # - Remainder (~35%) is split across runners (TP2 and TP3).
             # - Clamped to broker minimum lot (vol_min) and step (vol_step).
-            if abs(total_lots - round(3 * vol_min, 4)) < 1e-5:
+            elif abs(total_lots - round(3 * vol_min, 4)) < 1e-5:
                 # 0.03 lots: TP1 gets 0.02 lots (66.7% ~ 65%), TP2 gets 0.01 lot (33.3%)
                 lot1 = round(2 * vol_min, 4)
                 lot2 = round(vol_min, 4)
@@ -894,6 +908,10 @@ class MT5TradeExecutor:
                 continue
 
             batch_tp1_hit = (pos_batch is not None and str(pos_batch) in closed_tp1_batches)
+
+            raw_batch_be = str(b_info.get('breakeven_mode') or '').lower().strip()
+            if raw_batch_be == 'no_early_be':
+                continue
 
             if is_smart_batch:
                 active_be_mode = 'smart_breathing_be'

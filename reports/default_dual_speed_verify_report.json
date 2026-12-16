@@ -1,0 +1,294 @@
+{
+  "verified_at_utc": "2026-12-16T18:36:38.407167+00:00",
+  "settings_snapshot": {
+    "selected_symbols": [
+      "XAU/USD",
+      "BTC/USD"
+    ],
+    "timeframes": [
+      "1m",
+      "30m"
+    ],
+    "active_strategies": [
+      "BOOK_1M_PATS_H2L2_SCALPER",
+      "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "TOM_HOUGAARD"
+    ],
+    "strategy_pair_whitelist": {
+      "BOOK_1M_PATS_H2L2_SCALPER": [
+        [
+          "XAU/USD",
+          "1m"
+        ]
+      ],
+      "BOOK_1M_TURTLE_SOUP_SWEEP": [
+        [
+          "BTC/USD",
+          "1m"
+        ]
+      ],
+      "TOM_HOUGAARD": [
+        [
+          "BTC/USD",
+          "30m"
+        ],
+        [
+          "XAU/USD",
+          "30m"
+        ]
+      ]
+    },
+    "symbol_strategy_overrides": {
+      "XAU/USD::BOOK_1M_PATS_H2L2_SCALPER": {
+        "scalp_exit_mode": "PATS_HIGH_WR",
+        "max_hold_bars": 30,
+        "tp_atr_mult": 2.2,
+        "pats_min_15m_adx": 20.0,
+        "pats_vol_regime_enabled": true,
+        "pats_vol_regime_mult": 0.9
+      },
+      "BTC/USD::BOOK_1M_TURTLE_SOUP_SWEEP": {
+        "scalp_exit_mode": "PATS_HIGH_WR",
+        "max_hold_bars": 25,
+        "tp_atr_mult": 2.2
+      },
+      "BTC/USD::TOM_HOUGAARD": {
+        "tom_allow_all_assets": true,
+        "tom_allowed_tfs": [
+          "30m"
+        ]
+      },
+      "XAU/USD::TOM_HOUGAARD": {
+        "tom_allow_all_assets": true,
+        "tom_allowed_tfs": [
+          "30m"
+        ]
+      }
+    },
+    "date_from": "2026-10-22",
+    "date_to": "2026-12-16",
+    "initial_balance": 1000.0,
+    "target_trades_per_symbol": 0,
+    "scan_delay_mins": 0.25,
+    "batch_lot_size": 0.01,
+    "max_active_batches": 3,
+    "max_micro_concurrent": 3,
+    "max_open_per_symbol": 1,
+    "max_dollar_risk": 0.0,
+    "min_pillars_required": 5,
+    "allow_same_tf_trades": false,
+    "allow_diff_strat_same_tf": true,
+    "breakeven_mode": "smart_breathing_be",
+    "active_sessions": [
+      "London Session",
+      "New York Session"
+    ],
+    "htf_filter_enabled": false,
+    "regime_filter_enabled": true,
+    "smart_solution_enabled": true,
+    "news_filter_enabled": true,
+    "spread_model": "broker",
+    "commission_per_lot": 0.0,
+    "slippage_pips": 0.0,
+    "enable_swaps": false,
+    "worst_case_sl_first": true,
+    "sl_atr_mult": 1.8,
+    "tp1_atr_mult": 0.55,
+    "tp2_rr_mult": 1.15,
+    "tp3_rr_mult": 2.2,
+    "tp1_booking_pct": 65.0,
+    "tp2_booking_pct": 20.0,
+    "tp3_booking_pct": 15.0,
+    "max_daily_loss_pct": 3.0,
+    "enforce_daily_cb_all_strategies": true,
+    "micro_risk_pct": 0.6,
+    "risk_pct_by_strategy": {
+      "BOOK_1M_PATS_H2L2_SCALPER": 0.6,
+      "BOOK_1M_TURTLE_SOUP_SWEEP": 0.6,
+      "TOM_HOUGAARD": 0.75
+    },
+    "orb_vol_regime_enabled": true,
+    "orb_vol_regime_mult": 0.9,
+    "pats_vol_regime_enabled": true,
+    "pats_vol_regime_mult": 0.9,
+    "pats_min_15m_adx": 20.0,
+    "scalp_exit_mode": "PATS_HIGH_WR",
+    "tom_allow_all_assets": true,
+    "tom_allowed_tfs": [
+      "30m"
+    ]
+  },
+  "window": {
+    "start": "2026-10-22 06:38:00+00:00",
+    "end": "2026-12-15 19:20:00+00:00",
+    "days": 54.53
+  },
+  "overall": {
+    "trades": 282,
+    "wins": 188,
+    "losses": 91,
+    "trades_day": 5.17,
+    "wr_pct": 66.7,
+    "pf": 1.55,
+    "net_pnl": 348.27,
+    "roi_pct": 34.83,
+    "max_dd_pct": 6.12,
+    "max_cons_losses": 4,
+    "h1_pf": 1.41,
+    "h2_pf": 1.7
+  },
+  "observed_combos": [
+    [
+      "BOOK_1M_PATS_H2L2_SCALPER",
+      "XAU/USD",
+      "1m"
+    ],
+    [
+      "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "BTC/USD",
+      "1m"
+    ],
+    [
+      "TOM_HOUGAARD",
+      "BTC/USD",
+      "30m"
+    ],
+    [
+      "TOM_HOUGAARD",
+      "XAU/USD",
+      "30m"
+    ]
+  ],
+  "by_strategy": {
+    "BOOK_1M_PATS_H2L2_SCALPER": {
+      "trades": 234,
+      "wins": 153,
+      "losses": 78,
+      "trades_day": 4.29,
+      "wr_pct": 65.4,
+      "pf": 1.54,
+      "net_pnl": 300.33
+    },
+    "BOOK_1M_TURTLE_SOUP_SWEEP": {
+      "trades": 40,
+      "wins": 28,
+      "losses": 12,
+      "trades_day": 0.73,
+      "wr_pct": 70.0,
+      "pf": 1.61,
+      "net_pnl": 33.98
+    },
+    "TOM_HOUGAARD": {
+      "trades": 8,
+      "wins": 7,
+      "losses": 1,
+      "trades_day": 0.15,
+      "wr_pct": 87.5,
+      "pf": 1.82,
+      "net_pnl": 13.97
+    }
+  },
+  "by_symbol": {
+    "XAU/USD": {
+      "trades": 238,
+      "wins": 156,
+      "losses": 79,
+      "trades_day": 4.36,
+      "wr_pct": 65.5,
+      "pf": 1.53,
+      "net_pnl": 306.0
+    },
+    "BTC/USD": {
+      "trades": 44,
+      "wins": 32,
+      "losses": 12,
+      "trades_day": 0.81,
+      "wr_pct": 72.7,
+      "pf": 1.77,
+      "net_pnl": 42.28
+    }
+  },
+  "weekly": [
+    {
+      "week": "2026-10-19 -> 2026-10-25",
+      "trades": 17,
+      "w_l": "9/8",
+      "wr_pct": 52.9,
+      "pf": 0.63,
+      "net_pnl": -17.75,
+      "ending_equity": 982.25
+    },
+    {
+      "week": "2026-10-26 -> 2026-11-01",
+      "trades": 28,
+      "w_l": "22/4",
+      "wr_pct": 78.6,
+      "pf": 3.37,
+      "net_pnl": 75.65,
+      "ending_equity": 1057.9
+    },
+    {
+      "week": "2026-11-02 -> 2026-11-08",
+      "trades": 50,
+      "w_l": "34/16",
+      "wr_pct": 68.0,
+      "pf": 1.7,
+      "net_pnl": 67.24,
+      "ending_equity": 1125.14
+    },
+    {
+      "week": "2026-11-09 -> 2026-11-15",
+      "trades": 31,
+      "w_l": "20/11",
+      "wr_pct": 64.5,
+      "pf": 0.96,
+      "net_pnl": -4.18,
+      "ending_equity": 1120.96
+    },
+    {
+      "week": "2026-11-16 -> 2026-11-22",
+      "trades": 42,
+      "w_l": "28/14",
+      "wr_pct": 66.7,
+      "pf": 1.61,
+      "net_pnl": 51.62,
+      "ending_equity": 1172.58
+    },
+    {
+      "week": "2026-11-23 -> 2026-11-29",
+      "trades": 34,
+      "w_l": "22/11",
+      "wr_pct": 64.7,
+      "pf": 1.91,
+      "net_pnl": 63.23,
+      "ending_equity": 1235.81
+    },
+    {
+      "week": "2026-11-30 -> 2026-12-06",
+      "trades": 55,
+      "w_l": "36/19",
+      "wr_pct": 65.5,
+      "pf": 1.42,
+      "net_pnl": 62.93,
+      "ending_equity": 1298.74
+    },
+    {
+      "week": "2026-12-07 -> 2026-12-13",
+      "trades": 20,
+      "w_l": "16/4",
+      "wr_pct": 80.0,
+      "pf": 3.17,
+      "net_pnl": 61.02,
+      "ending_equity": 1359.76
+    },
+    {
+      "week": "2026-12-14 -> 2026-12-20",
+      "trades": 5,
+      "w_l": "1/4",
+      "wr_pct": 20.0,
+      "pf": 0.42,
+      "net_pnl": -11.48,
+      "ending_equity": 1348.28
+    }
+  ]
+}

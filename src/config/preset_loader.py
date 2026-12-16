@@ -23,11 +23,11 @@ def get_autonomous_default_settings(path: Optional[str] = None) -> Dict[str, Any
     geom = auto.get("geometry_and_targets", {})
     alloc = auto.get("target_volume_allocation_pct", {})
 
-    syms = list(auto.get("selected_symbols", ["XAU/USD"]))
-    tfs = list(auto.get("selected_timeframes", ["5m"]))
-    strats = list(auto.get("active_strategies", ["SESSION_MICRO_ORB_BREAKOUT"]))
+    syms = list(auto.get("selected_symbols", ["XAU/USD", "BTC/USD"]))
+    tfs = list(auto.get("selected_timeframes", ["1m", "30m"]))
+    strats = list(auto.get("active_strategies", ["BOOK_1M_PATS_H2L2_SCALPER", "BOOK_1M_TURTLE_SOUP_SWEEP", "TOM_HOUGAARD"]))
     max_risk_enabled = bool(risk.get("max_dollar_risk_enabled", False))
-    max_dollar_risk = float(risk.get("max_dollar_risk_usd", 10.0)) if max_risk_enabled else 0.0
+    max_dollar_risk = float(risk.get("max_dollar_risk_usd", 0.0)) if max_risk_enabled else 0.0
 
     return {
         "enabled": bool(auto.get("auto_start", False)),
@@ -35,34 +35,47 @@ def get_autonomous_default_settings(path: Optional[str] = None) -> Dict[str, Any
         "manual_selected_symbols": list(syms),
         "timeframes": tfs,
         "manual_timeframes": list(tfs),
-        "risk_pct": float(risk.get("risk_per_trade_pct", 0.75)),
-        "micro_risk_pct": float(risk.get("risk_per_trade_pct", 0.75)),
+        "use_dynamic_risk_sizing": bool(risk.get("use_dynamic_risk_sizing", True)),
+        "risk_pct": float(risk.get("risk_per_trade_pct", 0.60)),
+        "micro_risk_pct": float(risk.get("risk_per_trade_pct", 0.60)),
+        "risk_pct_by_strategy": dict(risk.get("risk_pct_by_strategy", {})),
         "scan_interval_sec": 15,
         "target_trades_per_symbol": 0,
-        "max_active_batches": int(risk.get("max_concurrent_positions", 2)),
+        "max_active_batches": int(risk.get("max_concurrent_positions", 3)),
+        "max_micro_concurrent": int(risk.get("max_micro_concurrent", risk.get("max_concurrent_positions", 3))),
         "max_open_per_symbol": int(risk.get("max_open_trades_per_symbol", 1)),
         "max_dollar_risk": max_dollar_risk,
         "min_pillars_required": 5,
         "batch_lot_size": float(risk.get("fallback_fixed_lot", 0.01)),
         "allow_same_tf_trades": False,
         "allow_diff_strat_same_tf": True,
-        "breakeven_mode": "tight",
+        "breakeven_mode": str(geom.get("breakeven_mode", "tight")),
         "active_sessions": ["London Session", "New York Session"],
         "htf_filter_enabled": bool(filters.get("enforce_global_htf_override", False)),
         "recommended_mode": False,
-        "active_strategy_mode": strats[0] if strats else "SESSION_MICRO_ORB_BREAKOUT",
+        "active_strategy_mode": strats[0] if strats else "BOOK_1M_PATS_H2L2_SCALPER",
         "active_strategies": strats,
+        "strategy_pair_whitelist": dict(auto.get("strategy_pair_whitelist", {})),
+        "symbol_strategy_overrides": dict(auto.get("symbol_strategy_overrides", {})),
         "smart_solution_enabled": True,
         "max_daily_loss_pct": float(risk.get("max_daily_loss_pct", 3.0)),
-        "sl_atr_mult": float(geom.get("sl_atr_multiplier", 1.5)),
-        "tp1_atr_mult": float(geom.get("tp1_r_multiple", 1.5)),
-        "tp2_rr_mult": float(geom.get("tp2_r_multiple", 2.5)),
-        "tp3_rr_mult": float(geom.get("tp3_r_multiple", 3.0)),
-        "tp1_booking_pct": float(alloc.get("tp1_pct", 60.0)),
-        "tp2_booking_pct": float(alloc.get("tp2_pct", 40.0)),
-        "tp3_booking_pct": float(alloc.get("tp3_pct", 0.0)),
+        "enforce_daily_cb_all_strategies": bool(risk.get("enforce_daily_cb_all_strategies", True)),
+        "commission_per_lot": float(filters.get("commission_per_lot", 0.0)),
+        "sl_atr_mult": float(geom.get("sl_atr_multiplier", 1.80)),
+        "tp1_atr_mult": float(geom.get("tp1_r_multiple", 0.55)),
+        "tp2_rr_mult": float(geom.get("tp2_r_multiple", 1.15)),
+        "tp3_rr_mult": float(geom.get("tp3_r_multiple", 2.20)),
+        "tp1_booking_pct": float(alloc.get("tp1_pct", 65.0)),
+        "tp2_booking_pct": float(alloc.get("tp2_pct", 20.0)),
+        "tp3_booking_pct": float(alloc.get("tp3_pct", 15.0)),
         "orb_vol_regime_enabled": bool(filters.get("orb_vol_regime_enabled", True)),
         "orb_vol_regime_mult": float(filters.get("orb_vol_regime_mult", 0.90)),
+        "pats_vol_regime_enabled": bool(filters.get("pats_vol_regime_enabled", True)),
+        "pats_vol_regime_mult": float(filters.get("pats_vol_regime_mult", 0.90)),
+        "pats_min_15m_adx": float(filters.get("pats_min_15m_adx", 20.0)),
+        "scalp_exit_mode": str(filters.get("scalp_exit_mode", "PATS_HIGH_WR")),
+        "tom_allow_all_assets": bool(filters.get("tom_allow_all_assets", True)),
+        "tom_allowed_tfs": list(filters.get("tom_allowed_tfs", ["30m"])),
     }
 
 
@@ -75,46 +88,59 @@ def get_backtest_default_settings(path: Optional[str] = None) -> Dict[str, Any]:
     geom = bt.get("geometry_and_targets", {})
     alloc = bt.get("target_volume_allocation_pct", {})
 
-    sim_days = int(bt.get("default_simulation_days", 60))
+    sim_days = int(bt.get("default_simulation_days", 55))
     now = datetime.now(timezone.utc)
     start_dt = now - timedelta(days=sim_days)
 
     return {
-        "selected_symbols": list(bt.get("selected_symbols", ["XAU/USD"])),
-        "timeframes": list(bt.get("selected_timeframes", ["5m"])),
-        "active_strategies": list(bt.get("selected_strategies", ["SESSION_MICRO_ORB_BREAKOUT"])),
+        "selected_symbols": list(bt.get("selected_symbols", ["XAU/USD", "BTC/USD"])),
+        "timeframes": list(bt.get("selected_timeframes", ["1m", "30m"])),
+        "active_strategies": list(bt.get("selected_strategies", ["BOOK_1M_PATS_H2L2_SCALPER", "BOOK_1M_TURTLE_SOUP_SWEEP", "TOM_HOUGAARD"])),
+        "strategy_pair_whitelist": dict(bt.get("strategy_pair_whitelist", {})),
+        "symbol_strategy_overrides": dict(bt.get("symbol_strategy_overrides", {})),
         "date_from": start_dt.strftime("%Y-%m-%d"),
         "date_to": now.strftime("%Y-%m-%d"),
         "initial_balance": float(bt.get("initial_balance_usd", 1000.0)),
         "target_trades_per_symbol": 0,
         "scan_delay_mins": 0.25,
-        "batch_lot_size": 0.03,
-        "max_active_batches": int(risk.get("max_concurrent_positions", 2)),
+        "batch_lot_size": 0.01,
+        "max_active_batches": int(risk.get("max_concurrent_positions", 3)),
+        "max_micro_concurrent": int(risk.get("max_micro_concurrent", risk.get("max_concurrent_positions", 3))),
         "max_open_per_symbol": int(risk.get("max_open_trades_per_symbol", 1)),
-        "max_dollar_risk": float(risk.get("max_dollar_risk_usd", 10.0)),
+        "max_dollar_risk": float(risk.get("max_dollar_risk_usd", 0.0)),
         "min_pillars_required": 5,
         "allow_same_tf_trades": False,
         "allow_diff_strat_same_tf": True,
-        "breakeven_mode": "smart_breathing_be",
+        "breakeven_mode": str(geom.get("breakeven_mode", "tight")),
         "active_sessions": ["London Session", "New York Session"],
         "htf_filter_enabled": bool(filters.get("enforce_global_htf_override", False)),
+        "regime_filter_enabled": bool(filters.get("regime_filter_enabled", True)),
         "smart_solution_enabled": True,
         "news_filter_enabled": bool(filters.get("news_blackout_enabled", True)),
         "spread_model": "broker",
-        "commission_per_lot": 6.0,
+        "commission_per_lot": float(filters.get("commission_per_lot", 0.0)),
         "slippage_pips": 0.0,
-        "enable_swaps": True,
-        "sl_atr_mult": float(geom.get("sl_atr_multiplier", 1.5)),
-        "tp1_atr_mult": float(geom.get("tp1_r_multiple", 1.5)),
-        "tp2_rr_mult": float(geom.get("tp2_r_multiple", 2.5)),
-        "tp3_rr_mult": float(geom.get("tp3_r_multiple", 3.0)),
-        "tp1_booking_pct": float(alloc.get("tp1_pct", 60.0)),
-        "tp2_booking_pct": float(alloc.get("tp2_pct", 40.0)),
-        "tp3_booking_pct": float(alloc.get("tp3_pct", 0.0)),
+        "enable_swaps": bool(filters.get("enable_swaps", False)),
+        "worst_case_sl_first": bool(filters.get("worst_case_sl_first", True)),
+        "sl_atr_mult": float(geom.get("sl_atr_multiplier", 1.80)),
+        "tp1_atr_mult": float(geom.get("tp1_r_multiple", 0.55)),
+        "tp2_rr_mult": float(geom.get("tp2_r_multiple", 1.15)),
+        "tp3_rr_mult": float(geom.get("tp3_r_multiple", 2.20)),
+        "tp1_booking_pct": float(alloc.get("tp1_pct", 65.0)),
+        "tp2_booking_pct": float(alloc.get("tp2_pct", 20.0)),
+        "tp3_booking_pct": float(alloc.get("tp3_pct", 15.0)),
         "max_daily_loss_pct": float(risk.get("max_daily_loss_pct", 3.0)),
-        "micro_risk_pct": float(risk.get("risk_per_trade_pct", 0.75)),
+        "enforce_daily_cb_all_strategies": bool(risk.get("enforce_daily_cb_all_strategies", True)),
+        "micro_risk_pct": float(risk.get("risk_per_trade_pct", 0.60)),
+        "risk_pct_by_strategy": dict(risk.get("risk_pct_by_strategy", {})),
         "orb_vol_regime_enabled": bool(filters.get("orb_vol_regime_enabled", True)),
         "orb_vol_regime_mult": float(filters.get("orb_vol_regime_mult", 0.90)),
+        "pats_vol_regime_enabled": bool(filters.get("pats_vol_regime_enabled", True)),
+        "pats_vol_regime_mult": float(filters.get("pats_vol_regime_mult", 0.90)),
+        "pats_min_15m_adx": float(filters.get("pats_min_15m_adx", 20.0)),
+        "scalp_exit_mode": str(filters.get("scalp_exit_mode", "PATS_HIGH_WR")),
+        "tom_allow_all_assets": bool(filters.get("tom_allow_all_assets", True)),
+        "tom_allowed_tfs": list(filters.get("tom_allowed_tfs", ["30m"])),
     }
 
 
