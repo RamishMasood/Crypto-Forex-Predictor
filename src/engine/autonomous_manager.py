@@ -19,7 +19,21 @@ from src.engine.mt5_executor import MT5TradeExecutor
 from src.engine.session_manager import SessionManager
 from src.engine.htf_confluence import HTFConfluenceChecker
 from src.engine.recommended_presets import RecommendedPresetsManager, RECOMMENDED_SYMBOL_PROFILES
+from src.config.preset_loader import get_autonomous_default_settings
 from src.data.economic_calendar import EconomicCalendarManager
+from src.strategies.micro_scalp_strategies import (
+    MICRO_SCALP_KEYS,
+    MICRO_SCALP_ELITE_KEYS,
+    DUAL_ENGINE_LIVE_KEYS,
+    QUANT_1M_HIGH_WR_KEYS,
+    MOMENTUM_1M_SNIPER_KEYS,
+    MICRO_SCALP_METADATA,
+    check_micro_spread_limit,
+    check_micro_volatility_and_tp_gate,
+    check_micro_1m_spread_and_vol_gate,
+    check_spread_resistant_1m_gate,
+    normalize_micro_symbol,
+)
 
 class SafeStreamHandler(logging.StreamHandler):
     def emit(self, record):
@@ -88,8 +102,28 @@ AVAILABLE_STRATEGIES = StrategiesRegistry({
     "LARRY_WILLIAMS": "🏆 Larry Williams (Robbins World Cup 11,376% - Volatility Breakout & W%R)",
     "NICOLAS_DARVAS": "📦 Nicolas Darvas ($2.25M Box Theory Breakout & Volume Surge)",
     "TOBY_CRABEL": "💥 Toby Crabel (NR7 Volatility Contraction & Opening Range Breakout ORB)",
-    "LINDA_RASCHKE": "🧙 Linda Raschke (Market Wizard Holy Grail - 14 ADX & 20 EMA Pullback)"
+    "LINDA_RASCHKE": "🧙 Linda Raschke (Market Wizard Holy Grail - 14 ADX & 20 EMA Pullback)",
+    # 6 High-Frequency Micro-Timeframe Autonomous Scalping Strategies (1m / 3m / 5m):
+    "APEX_VWAP_MICRO_PULLBACK": "⚡ Apex VWAP Micro Pullback (1m/3m)",
+    "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER": "🥇 Gold Liquidity Sweep & FVG Sniper (1m/3m)",
+    "CRYPTO_VOLATILITY_SQUEEZE_IGNITION": "🔥 Crypto Volatility Squeeze Ignition (1m/5m)",
+    "FOREX_MEANREVERSION_BANDSNAP": "🎯 Forex MeanReversion BandSnap (1m/3m)",
+    "SESSION_MICRO_ORB_BREAKOUT": "⏰ Session Micro ORB Breakout (1m/5m)",
+    "VELOCITY_EMA_RIBBON_SCALPER": "🚀 Velocity EMA Ribbon Scalper (3m/5m)",
+    # 2 Experimental 1m High-Win-Rate Mean-Reversion / Snapback Strategies:
+    "QUANT_1M_VWAP_ZSCORE_SNAPBACK": "🧪 Quant 1m VWAP Z-Score Snapback (Exp)",
+    "CONNORS_1M_MICRO_DIP_SNIPER": "🧪 Connors 1m Micro Dip Sniper (Exp)",
+    # 2 Spread-Resistant 1m Institutional Momentum Sniper Strategies:
+    "GOLD_1M_IMPULSE_PULLBACK_SNIPER": "⚡ Gold 1m Impulse Pullback Sniper (Exp)",
+    "QUANT_1M_SQUEEZE_EXPLOSION": "💥 Quant 1m Squeeze Explosion (Exp)"
 })
+
+MICRO_SCALP_STRATEGIES = list(MICRO_SCALP_KEYS)
+MICRO_SCALP_ELITE_STRATEGIES = list(MICRO_SCALP_ELITE_KEYS)
+DUAL_ENGINE_LIVE_STRATEGIES = list(DUAL_ENGINE_LIVE_KEYS)
+QUANT_1M_HIGH_WR_STRATEGIES = list(QUANT_1M_HIGH_WR_KEYS)
+MOMENTUM_1M_SNIPER_STRATEGIES = list(MOMENTUM_1M_SNIPER_KEYS)
+STRATEGY_METADATA = dict(MICRO_SCALP_METADATA)
 
 _SCAN_STOP_EVENT = threading.Event()
 _FORCE_STOP_EVENT = threading.Event()
@@ -126,27 +160,7 @@ class AutonomousTraderEngine:
 
     @staticmethod
     def load_settings() -> Dict[str, Any]:
-        default_settings = {
-            "enabled": False,
-            "selected_symbols": DEFAULT_SYMBOLS,
-            "timeframes": DEFAULT_TIMEFRAMES,
-            "risk_pct": 1.0,
-            "scan_interval_sec": 180,           # 3 minutes default scan delay
-            "target_trades_per_symbol": 10,     # Customizable target
-            "max_active_batches": 1,            # 1 = wait until previous batch closes
-            "max_dollar_risk": 10.0,            # Max dollar risk cap per batch ($ USD)
-            "min_pillars_required": 5,          # Customizable required pillars: 5, 4, 3, or 2
-            "batch_lot_size": 0.03,             # Customizable batch lot size (e.g. 0.03 -> 0.01, 0.01, 0.01)
-            "allow_same_tf_trades": True,       # Customizable switch: Allow multiple trades on same timeframe
-            "allow_diff_strat_same_tf": False,  # Allow multi-trades on same TF ONLY from DIFFERENT strategies (same strategy cannot duplicate)
-            "breakeven_mode": "tight",          # "tight" (immediate 0.55 ATR lock) | "loose" (2-stage runner breathing room)
-            "active_sessions": ["London Session", "New York Session"], # Allowed trading sessions
-            "htf_filter_enabled": True,         # Higher Timeframe Trend Confluence filter
-            "recommended_mode": False,          # Institutional Recommended Auto-Pilot (per-pair backtested optimum)
-            "active_strategy_mode": "DEFAULT",  # Legacy single-choice fallback
-            "active_strategies": ["DEFAULT"],   # Multi-Select Strategy List
-            "smart_solution_enabled": True      # Smart High-Expectancy Solution (0.75 ATR TP1, Breathing BE, Early Cut)
-        }
+        default_settings = get_autonomous_default_settings()
         with _STATE_LOCK:
             if os.path.exists(SETTINGS_FILE):
                 try:
@@ -160,7 +174,7 @@ class AutonomousTraderEngine:
                             elif old_m == 'ALL_STRATEGIES':
                                 data['active_strategies'] = list(AVAILABLE_STRATEGIES.keys())
                             else:
-                                data['active_strategies'] = ['DEFAULT']
+                                data['active_strategies'] = list(default_settings.get('active_strategies', ['SESSION_MICRO_ORB_BREAKOUT']))
                         elif set(data.get('active_strategies', [])) == {
                             "DEFAULT", "STEVEN_HART", "RAYNER_TEO", "ICT", "BERND_SKORUPINSKI",
                             "VIVEK_YADAV", "CRYPTO_CRED", "NDEMAZEAH_GODLOVE", "ROSS_CAMERON",
@@ -171,6 +185,13 @@ class AutonomousTraderEngine:
                 except Exception as e:
                     logger.error(f"Error loading settings: {e}")
         return default_settings
+
+    @classmethod
+    def reset_to_default_settings(cls) -> Dict[str, Any]:
+        """Reset Autonomous Engine settings to config/default_engine_presets.json without touching trade history/state."""
+        defaults = get_autonomous_default_settings()
+        cls.save_settings(defaults)
+        return defaults
 
     @staticmethod
     def save_settings(settings: Dict[str, Any]):
@@ -319,7 +340,17 @@ class AutonomousTraderEngine:
             'LARRY_WILLIAMS': {'default_tfs': '15m, 1h, Daily', 'default_pairs': 'Gold, Forex Majors, S&P 500, BTC/USD'},
             'NICOLAS_DARVAS': {'default_tfs': '1h, 4h, Daily', 'default_pairs': 'BTC/USD, ETH/USD, Gold, High-Beta'},
             'TOBY_CRABEL': {'default_tfs': '5m, 15m, 1h', 'default_pairs': 'EUR/USD, GBP/USD, Gold, BTC/USD'},
-            'LINDA_RASCHKE': {'default_tfs': '15m, 1h, 4h', 'default_pairs': 'Forex Majors, Gold, S&P 500, BTC/USD'}
+            'LINDA_RASCHKE': {'default_tfs': '15m, 1h, 4h', 'default_pairs': 'Forex Majors, Gold, S&P 500, BTC/USD'},
+            'APEX_VWAP_MICRO_PULLBACK': {'default_tfs': '1m, 3m', 'default_pairs': 'XAU/USD, BTC/USD, ETH/USD'},
+            'GOLD_LIQUIDITY_SWEEP_FVG_SNIPER': {'default_tfs': '1m, 3m', 'default_pairs': 'XAU/USD'},
+            'CRYPTO_VOLATILITY_SQUEEZE_IGNITION': {'default_tfs': '1m, 5m', 'default_pairs': 'BTC/USD, ETH/USD'},
+            'FOREX_MEANREVERSION_BANDSNAP': {'default_tfs': '1m, 3m', 'default_pairs': 'EUR/USD, GBP/USD, USD/JPY'},
+            'SESSION_MICRO_ORB_BREAKOUT': {'default_tfs': '5m', 'default_pairs': 'XAU/USD, EUR/USD, GBP/USD'},
+            'VELOCITY_EMA_RIBBON_SCALPER': {'default_tfs': '5m', 'default_pairs': 'XAU/USD, EUR/USD, GBP/USD'},
+            'QUANT_1M_VWAP_ZSCORE_SNAPBACK': {'default_tfs': '1m', 'default_pairs': 'XAU/USD, EUR/USD, GBP/USD'},
+            'CONNORS_1M_MICRO_DIP_SNIPER': {'default_tfs': '1m', 'default_pairs': 'XAU/USD, EUR/USD, GBP/USD, BTC/USD'},
+            'GOLD_1M_IMPULSE_PULLBACK_SNIPER': {'default_tfs': '1m', 'default_pairs': 'XAU/USD'},
+            'QUANT_1M_SQUEEZE_EXPLOSION': {'default_tfs': '1m', 'default_pairs': 'BTC/USD'}
         }
 
         # Initialize stats bucket strictly for the target strategies
@@ -1615,6 +1646,23 @@ class AutonomousTraderEngine:
                 except Exception as e_news_shield:
                     logger.debug(f"Pre-news defensive shield check error: {e_news_shield}")
 
+            # Time Stop Guard for 1m Mean-Reversion / Snapback Strategies (max_hold_bars)
+            if open_pos:
+                now_ts_utc = datetime.now(timezone.utc)
+                for bid, binfo in open_batches.items():
+                    m_hold = int(binfo.get('max_hold_bars', 0) or 0)
+                    exec_s = binfo.get('executed_at')
+                    if m_hold > 0 and exec_s:
+                        try:
+                            ex_dt = datetime.fromisoformat(exec_s)
+                            if (now_ts_utc - ex_dt).total_seconds() >= (m_hold * 60):
+                                for tkt in binfo.get('tickets', []):
+                                    if tkt in open_tickets:
+                                        self.executor.close_position(tkt)
+                                        logger.info(f"TIME STOP ({m_hold}m): Closed stale ticket #{tkt} ({binfo.get('symbol')}) for {binfo.get('strategy_used')}")
+                        except Exception:
+                            pass
+
             reset_at_ts = None
             if reset_at:
                 try:
@@ -1878,8 +1926,14 @@ class AutonomousTraderEngine:
                     logger.info(f"Batch #{batch_id} ({trade['symbol']}) Completed: {outcome} | PnL: ${total_batch_profit:+.2f} ({len(matched_deal_ids)} deals matched in MT5)")
 
                     # Global stats & Active Reinforcement Learning Loop
+                    cd_map = state.setdefault('micro_cooldowns', {})
+                    cd_key = f"{trade.get('strategy_used', 'DEFAULT')}|{normalize_micro_symbol(trade.get('symbol', ''))}"
+                    if trade.get('strategy_used') in MOMENTUM_1M_SNIPER_KEYS:
+                        state.setdefault('mom_1m_last_closes', {})[cd_key] = now_utc.isoformat()
                     if outcome == 'WIN':
                         state['wins'] = state.get('wins', 0) + 1
+                        if cd_key in cd_map:
+                            cd_map[cd_key] = {'cons_sl': 0, 'paused_until': None}
                         opt = journal.get('optimal_adjustments', {})
                         if float(opt.get('min_calibrated_prob', 82.0)) > 82.0:
                             opt['min_calibrated_prob'] = round(max(72.0, float(opt.get('min_calibrated_prob', 82.0)) - 0.5), 1)
@@ -1887,8 +1941,17 @@ class AutonomousTraderEngine:
                             self.save_journal(journal)
                     elif outcome == 'BREAKEVEN':
                         state['breakevens'] = state.get('breakevens', 0) + 1
+                        if cd_key in cd_map:
+                            cd_map[cd_key] = {'cons_sl': 0, 'paused_until': None}
                     else:
                         state['losses'] = state.get('losses', 0) + 1
+                        cur_cd = cd_map.get(cd_key, {'cons_sl': 0, 'paused_until': None})
+                        new_cons = int(cur_cd.get('cons_sl', 0)) + 1
+                        paused_until_str = cur_cd.get('paused_until')
+                        if new_cons >= 2:
+                            paused_until_str = (now_utc + timedelta(minutes=20)).isoformat()
+                            logger.warning(f"ANTI-REVENGE COOLDOWN: {cd_key} hit {new_cons} consecutive SLs -> paused 20 minutes until {paused_until_str}")
+                        cd_map[cd_key] = {'cons_sl': new_cons, 'paused_until': paused_until_str}
                         lesson_txt = f"On {trade['symbol']} ({trade['timeframe']}): Stop loss triggered. Buffer refined to prevent liquidity hunt wicks."
                         journal['lessons_learned'].append(lesson_txt)
                         
@@ -2317,6 +2380,50 @@ class AutonomousTraderEngine:
                         session_blocked_strategies.append(('DEFAULT', default_session_desc))
 
                 # 2. Evaluate Selected Streamer Strategies
+                micro_skip_reasons = []
+                mt5_spread_pts = None
+                mt5_point = None
+                if any(sk in MICRO_SCALP_KEYS for sk in active_strats):
+                    try:
+                        s_inf_live = self.executor.get_symbol_info(symbol)
+                        if s_inf_live:
+                            if 'spread' in s_inf_live:
+                                mt5_spread_pts = float(s_inf_live['spread'])
+                            if 'point' in s_inf_live:
+                                mt5_point = float(s_inf_live['point'])
+                    except Exception:
+                        pass
+
+                st_micro = self.load_state()
+                micro_cooldowns = st_micro.get('micro_cooldowns', {})
+                micro_orb_trades = st_micro.get('micro_orb_trades', {})
+                velocity_last_trades = st_micro.get('velocity_last_trades', {})
+                apex_last_trades = st_micro.get('apex_last_trades', {})
+                quant_1m_last_trades = st_micro.get('quant_1m_last_trades', {})
+                mom_1m_last_closes = st_micro.get('mom_1m_last_closes', {})
+                mom_1m_session_counts = st_micro.get('mom_1m_session_counts', {})
+
+                # Global Daily Loss Circuit Breaker (-3.0% default) for Micro-Scalp Suite
+                max_daily_loss_pct = float(curr_settings.get('max_daily_loss_pct', 3.0) if curr_settings.get('max_daily_loss_pct') is not None else 3.0)
+                is_daily_cb_tripped = False
+                if max_daily_loss_pct > 0 and any(sk in MICRO_SCALP_KEYS for sk in active_strats):
+                    today_utc_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                    today_realized_pnl = 0.0
+                    for h_b in st_micro.get('trade_history', []):
+                        c_at = str(h_b.get('closed_at') or '')
+                        if c_at.startswith(today_utc_str):
+                            today_realized_pnl += float(h_b.get('profit', 0.0) or 0.0)
+                    acct_bal = 1000.0
+                    try:
+                        acct_info = self.executor.get_account_info() if hasattr(self.executor, 'get_account_info') else None
+                        if acct_info and acct_info.get('balance'):
+                            acct_bal = float(acct_info['balance'])
+                    except Exception:
+                        pass
+                    day_start_bal = max(100.0, acct_bal - today_realized_pnl)
+                    if today_realized_pnl <= -(day_start_bal * (max_daily_loss_pct / 100.0)):
+                        is_daily_cb_tripped = True
+
                 for strat_key in active_strats:
                     if strat_key == 'DEFAULT':
                         continue
@@ -2357,6 +2464,166 @@ class AutonomousTraderEngine:
 
                         if not is_st_session_ok:
                             session_blocked_strategies.append((strat_key, st_session_desc))
+                            continue
+
+                        # Micro-Timeframe Guardrails (Concurrency, Daily CB, News 10m, Dynamic Spread, 2-SL 20m Cooldown, ORB 1/dir/session)
+                        if strat_key in MICRO_SCALP_KEYS:
+                            # 0a. Strict Concurrency: Max 1 Open Trade/Symbol & Max 2 Concurrent Micro-Scalp Positions
+                            micro_open_list = [binfo for binfo in open_batches.values() if binfo.get('strategy_used') in MICRO_SCALP_KEYS]
+                            if any(normalize_micro_symbol(binfo.get('symbol', '')) == normalize_micro_symbol(symbol) for binfo in micro_open_list):
+                                micro_skip_reasons.append(("Skipped: Max 1 Open/Symbol", f"Already holding an open Micro-Scalp position on {symbol}"))
+                                continue
+                            if len(micro_open_list) >= 2:
+                                micro_skip_reasons.append(("Skipped: Max 2 Concurrent", f"Already holding {len(micro_open_list)} concurrent Micro-Scalp positions"))
+                                continue
+
+                            # 0b. Global Daily Loss Circuit Breaker
+                            if is_daily_cb_tripped:
+                                micro_skip_reasons.append((f"Daily Circuit Breaker Triggered (-{max_daily_loss_pct:.1f}%)", f"All Micro-Scalp entries halted until 00:00 UTC next day"))
+                                continue
+
+                            # 1. Anti-Revenge Cooldown Check
+                            cd_key = f"{strat_key}|{normalize_micro_symbol(symbol)}"
+                            cd_info = micro_cooldowns.get(cd_key, {})
+                            paused_until_s = cd_info.get('paused_until')
+                            if paused_until_s:
+                                try:
+                                    p_dt = datetime.fromisoformat(paused_until_s)
+                                    if datetime.now(timezone.utc) < p_dt:
+                                        micro_skip_reasons.append(("Skipped: Cooldown Active", f"{strat_key} paused 20m after 2 consecutive SLs on {symbol}"))
+                                        continue
+                                except Exception:
+                                    pass
+
+                            # 2. ORB Max 1 trade per direction per session open
+                            orb_sid = st_setup.get('orb_session_id')
+                            if strat_key == 'SESSION_MICRO_ORB_BREAKOUT' and orb_sid:
+                                orb_key = f"{normalize_micro_symbol(symbol)}|{orb_sid}"
+                                if micro_orb_trades.get(orb_key):
+                                    micro_skip_reasons.append(("Skipped: ORB Max 1/Direction", f"Already traded {orb_sid} on {symbol}"))
+                                    continue
+
+                            # 3. Dynamic Spread Guard (Price/Percentage units: $0.40 Gold, 2.0 pips FX, 0.08% Crypto)
+                            sp_price_val = spread_guard.get('spread_price') if spread_guard else None
+                            if (sp_price_val is None or float(sp_price_val) <= 0) and mt5_spread_pts and mt5_point:
+                                sp_price_val = mt5_spread_pts * mt5_point
+                            sp_ok, sp_msg = check_micro_spread_limit(
+                                symbol=symbol,
+                                spread_points=mt5_spread_pts,
+                                spread_price=sp_price_val,
+                                current_price=cur_p,
+                                point=mt5_point,
+                            )
+                            if not sp_ok:
+                                micro_skip_reasons.append((sp_msg.split(' (')[0], f"{strat_key}: {sp_msg}"))
+                                continue
+
+                            # 3b. Mandatory TP-to-Spread & Volatility Quality Gate
+                            st_atr = float(st_setup.get('atr_used', 0.0) or 0.0)
+                            st_tp1 = float(st_setup.get('tp1', 0.0) or 0.0)
+                            st_entry = float(st_setup.get('entry_price', cur_p) or cur_p)
+                            tp1_dist = abs(st_tp1 - st_entry) if (st_tp1 > 0 and st_entry > 0) else (1.5 * st_atr)
+                            if strat_key in MOMENTUM_1M_SNIPER_KEYS:
+                                st_sl = float(st_setup.get('stop_loss', 0.0) or 0.0)
+                                sl_d = abs(st_entry - st_sl) if (st_sl > 0 and st_entry > 0) else (2.5 * st_atr)
+                                vol_ok, vol_msg = check_spread_resistant_1m_gate(
+                                    symbol=symbol,
+                                    sl_distance=sl_d,
+                                    spread_price=float(sp_price_val or 0.0),
+                                    current_price=cur_p,
+                                )
+                                if vol_ok:
+                                    sess_cap_id = st_setup.get('session_cap_id')
+                                    if sess_cap_id:
+                                        cap_k = f"{strat_key}|{normalize_micro_symbol(symbol)}|{sess_cap_id}"
+                                        if int(mom_1m_session_counts.get(cap_k, 0)) >= 3:
+                                            vol_ok = False
+                                            vol_msg = f"Skipped: Session Cap (3/session) reached for {strat_key} on {symbol}"
+                            elif strat_key in QUANT_1M_HIGH_WR_KEYS:
+                                vol_ok, vol_msg = check_micro_1m_spread_and_vol_gate(
+                                    symbol=symbol,
+                                    atr=st_atr,
+                                    tp_dist=tp1_dist,
+                                    spread_price=float(sp_price_val or 0.0),
+                                    current_price=cur_p,
+                                )
+                            else:
+                                vol_ok, vol_msg = check_micro_volatility_and_tp_gate(
+                                    atr=st_atr,
+                                    tp1_dist=tp1_dist,
+                                    spread_price=float(sp_price_val or 0.0),
+                                )
+                            if not vol_ok:
+                                micro_skip_reasons.append((vol_msg.split(' (')[0], f"{strat_key}: {vol_msg}"))
+                                continue
+
+                            # 3c. Per-strategy cooldowns
+                            if strat_key in MOMENTUM_1M_SNIPER_KEYS:
+                                m_key = f"{strat_key}|{normalize_micro_symbol(symbol)}"
+                                m_last_s = mom_1m_last_closes.get(m_key)
+                                if m_last_s:
+                                    try:
+                                        m_dt = datetime.fromisoformat(m_last_s)
+                                        if (datetime.now(timezone.utc) - m_dt).total_seconds() < 600:
+                                            micro_skip_reasons.append(("Skipped: 10m Post-Close Cooldown", f"{strat_key} 10-bar cooldown active on {symbol}"))
+                                            continue
+                                    except Exception:
+                                        pass
+                            elif strat_key in QUANT_1M_HIGH_WR_KEYS:
+                                q_key = f"{strat_key}|{normalize_micro_symbol(symbol)}"
+                                q_last_s = quant_1m_last_trades.get(q_key)
+                                if q_last_s:
+                                    try:
+                                        q_dt = datetime.fromisoformat(q_last_s)
+                                        if (datetime.now(timezone.utc) - q_dt).total_seconds() < 300:
+                                            micro_skip_reasons.append(("Skipped: 1m 5-Bar Cooldown", f"{strat_key} 5-bar cooldown active on {symbol}"))
+                                            continue
+                                    except Exception:
+                                        pass
+                            if strat_key == 'VELOCITY_EMA_RIBBON_SCALPER':
+                                vel_last_s = velocity_last_trades.get(normalize_micro_symbol(symbol))
+                                if vel_last_s:
+                                    try:
+                                        vel_dt = datetime.fromisoformat(vel_last_s)
+                                        if (datetime.now(timezone.utc) - vel_dt).total_seconds() < 3000:
+                                            micro_skip_reasons.append(("Skipped: Velocity 10-Bar Cooldown", f"VELOCITY_EMA_RIBBON_SCALPER cooldown active on {symbol}"))
+                                            continue
+                                    except Exception:
+                                        pass
+                            elif strat_key == 'APEX_VWAP_MICRO_PULLBACK':
+                                apx_last_s = apex_last_trades.get(normalize_micro_symbol(symbol))
+                                if apx_last_s:
+                                    try:
+                                        apx_dt = datetime.fromisoformat(apx_last_s)
+                                        cd_secs = 6 * (3 * 60 if str(tf).lower() == '3m' else 5 * 60)
+                                        if (datetime.now(timezone.utc) - apx_dt).total_seconds() < cd_secs:
+                                            micro_skip_reasons.append(("Skipped: Apex 6-Bar Cooldown", f"APEX_VWAP_MICRO_PULLBACK cooldown active on {symbol}"))
+                                            continue
+                                    except Exception:
+                                        pass
+
+                            # 4. News Blackout Filter (10m pre/post high-impact USD/EUR/GBP news)
+                            is_micro_news_blk = False
+                            try:
+                                if not hasattr(self, '_econ_manager'):
+                                    self._econ_manager = EconomicCalendarManager()
+                                m_news = self._econ_manager.check_blackout_status(symbol=symbol, asset_type=asset_type, blackout_minutes=10)
+                                is_micro_news_blk = bool(m_news.get('is_blackout', False))
+                            except Exception:
+                                is_micro_news_blk = is_news_blackout
+                            if is_micro_news_blk:
+                                micro_skip_reasons.append(("Skipped: News Blackout (10m)", f"{strat_key} blocked within 10m of high-impact news on {symbol}"))
+                                continue
+
+                            candidates.append({
+                                'strategy_key': strat_key,
+                                'strategy_name': st_res.get('strategy_name', AVAILABLE_STRATEGIES.get(strat_key, strat_key)),
+                                'action': st_act,
+                                'confidence': st_conf,
+                                'trade_setup': st_setup,
+                                'breakeven_mode': st_res.get('breakeven_mode', 'MICRO_SCALP_BE'),
+                                'session_used': st_session_desc
+                            })
                             continue
 
                         # Standard execution safety guards (news spikes, high spread)
@@ -2417,6 +2684,8 @@ class AutonomousTraderEngine:
                 if is_eligible:
                     status_lbl = f"EXECUTING ({chosen_strategy_key})"
                     detail_str = f"Strategy: {chosen_strategy_name} | Action: {chosen_action}"
+                elif micro_skip_reasons:
+                    status_lbl, detail_str = micro_skip_reasons[0]
                 elif session_blocked_strategies:
                     first_b_key, first_b_desc = session_blocked_strategies[0]
                     status_lbl = f"SKIPPED (Outside {first_b_key} Session)"
@@ -2542,7 +2811,8 @@ class AutonomousTraderEngine:
                 asset_type = 'crypto' if any(m in sym_norm for m in ['BTC', 'ETH']) else 'forex'
                 if not hasattr(self, '_econ_manager'):
                     self._econ_manager = EconomicCalendarManager()
-                blackout_status = self._econ_manager.check_blackout_status(symbol=symbol, asset_type=asset_type, blackout_minutes=30)
+                blackout_mins = 10 if strategy_used in MICRO_SCALP_KEYS else 30
+                blackout_status = self._econ_manager.check_blackout_status(symbol=symbol, asset_type=asset_type, blackout_minutes=blackout_mins)
                 if blackout_status.get('is_blackout'):
                     active_ev = blackout_status.get('active_event') or {}
                     title = active_ev.get('title', 'High-Impact News')
@@ -2819,7 +3089,8 @@ class AutonomousTraderEngine:
                     'p1_score': (eval_res.get('p1', {}).get('score', 0.0) if isinstance(eval_res, dict) else 0.0),
                     'p1_prob': (eval_res.get('p1', {}).get('prob', 0.0) if isinstance(eval_res, dict) else 0.0),
                     'strategy_used': strategy_used,
-                    'strategy_name': strategy_name
+                    'strategy_name': strategy_name,
+                    'max_hold_bars': int(setup.get('max_hold_bars', 0) or 0)
                 }
 
                 if 'symbol_last_trade_time' not in state:
@@ -2828,6 +3099,20 @@ class AutonomousTraderEngine:
                 state['symbol_last_trade_time'][norm_symbol] = now_epoch
                 state['symbol_last_trade_time'][self.normalize_symbol(symbol).replace('/', '').upper()] = now_epoch
                 state['symbol_last_trade_time'][self.normalize_symbol(broker_sym).replace('/', '').upper()] = now_epoch
+
+                orb_sid = setup.get('orb_session_id')
+                if strategy_used == 'SESSION_MICRO_ORB_BREAKOUT' and orb_sid:
+                    state.setdefault('micro_orb_trades', {})[f"{normalize_micro_symbol(symbol)}|{orb_sid}"] = datetime.now(timezone.utc).isoformat()
+                if strategy_used == 'VELOCITY_EMA_RIBBON_SCALPER':
+                    state.setdefault('velocity_last_trades', {})[normalize_micro_symbol(symbol)] = datetime.now(timezone.utc).isoformat()
+                elif strategy_used == 'APEX_VWAP_MICRO_PULLBACK':
+                    state.setdefault('apex_last_trades', {})[normalize_micro_symbol(symbol)] = datetime.now(timezone.utc).isoformat()
+                elif strategy_used in QUANT_1M_HIGH_WR_KEYS:
+                    state.setdefault('quant_1m_last_trades', {})[f"{strategy_used}|{normalize_micro_symbol(symbol)}"] = datetime.now(timezone.utc).isoformat()
+                elif strategy_used in MOMENTUM_1M_SNIPER_KEYS and setup.get('session_cap_id'):
+                    cap_k = f"{strategy_used}|{normalize_micro_symbol(symbol)}|{setup.get('session_cap_id')}"
+                    sc_map = state.setdefault('mom_1m_session_counts', {})
+                    sc_map[cap_k] = int(sc_map.get(cap_k, 0)) + 1
 
                 self.save_state(state)
 
@@ -2983,7 +3268,7 @@ class AutonomousTraderEngine:
                 eligible_symbols = []
                 by_sym = state.get('trades_by_symbol', {})
                 for sym in symbols:
-                    if by_sym.get(sym, 0) < target_per_sym:
+                    if target_per_sym <= 0 or by_sym.get(sym, 0) < target_per_sym:
                         eligible_symbols.append(sym)
                     else:
                         logger.info(f"Target of {target_per_sym} reached for {sym}. Skipping scan.")

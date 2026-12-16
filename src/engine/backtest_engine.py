@@ -35,6 +35,18 @@ import pandas as pd
 import numpy as np
 
 from ..strategies.streamer_playbook import MasterStreamerPlaybook
+from ..config.preset_loader import get_backtest_default_settings
+from ..strategies.micro_scalp_strategies import (
+    MICRO_SCALP_KEYS,
+    MICRO_SCALP_ELITE_KEYS,
+    QUANT_1M_HIGH_WR_KEYS,
+    MOMENTUM_1M_SNIPER_KEYS,
+    MICRO_SCALP_METADATA,
+    check_micro_spread_limit,
+    check_micro_volatility_and_tp_gate,
+    check_micro_1m_spread_and_vol_gate,
+    check_spread_resistant_1m_gate,
+)
 from ..engine.session_manager import SessionManager
 from ..engine.htf_confluence import HTFConfluenceChecker
 from ..data.economic_calendar import EconomicCalendarManager
@@ -46,6 +58,11 @@ for _k, _cls in MasterStreamerPlaybook.STRATEGY_MAP.items():
     AVAILABLE_STRATEGIES[_k] = getattr(_cls, 'NAME', _k)
 
 ALL_PLAYBOOK_STRATEGIES = list(AVAILABLE_STRATEGIES.keys())
+MICRO_SCALP_STRATEGIES = list(MICRO_SCALP_KEYS)
+MICRO_SCALP_ELITE_STRATEGIES = list(MICRO_SCALP_ELITE_KEYS)
+QUANT_1M_HIGH_WR_STRATEGIES = list(QUANT_1M_HIGH_WR_KEYS)
+MOMENTUM_1M_SNIPER_STRATEGIES = list(MOMENTUM_1M_SNIPER_KEYS)
+STRATEGY_METADATA = dict(MICRO_SCALP_METADATA)
 
 logger = logging.getLogger("MT5BacktestEngine")
 if not logger.handlers:
@@ -440,35 +457,8 @@ class MT5BacktestEngine:
 
     @staticmethod
     def load_settings() -> Dict[str, Any]:
-        """Load backtester settings with default fallbacks."""
-        now = datetime.now(timezone.utc)
-        six_months_ago = now - timedelta(days=180)
-
-        default_settings = {
-            "selected_symbols": ["BTC/USD", "EUR/USD", "XAU/USD"],
-            "timeframes": ["15m", "1h", "4h"],
-            "active_strategies": list(AVAILABLE_STRATEGIES.keys()),
-            "date_from": six_months_ago.strftime("%Y-%m-%d"),
-            "date_to": now.strftime("%Y-%m-%d"),
-            "initial_balance": 10000.0,
-            "target_trades_per_symbol": 10,
-            "scan_delay_mins": 3.0,
-            "batch_lot_size": 0.03,
-            "max_active_batches": 5,
-            "max_dollar_risk": 50.0,
-            "min_pillars_required": 5,
-            "allow_same_tf_trades": False,
-            "allow_diff_strat_same_tf": True,
-            "breakeven_mode": "tight",
-            "active_sessions": ["London Session", "New York Session", "24/7 (Any Session)"],
-            "htf_filter_enabled": True,
-            "smart_solution_enabled": True,
-            "news_filter_enabled": True,
-            "spread_model": "broker",
-            "commission_per_lot": 6.0,
-            "slippage_pips": 0.5,
-            "enable_swaps": True
-        }
+        """Load backtester settings with default fallbacks from config/default_engine_presets.json."""
+        default_settings = get_backtest_default_settings()
 
         if os.path.exists(BACKTEST_SETTINGS_FILE):
             try:
@@ -479,6 +469,13 @@ class MT5BacktestEngine:
                 logger.error(f"Error loading backtest settings: {e}")
 
         return default_settings
+
+    @classmethod
+    def reset_to_default_settings(cls) -> Dict[str, Any]:
+        """Reset Backtesting Engine settings to config/default_engine_presets.json without touching trade/result state."""
+        defaults = get_backtest_default_settings()
+        cls.save_settings(defaults)
+        return defaults
 
     @staticmethod
     def save_settings(settings: Dict[str, Any]):
@@ -983,6 +980,7 @@ class MT5BacktestEngine:
                     'close': df['close'].to_numpy(dtype=float),
                     'atr': df['atr'].to_numpy(dtype=float),
                     'spread': df['spread_price'].to_numpy(dtype=float) if 'spread_price' in df.columns else np.zeros(len(df), dtype=float),
+                    'ts_int': pd.to_datetime(df['timestamp'], utc=True).dt.as_unit('ns').astype('int64').to_numpy(),
                 }
                 ts_arr = df['timestamp'].to_numpy()
                 n_rows = len(df)
@@ -1019,6 +1017,22 @@ class MT5BacktestEngine:
         # Trade ID sequence
         next_trade_id = 100001
         incompatible_cache = set()
+        micro_cons_sl: Dict[Tuple[str, str], int] = {}
+        micro_cooldown_until: Dict[Tuple[str, str], datetime] = {}
+        micro_orb_traded: set = set()
+        velocity_last_bar: Dict[Tuple[str, str], int] = {}
+        apex_last_bar: Dict[Tuple[str, str], int] = {}
+        quant_1m_last_bar: Dict[Tuple[str, str, str], int] = {}
+        mom_1m_last_close_bar: Dict[Tuple[str, str, str], int] = {}
+        mom_1m_session_counts: Dict[Tuple[str, str, str], int] = {}
+
+        # Global Daily Loss Circuit Breaker (Default 3.0% of start-of-day balance)
+        max_daily_loss_pct = float(cfg.get('max_daily_loss_pct', 3.0) if cfg.get('max_daily_loss_pct') is not None else 3.0)
+        current_utc_day = None
+        day_start_balance = float(initial_balance)
+        daily_realized_pnl = 0.0
+        daily_cb_active = False
+        daily_cb_triggered_days: set = set()
 
         # Track stats
         total_events = len(timeline_events)
@@ -1038,6 +1052,14 @@ class MT5BacktestEngine:
             arr = feed_arrays[sym][tf]
             cur_time = ev['timestamp']
             last_sim_time = cur_time
+
+            # Reset Daily Loss Circuit Breaker at 00:00 UTC each day
+            ev_day = cur_time.date()
+            if current_utc_day is None or ev_day != current_utc_day:
+                current_utc_day = ev_day
+                day_start_balance = float(balance)
+                daily_realized_pnl = 0.0
+                daily_cb_active = False
             cur_open = float(arr['open'][idx])
             cur_high = float(arr['high'][idx])
             cur_low = float(arr['low'][idx])
@@ -1116,6 +1138,15 @@ class MT5BacktestEngine:
                         except Exception:
                             pass
 
+                    # +1.25R Clean Breakeven Trigger (Momentum 1m Snipers only; never before +1.25R)
+                    be_trig_r = float(b.get('be_trigger_r', 0.0) or 0.0)
+                    orig_sl_d = float(b.get('orig_sl_dist', 0.0) or 0.0)
+                    if be_trig_r > 0 and orig_sl_d > 0 and not b.get('is_breakeven'):
+                        if profit_dist >= (be_trig_r * orig_sl_d):
+                            b_sp_buf = b.get('spread_applied', cur_spread)
+                            b['sl_price'] = max(b['sl_price'], entry_p + b_sp_buf)
+                            b['is_breakeven'] = True
+
                     # Natural intra-candle exploration sequence:
                     # Green candle: Open -> Low -> High -> Close (Check Low/SL first)
                     # Red candle: Open -> High -> Low -> Close (Check High/TP1 first)
@@ -1143,7 +1174,10 @@ class MT5BacktestEngine:
                                 balance += p1_pnl
                                 b['realized_balance_credited'] = b.get('realized_balance_credited', 0.0) + p1_pnl
                                 b['is_breakeven'] = True
-                                b['sl_price'] = max(b['sl_price'], entry_p)
+                                if b.get('strategy_used') in MICRO_SCALP_KEYS:
+                                    b['sl_price'] = max(b['sl_price'], entry_p + (0.15 * cur_atr))
+                                else:
+                                    b['sl_price'] = max(b['sl_price'], entry_p)
 
                                 if b['remaining_lots'] <= 0.0001:
                                     closed_this_bar = True
@@ -1162,7 +1196,10 @@ class MT5BacktestEngine:
                                 balance += p1_pnl
                                 b['realized_balance_credited'] = b.get('realized_balance_credited', 0.0) + p1_pnl
                                 b['is_breakeven'] = True
-                                b['sl_price'] = max(b['sl_price'], entry_p)
+                                if b.get('strategy_used') in MICRO_SCALP_KEYS:
+                                    b['sl_price'] = max(b['sl_price'], entry_p + (0.15 * cur_atr))
+                                else:
+                                    b['sl_price'] = max(b['sl_price'], entry_p)
 
                                 if b['remaining_lots'] <= 0.0001:
                                     closed_this_bar = True
@@ -1266,6 +1303,15 @@ class MT5BacktestEngine:
                         except Exception:
                             pass
 
+                    # +1.25R Clean Breakeven Trigger (Momentum 1m Snipers only; never before +1.25R)
+                    be_trig_r = float(b.get('be_trigger_r', 0.0) or 0.0)
+                    orig_sl_d = float(b.get('orig_sl_dist', 0.0) or 0.0)
+                    if be_trig_r > 0 and orig_sl_d > 0 and not b.get('is_breakeven'):
+                        if profit_dist >= (be_trig_r * orig_sl_d):
+                            b_sp_buf = b.get('spread_applied', cur_spread)
+                            b['sl_price'] = min(b['sl_price'], entry_p - b_sp_buf)
+                            b['is_breakeven'] = True
+
                     # Natural intra-candle exploration sequence for SELL:
                     # Red candle: Open -> High -> Low -> Close (Check High/SL first)
                     # Green candle: Open -> Low -> High -> Close (Check Low/TP1 first)
@@ -1294,7 +1340,10 @@ class MT5BacktestEngine:
                                 balance += p1_pnl
                                 b['realized_balance_credited'] = b.get('realized_balance_credited', 0.0) + p1_pnl
                                 b['is_breakeven'] = True
-                                b['sl_price'] = min(b['sl_price'], entry_p)
+                                if b.get('strategy_used') in MICRO_SCALP_KEYS:
+                                    b['sl_price'] = min(b['sl_price'], entry_p - (0.15 * cur_atr))
+                                else:
+                                    b['sl_price'] = min(b['sl_price'], entry_p)
 
                                 if b['remaining_lots'] <= 0.0001:
                                     closed_this_bar = True
@@ -1313,7 +1362,10 @@ class MT5BacktestEngine:
                                 balance += p1_pnl
                                 b['realized_balance_credited'] = b.get('realized_balance_credited', 0.0) + p1_pnl
                                 b['is_breakeven'] = True
-                                b['sl_price'] = min(b['sl_price'], entry_p)
+                                if b.get('strategy_used') in MICRO_SCALP_KEYS:
+                                    b['sl_price'] = min(b['sl_price'], entry_p - (0.15 * cur_atr))
+                                else:
+                                    b['sl_price'] = min(b['sl_price'], entry_p)
 
                                 if b['remaining_lots'] <= 0.0001:
                                     closed_this_bar = True
@@ -1386,6 +1438,21 @@ class MT5BacktestEngine:
                             b['status'] = "WIN"
                             exit_price = tp3_p
 
+                # Time Stop (Stale Trade Exit for Mean-Reversion / Snapback Strategies)
+                if not closed_this_bar and int(b.get('max_hold_bars', 0) or 0) > 0:
+                    max_hb = int(b['max_hold_bars'])
+                    if str(b.get('timeframe', '')).lower() == str(tf).lower():
+                        bars_held = idx - int(b.get('entry_bar_idx', idx))
+                        if bars_held >= max_hb:
+                            b_sp_ts = b.get('spread_applied', cur_spread)
+                            exit_price = cur_close if act == 'BUY' else (cur_close + b_sp_ts)
+                            delta_ts = (exit_price - entry_p) if act == 'BUY' else (entry_p - exit_price)
+                            ts_pnl = self.convert_delta_to_usd(delta_ts, sym, cur_close, contract_size, b['remaining_lots'], latest_prices)
+                            b['accumulated_pnl'] += ts_pnl
+                            b['remaining_lots'] = 0.0
+                            closed_this_bar = True
+                            exit_reason = "TIME_STOP"
+
                 if closed_this_bar:
                     # Deduct authentic transaction costs (broker round-trip commission + overnight swaps)
                     b_lots = float(b.get('total_lots', b.get('remaining_lots', 0.03)))
@@ -1416,6 +1483,28 @@ class MT5BacktestEngine:
                         b['status'] = "LOSS"
                     else:
                         b['status'] = "BREAKEVEN"
+
+                    # Track Daily Loss Circuit Breaker on closed batch PnL
+                    if b.get('strategy_used') in MICRO_SCALP_KEYS:
+                        daily_realized_pnl += final_pnl
+                        if max_daily_loss_pct > 0 and day_start_balance > 0:
+                            if daily_realized_pnl <= -(day_start_balance * (max_daily_loss_pct / 100.0)):
+                                if not daily_cb_active:
+                                    daily_cb_active = True
+                                    daily_cb_triggered_days.add(cur_time.date().isoformat())
+
+                    # Anti-Revenge Cooldown Tracker for Micro-Scalp Strategies (2 consecutive SLs -> 20m pause)
+                    b_sk = b.get('strategy_used', 'DEFAULT')
+                    if b_sk in MOMENTUM_1M_SNIPER_KEYS:
+                        mom_1m_last_close_bar[(b_sk, sym, str(b.get('timeframe', '1m')))] = idx
+                    if b_sk in MICRO_SCALP_KEYS:
+                        cd_pair = (b_sk, sym)
+                        if b['status'] == "LOSS":
+                            micro_cons_sl[cd_pair] = micro_cons_sl.get(cd_pair, 0) + 1
+                            if micro_cons_sl[cd_pair] >= 2:
+                                micro_cooldown_until[cd_pair] = cur_time + timedelta(minutes=20)
+                        else:
+                            micro_cons_sl[cd_pair] = 0
 
                     closed_batches.append(b)
                 else:
@@ -1459,12 +1548,30 @@ class MT5BacktestEngine:
 
                     # Pre-calculate news blackout once per candle
                     is_cur_news_blackout = False
+                    is_cur_micro_news_blackout = False
                     if news_filter_enabled and econ_manager:
                         try:
                             n_st = econ_manager.check_blackout_status(sym, asset_type, check_time=cur_time, blackout_minutes=30)
                             is_cur_news_blackout = bool(n_st.get('is_blackout', False))
+                            m_st = econ_manager.check_blackout_status(sym, asset_type, check_time=cur_time, blackout_minutes=10)
+                            is_cur_micro_news_blackout = bool(m_st.get('is_blackout', False))
                         except Exception:
                             pass
+
+                    # Optional 5m & 15m HTF slices for micro-scalp strategies (O(log N) searchsorted)
+                    cur_ts_int = int(pd.Timestamp(cur_time).tz_convert('UTC').value) if getattr(cur_time, 'tzinfo', None) else int(pd.Timestamp(cur_time, tz='UTC').value)
+                    df_5m_slice = None
+                    if '5m' in data_feeds.get(sym, {}) and tf != '5m':
+                        ts5_arr = feed_arrays[sym]['5m']['ts_int']
+                        pos5 = int(np.searchsorted(ts5_arr, cur_ts_int, side='right'))
+                        if pos5 > 0:
+                            df_5m_slice = data_feeds[sym]['5m'].iloc[max(0, pos5 - 80):pos5]
+                    df_15m_slice = None
+                    if '15m' in data_feeds.get(sym, {}) and tf != '15m':
+                        ts15_arr = feed_arrays[sym]['15m']['ts_int']
+                        pos15 = int(np.searchsorted(ts15_arr, cur_ts_int, side='right'))
+                        if pos15 > 0:
+                            df_15m_slice = data_feeds[sym]['15m'].iloc[max(0, pos15 - 80):pos15]
 
                     # Evaluate only the active strategies selected in settings
                     triggered_candidates = []
@@ -1473,8 +1580,47 @@ class MT5BacktestEngine:
                         if (s_k, sym, tf) in incompatible_cache:
                             continue
 
-                        # 1. HARD GUARD: Macroeconomic News Blackout (WAQAR_ZAKA trades news volatility)
-                        if is_cur_news_blackout and s_k != 'WAQAR_ZAKA':
+                        is_micro_s = s_k in MICRO_SCALP_KEYS
+
+                        # 1. HARD GUARD: Macroeconomic News Blackout (10m for micro-scalp, 30m for swing, WAQAR_ZAKA trades news)
+                        if is_micro_s:
+                            # 1a. Strict Concurrency: Max 1 Open Trade/Symbol & Max 2 Total Concurrent Micro-Scalp Positions
+                            if any(b['symbol'] == sym and b['strategy_used'] in MICRO_SCALP_KEYS for b in open_batches):
+                                continue
+                            if sum(1 for b in open_batches if b['strategy_used'] in MICRO_SCALP_KEYS) >= 2:
+                                continue
+                            # 1b. Global Daily Loss Circuit Breaker (-3.0% default)
+                            if daily_cb_active:
+                                continue
+                            if is_cur_micro_news_blackout:
+                                news_blackout_blocks += 1
+                                continue
+                            # 1b. Anti-Revenge Cooldown (20m pause after 2 consecutive SLs)
+                            cd_until = micro_cooldown_until.get((s_k, sym))
+                            if cd_until is not None and cur_time < cd_until:
+                                continue
+                            # 1c. Dynamic Spread Guard (Price/Percentage units: $0.40 Gold, 2.0 pips FX, 0.08% Crypto)
+                            sp_ok, _ = check_micro_spread_limit(
+                                symbol=sym,
+                                spread_price=cur_spread,
+                                current_price=cur_close,
+                            )
+                            if not sp_ok:
+                                continue
+                            # 1d. Per-strategy cooldowns
+                            if s_k == 'VELOCITY_EMA_RIBBON_SCALPER':
+                                if (idx - velocity_last_bar.get((sym, tf), -999)) < 10:
+                                    continue
+                            elif s_k == 'APEX_VWAP_MICRO_PULLBACK':
+                                if (idx - apex_last_bar.get((sym, tf), -999)) < 6:
+                                    continue
+                            elif s_k in QUANT_1M_HIGH_WR_KEYS:
+                                if (idx - quant_1m_last_bar.get((s_k, sym, tf), -999)) < 5:
+                                    continue
+                            elif s_k in MOMENTUM_1M_SNIPER_KEYS:
+                                if (idx - mom_1m_last_close_bar.get((s_k, sym, tf), -999)) < 10:
+                                    continue
+                        elif is_cur_news_blackout and s_k != 'WAQAR_ZAKA':
                             news_blackout_blocks += 1
                             continue
 
@@ -1507,7 +1653,7 @@ class MT5BacktestEngine:
                         if s_k in MasterStreamerPlaybook.STRATEGY_MAP:
                             strat_cls = MasterStreamerPlaybook.STRATEGY_MAP[s_k]
                             try:
-                                st_res = strat_cls.evaluate(historical_slice, atr=cur_atr, timeframe=tf, symbol=sym)
+                                st_res = strat_cls.evaluate(historical_slice, atr=cur_atr, timeframe=tf, symbol=sym, df_5m=df_5m_slice, df_15m=df_15m_slice, spread_price=cur_spread)
                                 if st_res:
                                     st_status = str(st_res.get('status', ''))
                                     if 'ASSET_INCOMPATIBLE' in st_status or 'TIMEFRAME_INCOMPATIBLE' in st_status:
@@ -1515,6 +1661,32 @@ class MT5BacktestEngine:
                                         continue
                                     if 'SESSION_INCOMPATIBLE' in st_status:
                                         continue
+                                    if is_micro_s and st_res.get('action') in ['BUY', 'SELL']:
+                                        ms_setup = st_res.get('trade_setup') or {}
+                                        ms_tp1 = float(ms_setup.get('tp1', 0.0))
+                                        tp1_dist = abs(ms_tp1 - cur_close) if ms_tp1 > 0 else (1.5 * cur_atr)
+                                        if s_k in MOMENTUM_1M_SNIPER_KEYS:
+                                            ms_sl = float(ms_setup.get('stop_loss', 0.0))
+                                            ms_sl_dist = abs(cur_close - ms_sl) if ms_sl > 0 else (2.5 * cur_atr)
+                                            vol_ok, _ = check_spread_resistant_1m_gate(
+                                                symbol=sym, sl_distance=ms_sl_dist, spread_price=cur_spread, current_price=cur_close
+                                            )
+                                            if vol_ok:
+                                                sess_cap_id = ms_setup.get('session_cap_id')
+                                                if sess_cap_id and mom_1m_session_counts.get((s_k, sym, sess_cap_id), 0) >= 3:
+                                                    vol_ok = False
+                                        elif s_k in QUANT_1M_HIGH_WR_KEYS:
+                                            vol_ok, _ = check_micro_1m_spread_and_vol_gate(
+                                                symbol=sym, atr=cur_atr, tp_dist=tp1_dist, spread_price=cur_spread, current_price=cur_close
+                                            )
+                                        else:
+                                            vol_ok, _ = check_micro_volatility_and_tp_gate(atr=cur_atr, tp1_dist=tp1_dist, spread_price=cur_spread)
+                                        if not vol_ok:
+                                            continue
+                                    if s_k == 'SESSION_MICRO_ORB_BREAKOUT' and st_res.get('action') in ['BUY', 'SELL']:
+                                        orb_sid = (st_res.get('trade_setup') or {}).get('orb_session_id')
+                                        if orb_sid and (sym, orb_sid) in micro_orb_traded:
+                                            continue
                             except Exception:
                                 pass
                         elif s_k == 'DEFAULT':
@@ -1690,7 +1862,36 @@ class MT5BacktestEngine:
                             abs(bt_tp3_mult - 2.20) > 0.01
                         )
 
-                        if c_strat_key == 'DEFAULT' or setup_sl <= 0 or has_custom_geom:
+                        if c_strat_key in MICRO_SCALP_KEYS and setup_sl > 0:
+                            # Micro-Scalp Exact Strategy Geometry (SL/TP1/TP2/TP3 + 65/35 or 100/0 booking)
+                            c_sl = setup_sl
+                            sl_dist = abs(c_entry - c_sl)
+                            if sl_dist <= 0:
+                                sl_dist = 1.5 * cur_atr
+                            if c_act == 'BUY':
+                                c_tp1 = setup_tp1 if setup_tp1 > c_entry else (c_entry + (1.5 * sl_dist))
+                                c_tp2 = setup_tp2 if setup_tp2 > c_entry else (c_entry + (2.2 * sl_dist))
+                                c_tp3 = setup_tp3 if setup_tp3 > c_entry else (c_entry + (3.0 * sl_dist))
+                            else:
+                                c_tp1 = setup_tp1 if (setup_tp1 > 0 and setup_tp1 < c_entry) else (c_entry - (1.5 * sl_dist))
+                                c_tp2 = setup_tp2 if (setup_tp2 > 0 and setup_tp2 < c_entry) else (c_entry - (2.2 * sl_dist))
+                                c_tp3 = setup_tp3 if (setup_tp3 > 0 and setup_tp3 < c_entry) else (c_entry - (3.0 * sl_dist))
+                            if isinstance(setup.get('booking_pcts'), (tuple, list)) and len(setup.get('booking_pcts')) == 3:
+                                booking_pcts = tuple(float(x) for x in setup['booking_pcts'])
+                            else:
+                                booking_pcts = (65.0, 35.0, 0.0)
+                            if c_strat_key == 'SESSION_MICRO_ORB_BREAKOUT' and setup.get('orb_session_id'):
+                                micro_orb_traded.add((sym, setup.get('orb_session_id')))
+                            if c_strat_key == 'VELOCITY_EMA_RIBBON_SCALPER':
+                                velocity_last_bar[(sym, tf)] = idx
+                            elif c_strat_key == 'APEX_VWAP_MICRO_PULLBACK':
+                                apex_last_bar[(sym, tf)] = idx
+                            elif c_strat_key in QUANT_1M_HIGH_WR_KEYS:
+                                quant_1m_last_bar[(c_strat_key, sym, tf)] = idx
+                            elif c_strat_key in MOMENTUM_1M_SNIPER_KEYS and setup.get('session_cap_id'):
+                                sk_cap = (c_strat_key, sym, setup.get('session_cap_id'))
+                                mom_1m_session_counts[sk_cap] = mom_1m_session_counts.get(sk_cap, 0) + 1
+                        elif c_strat_key == 'DEFAULT' or setup_sl <= 0 or has_custom_geom:
                             # Institutional Golden SL Geometry with customizable multiplier support
                             sl_dist = bt_sl_mult * cur_atr
                             if c_act == 'BUY':
@@ -1723,14 +1924,21 @@ class MT5BacktestEngine:
                         # Determine symbol minimum volume (e.g. 0.10 for ETH, 0.01 for others)
                         sym_vol_min = self.compute_symbol_vol_min(sym)
 
-                        # Lot Split (Customizable booking percentages matching Autonomous Executor)
+                        # Lot Split (Dynamic 0.75% Equity Risk Sizing for Micro-Scalp Suite; Customizable for others)
                         effective_batch_lot = max(sym_vol_min, batch_lot_size)
                         unit_risk = sl_dist * contract_size
                         if is_jpy and cur_close > 0:
                             unit_risk /= cur_close
-                        
-                        # Invariant Rule #2: Dollar risk is strictly controlled via lot sizing, NEVER suffocating SL breathing room
-                        if max_dollar_risk > 0 and unit_risk > 0:
+
+                        micro_risk_pct = float(cfg.get('micro_risk_pct', 0.75) if cfg.get('micro_risk_pct') is not None else 0.75)
+                        if c_strat_key in MICRO_SCALP_KEYS and micro_risk_pct > 0 and unit_risk > 0:
+                            target_risk_usd = max(0.0, balance) * (micro_risk_pct / 100.0)
+                            if max_dollar_risk > 0:
+                                target_risk_usd = min(target_risk_usd, max_dollar_risk)
+                            dyn_lots = int((target_risk_usd / unit_risk) / sym_vol_min) * sym_vol_min
+                            effective_batch_lot = max(sym_vol_min, round(dyn_lots, 4))
+                        elif max_dollar_risk > 0 and unit_risk > 0:
+                            # Invariant Rule #2: Dollar risk is strictly controlled via lot sizing, NEVER suffocating SL breathing room
                             allowed_lots = max_dollar_risk / unit_risk
                             if effective_batch_lot > allowed_lots:
                                 # Scale down to fit dollar risk cap (round down to vol_step)
@@ -1788,6 +1996,10 @@ class MT5BacktestEngine:
                             'executed_at': cur_time.isoformat(),
                             'entry_time': cur_time.isoformat(),
                             'entry_bar_close_time': entry_bar_close_time,
+                            'entry_bar_idx': idx,
+                            'max_hold_bars': int(setup.get('max_hold_bars', 0) or 0),
+                            'be_trigger_r': float(setup.get('be_trigger_r', 0.0) or 0.0),
+                            'orig_sl_dist': float(sl_dist),
                             'last_eval_time': cur_time,
                             'status': 'OPEN'
                         }
@@ -2080,6 +2292,9 @@ class MT5BacktestEngine:
             'is_account_zeroed': capital_safety['is_account_zeroed'],
             'news_shield_saves': news_shield_saves,
             'news_blackout_blocks': news_blackout_blocks,
+            'daily_cb_triggered_days': sorted(daily_cb_triggered_days),
+            'daily_cb_trigger_count': len(daily_cb_triggered_days),
+            'max_daily_loss_pct': max_daily_loss_pct,
             'is_synthetic_feed': is_synthetic_feed,
             'equity_curve': equity_curve,
             'leaderboard': leaderboard,

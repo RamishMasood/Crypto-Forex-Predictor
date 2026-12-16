@@ -1,0 +1,123 @@
+{
+  "preset_name": "Gold 5m ORB Sniper (Validated Default)",
+  "version": "2.0.0",
+  "validated_benchmark": {
+    "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+    "symbol": "XAU/USD",
+    "timeframe": "5m",
+    "honest_58d_pf": 2.20,
+    "honest_58d_wr_pct": 60.9,
+    "honest_58d_max_dd_pct": 2.93,
+    "verified_90d_pf": 1.80,
+    "verified_90d_max_dd_pct": 4.25
+  },
+  "autonomous_engine": {
+    "auto_start": false,
+    "active_strategies": [
+      "SESSION_MICRO_ORB_BREAKOUT"
+    ],
+    "selected_symbols": [
+      "XAU/USD"
+    ],
+    "selected_timeframes": [
+      "5m"
+    ],
+    "risk_controls": {
+      "use_dynamic_risk_sizing": true,
+      "risk_per_trade_pct": 0.75,
+      "max_dollar_risk_enabled": false,
+      "fallback_fixed_lot": 0.01,
+      "max_open_trades_per_symbol": 1,
+      "max_concurrent_positions": 2,
+      "max_daily_loss_pct": 3.0,
+      "anti_revenge_enabled": true,
+      "anti_revenge_consecutive_losses": 2,
+      "anti_revenge_cooldown_minutes": 20,
+      "small_lot_tp1_full_close_fallback": true
+    },
+    "high_probability_filters": {
+      "session_filter_enabled": true,
+      "allowed_sessions_utc": [
+        { "name": "London Open ORB", "box_start": "07:00", "box_end": "07:05", "trade_start": "07:05", "trade_end": "08:30" },
+        { "name": "New York Open ORB", "box_start": "12:30", "box_end": "12:35", "trade_start": "12:35", "trade_end": "14:30" }
+      ],
+      "news_blackout_enabled": true,
+      "news_blackout_pre_minutes": 10,
+      "news_blackout_post_minutes": 10,
+      "spread_guard_enabled": true,
+      "max_spread_price": {
+        "XAUUSD": 0.40,
+        "EURUSD": 0.00020,
+        "GBPUSD": 0.00020,
+        "USDJPY": 0.020,
+        "BTCUSD_pct": 0.08,
+        "ETHUSD_pct": 0.08
+      },
+      "min_atr_to_spread_ratio": 3.5,
+      "min_tp1_to_spread_ratio": 5.0,
+      "enforce_global_htf_override": false,
+      "symbol_suffix_normalization": true
+    },
+    "geometry_and_targets": {
+      "sl_mode": "min_orb_midpoint_or_atr",
+      "sl_atr_multiplier": 1.5,
+      "tp1_r_multiple": 1.5,
+      "tp2_r_multiple": 2.5,
+      "tp3_r_multiple": 3.0,
+      "breakeven_mode": "AFTER_TP1_ONLY",
+      "disable_premature_1atr_be": true,
+      "breakeven_buffer_atr": 0.15
+    },
+    "target_volume_allocation_pct": {
+      "tp1_pct": 60.0,
+      "tp2_pct": 40.0,
+      "tp3_pct": 0.0
+    }
+  },
+  "backtesting_engine": {
+    "initial_balance_usd": 1000.0,
+    "default_simulation_days": 60,
+    "selected_symbols": [
+      "XAU/USD"
+    ],
+    "selected_timeframes": [
+      "5m"
+    ],
+    "selected_strategies": [
+      "SESSION_MICRO_ORB_BREAKOUT"
+    ],
+    "risk_controls": {
+      "use_dynamic_risk_sizing": true,
+      "risk_per_trade_pct": 0.75,
+      "max_dollar_risk_usd": 10.0,
+      "max_open_trades_per_symbol": 1,
+      "max_concurrent_positions": 2,
+      "max_daily_loss_pct": 3.0,
+      "anti_revenge_consecutive_losses": 2,
+      "anti_revenge_cooldown_minutes": 20
+    },
+    "high_probability_filters": {
+      "session_filter_enabled": true,
+      "news_blackout_enabled": true,
+      "news_blackout_pre_minutes": 10,
+      "news_blackout_post_minutes": 10,
+      "spread_guard_enabled": true,
+      "enforce_global_htf_override": false,
+      "default_simulated_spread_xauusd": 0.20
+    },
+    "geometry_and_targets": {
+      "sl_atr_multiplier": 1.5,
+      "tp1_r_multiple": 1.5,
+      "tp2_r_multiple": 2.5,
+      "tp3_r_multiple": 3.0,
+      "breakeven_mode": "AFTER_TP1_ONLY",
+      "disable_premature_1atr_be": true,
+      "breakeven_buffer_atr": 0.15
+    },
+    "target_volume_allocation_pct": {
+      "tp1_pct": 60.0,
+      "tp2_pct": 40.0,
+      "tp3_pct": 0.0
+    }
+  }
+}

@@ -876,3 +876,41 @@ ightarrow$ 30-day rolling step).
 ---
 
 *Document active, synchronized, and bound by Rule #5 of GEMINI.md.*
+
+
+---
+
+## ⚡ October 2026 — High-Frequency 1m/3m/5m Autonomous Micro-Scalping Suite
+- **Date**: December 16, 2026
+- **Added Module**: [`src/strategies/micro_scalp_strategies.py`](file:///d:/softwareProjects/Crypto-Forex-Predictor/src/strategies/micro_scalp_strategies.py)
+- **Strategies Added (6)**:
+  1. `APEX_VWAP_MICRO_PULLBACK` (`XAUUSD`, `BTCUSD`, `ETHUSD` | `1m, 3m` | 5m EMA50 + LTF VWAP + EMA 9/21 + ADX > 22 + RSI 50-68/32-50)
+  2. `GOLD_LIQUIDITY_SWEEP_FVG_SNIPER` (`XAUUSD` | `1m, 3m` | London/NY Open 15-bar Liquidity Sweep + MSS + Bullish/Bearish FVG)
+  3. `CRYPTO_VOLATILITY_SQUEEZE_IGNITION` (`BTCUSD`, `ETHUSD` | `1m, 5m` | 24/7 BB/KC Squeeze >= 3/5 + EMA50 + 1.6x Volume + 60% Body)
+  4. `FOREX_MEANREVERSION_BANDSNAP` (`EURUSD`, `GBPUSD`, `USDJPY` | `1m, 3m` | 5m ADX < 20 + BB(20,2) Snap-Back + RSI < 32 / > 68, 70%/30% BB Mid/Opposite)
+  5. `SESSION_MICRO_ORB_BREAKOUT` (`XAUUSD`, `EURUSD`, `GBPUSD`, `BTCUSD` | `1m, 5m` | 07:00-07:05 / 12:30-12:35 UTC ORB + VWAP + 1.4x Volume + Max 1/dir/session)
+  6. `VELOCITY_EMA_RIBBON_SCALPER` (`XAUUSD`, `BTCUSD`, `ETHUSD`, `EURUSD` | `3m, 5m` | EMA 8/13/21/55 Ribbon + MACD Histogram Rising/Falling + EMA8 Dip)
+- **Global Micro-Timeframe Guardrails**:
+  - **10m Pre/Post News Blackout** on high-impact USD/EUR/GBP releases.
+  - **Dynamic Spread Guard**: XAUUSD <= 30 pts, FX Majors <= 15 pts, Crypto <= 0.05%.
+  - **Anti-Revenge Cooldown**: 20-minute pause per `(strategy, symbol)` after 2 consecutive Stop Losses.
+  - **Adaptive Breakeven**: Auto-move SL to Breakeven (+ spread buffer) on TP1 or 1.0 * ATR expansion, compatible with partial closes (50%/30%/20% default).
+- **UI & Backtest Integration**: Added **"⚡ Micro-Scalp Suite (1m/3m/5m)"** preset button in both Autonomous Engine and Backtesting Engine UIs.
+
+
+---
+
+## 🚀 December 2026 — Dual-Engine Live Preset (`Gold 5m ORB + BTC 1m Squeeze`) & HTF Nanosecond Slicing Fix
+- **Date**: December 16, 2026
+- **Problem / Root Cause**:
+  1. `QUANT_1M_SQUEEZE_EXPLOSION` still permitted `XAUUSD`, leaking 7 losing Gold trades (`-$15.70`, `28.6% WR`) into combined runs.
+  2. In `src/engine/backtest_engine.py`, `feed_arrays[sym][tf]['ts_int']` converted `datetime64[s, UTC]` directly with `.astype('int64')` (producing seconds) while `cur_ts_int` used `pd.Timestamp.value` (nanoseconds), causing `np.searchsorted` to return the end of the `5m`/`15m` array instead of the true historical bar slice.
+- **Technical Fix Implemented**:
+  - `src/strategies/micro_scalp_strategies.py` & `src/engine/session_manager.py`: Restricted `QUANT_1M_SQUEEZE_EXPLOSION` strictly to `BTCUSD` ONLY (`1m`, NY Liquidity Window `12:30-20:00 UTC`), and exported `DUAL_ENGINE_LIVE_KEYS = ["SESSION_MICRO_ORB_BREAKOUT", "QUANT_1M_SQUEEZE_EXPLOSION"]`.
+  - `src/engine/backtest_engine.py`: Enforced `.dt.as_unit('ns').astype('int64')` on `ts_int` so `np.searchsorted` HTF slicing aligns with nanosecond timestamps with zero lookahead.
+  - `src/engine/autonomous_manager.py` & `app.py`: Added **"🚀 Dual-Engine Live (Gold 5m + BTC 1m)"** preset button in both Autonomous and Backtest UIs (`0.75%` risk, `3.0%` daily CB), keeping **"🏆 Micro-Scalp Elite Live (5m)"** (`SESSION_MICRO_ORB_BREAKOUT` on `XAUUSD 5m`) intact.
+- **Verification (58.4-Day Max-History Overlapping Backtest: `2026-10-18 22:00` → `2026-12-16 08:05 UTC`)**:
+  - `47/47` unit tests passing (`tests/test_micro_scalp_strategies.py`, `test_backtest_ui.py`, `test_streamer_strategies.py`, `test_new_elite_strategies.py`, `test_streamer_sessions.py`).
+  - **Gold 5m ORB (Isolated)**: `46` trades | `60.9% WR` | `PF 2.20` | `+$172.48` (`+17.25%`) | `MaxDD 2.93%` | `MaxConsecLoss 2` | `Fees $13.50 (4.3% of GP)`.
+  - **BTC 1m Squeeze (Isolated)**: `55` trades | `41.8% WR` | `PF 0.79` | `-$43.44` (`-4.34%`) | `MaxDD 8.15%` | `MaxConsecLoss 4` | `Fees $26.29 (15.8% of GP)`.
+  - **Dual-Engine Combined**: `101` trades | `50.5% WR` | `PF 1.33` | `+$123.65` (`+12.37%`) | `MaxDD 5.74%` | `MaxConsecLoss 4` | `Fees $41.52 (8.4% of GP)` | `XAU/USD` leak = `0` trades.

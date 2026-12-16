@@ -1,0 +1,181 @@
+import json
+import os
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, Optional
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+DEFAULT_PRESETS_PATH = os.path.join(ROOT_DIR, "config", "default_engine_presets.json")
+
+
+def load_default_presets(path: Optional[str] = None) -> Dict[str, Any]:
+    """Load the single-source-of-truth default presets JSON."""
+    target = path or DEFAULT_PRESETS_PATH
+    with open(target, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def get_autonomous_default_settings(path: Optional[str] = None) -> Dict[str, Any]:
+    """Map autonomous_engine section of default_engine_presets.json to AutonomousTraderEngine settings keys."""
+    presets = load_default_presets(path)
+    auto = presets.get("autonomous_engine", {})
+    risk = auto.get("risk_controls", {})
+    filters = auto.get("high_probability_filters", {})
+    geom = auto.get("geometry_and_targets", {})
+    alloc = auto.get("target_volume_allocation_pct", {})
+
+    syms = list(auto.get("selected_symbols", ["XAU/USD"]))
+    tfs = list(auto.get("selected_timeframes", ["5m"]))
+    strats = list(auto.get("active_strategies", ["SESSION_MICRO_ORB_BREAKOUT"]))
+    max_risk_enabled = bool(risk.get("max_dollar_risk_enabled", False))
+    max_dollar_risk = float(risk.get("max_dollar_risk_usd", 10.0)) if max_risk_enabled else 0.0
+
+    return {
+        "enabled": bool(auto.get("auto_start", False)),
+        "selected_symbols": syms,
+        "manual_selected_symbols": list(syms),
+        "timeframes": tfs,
+        "manual_timeframes": list(tfs),
+        "risk_pct": float(risk.get("risk_per_trade_pct", 0.75)),
+        "micro_risk_pct": float(risk.get("risk_per_trade_pct", 0.75)),
+        "scan_interval_sec": 15,
+        "target_trades_per_symbol": 0,
+        "max_active_batches": int(risk.get("max_concurrent_positions", 2)),
+        "max_open_per_symbol": int(risk.get("max_open_trades_per_symbol", 1)),
+        "max_dollar_risk": max_dollar_risk,
+        "min_pillars_required": 5,
+        "batch_lot_size": float(risk.get("fallback_fixed_lot", 0.01)),
+        "allow_same_tf_trades": False,
+        "allow_diff_strat_same_tf": True,
+        "breakeven_mode": "tight",
+        "active_sessions": ["London Session", "New York Session"],
+        "htf_filter_enabled": bool(filters.get("enforce_global_htf_override", False)),
+        "recommended_mode": False,
+        "active_strategy_mode": strats[0] if strats else "SESSION_MICRO_ORB_BREAKOUT",
+        "active_strategies": strats,
+        "smart_solution_enabled": True,
+        "max_daily_loss_pct": float(risk.get("max_daily_loss_pct", 3.0)),
+        "sl_atr_mult": float(geom.get("sl_atr_multiplier", 1.5)),
+        "tp1_atr_mult": float(geom.get("tp1_r_multiple", 1.5)),
+        "tp2_rr_mult": float(geom.get("tp2_r_multiple", 2.5)),
+        "tp3_rr_mult": float(geom.get("tp3_r_multiple", 3.0)),
+        "tp1_booking_pct": float(alloc.get("tp1_pct", 60.0)),
+        "tp2_booking_pct": float(alloc.get("tp2_pct", 40.0)),
+        "tp3_booking_pct": float(alloc.get("tp3_pct", 0.0)),
+    }
+
+
+def get_backtest_default_settings(path: Optional[str] = None) -> Dict[str, Any]:
+    """Map backtesting_engine section of default_engine_presets.json to MT5BacktestEngine settings keys."""
+    presets = load_default_presets(path)
+    bt = presets.get("backtesting_engine", {})
+    risk = bt.get("risk_controls", {})
+    filters = bt.get("high_probability_filters", {})
+    geom = bt.get("geometry_and_targets", {})
+    alloc = bt.get("target_volume_allocation_pct", {})
+
+    sim_days = int(bt.get("default_simulation_days", 60))
+    now = datetime.now(timezone.utc)
+    start_dt = now - timedelta(days=sim_days)
+
+    return {
+        "selected_symbols": list(bt.get("selected_symbols", ["XAU/USD"])),
+        "timeframes": list(bt.get("selected_timeframes", ["5m"])),
+        "active_strategies": list(bt.get("selected_strategies", ["SESSION_MICRO_ORB_BREAKOUT"])),
+        "date_from": start_dt.strftime("%Y-%m-%d"),
+        "date_to": now.strftime("%Y-%m-%d"),
+        "initial_balance": float(bt.get("initial_balance_usd", 1000.0)),
+        "target_trades_per_symbol": 0,
+        "scan_delay_mins": 0.25,
+        "batch_lot_size": 0.03,
+        "max_active_batches": int(risk.get("max_concurrent_positions", 2)),
+        "max_open_per_symbol": int(risk.get("max_open_trades_per_symbol", 1)),
+        "max_dollar_risk": float(risk.get("max_dollar_risk_usd", 10.0)),
+        "min_pillars_required": 5,
+        "allow_same_tf_trades": False,
+        "allow_diff_strat_same_tf": True,
+        "breakeven_mode": "smart_breathing_be",
+        "active_sessions": ["London Session", "New York Session"],
+        "htf_filter_enabled": bool(filters.get("enforce_global_htf_override", False)),
+        "smart_solution_enabled": True,
+        "news_filter_enabled": bool(filters.get("news_blackout_enabled", True)),
+        "spread_model": "broker",
+        "commission_per_lot": 6.0,
+        "slippage_pips": 0.0,
+        "enable_swaps": True,
+        "sl_atr_mult": float(geom.get("sl_atr_multiplier", 1.5)),
+        "tp1_atr_mult": float(geom.get("tp1_r_multiple", 1.5)),
+        "tp2_rr_mult": float(geom.get("tp2_r_multiple", 2.5)),
+        "tp3_rr_mult": float(geom.get("tp3_r_multiple", 3.0)),
+        "tp1_booking_pct": float(alloc.get("tp1_pct", 60.0)),
+        "tp2_booking_pct": float(alloc.get("tp2_pct", 40.0)),
+        "tp3_booking_pct": float(alloc.get("tp3_pct", 0.0)),
+        "max_daily_loss_pct": float(risk.get("max_daily_loss_pct", 3.0)),
+        "micro_risk_pct": float(risk.get("risk_per_trade_pct", 0.75)),
+    }
+
+
+def save_current_as_default_presets(
+    auto_settings: Optional[Dict[str, Any]] = None,
+    bt_settings: Optional[Dict[str, Any]] = None,
+    path: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Update config/default_engine_presets.json from current autonomous and/or backtest settings."""
+    target = path or DEFAULT_PRESETS_PATH
+    presets = load_default_presets(target)
+
+    if auto_settings:
+        a = presets.setdefault("autonomous_engine", {})
+        a["auto_start"] = False  # Safety: never auto-start live trading on boot
+        a["active_strategies"] = list(auto_settings.get("active_strategies", a.get("active_strategies", [])))
+        a["selected_symbols"] = list(auto_settings.get("selected_symbols", a.get("selected_symbols", [])))
+        a["selected_timeframes"] = list(auto_settings.get("timeframes", a.get("selected_timeframes", [])))
+        r = a.setdefault("risk_controls", {})
+        r["risk_per_trade_pct"] = float(auto_settings.get("micro_risk_pct", r.get("risk_per_trade_pct", 0.75)))
+        mdr = float(auto_settings.get("max_dollar_risk", 0.0))
+        r["max_dollar_risk_enabled"] = mdr > 0.0
+        if mdr > 0.0:
+            r["max_dollar_risk_usd"] = mdr
+        r["fallback_fixed_lot"] = float(auto_settings.get("batch_lot_size", r.get("fallback_fixed_lot", 0.01)))
+        r["max_concurrent_positions"] = int(auto_settings.get("max_active_batches", r.get("max_concurrent_positions", 2)))
+        r["max_daily_loss_pct"] = float(auto_settings.get("max_daily_loss_pct", r.get("max_daily_loss_pct", 3.0)))
+        f = a.setdefault("high_probability_filters", {})
+        f["enforce_global_htf_override"] = bool(auto_settings.get("htf_filter_enabled", False))
+        g = a.setdefault("geometry_and_targets", {})
+        g["sl_atr_multiplier"] = float(auto_settings.get("sl_atr_mult", g.get("sl_atr_multiplier", 1.5)))
+        g["tp1_r_multiple"] = float(auto_settings.get("tp1_atr_mult", g.get("tp1_r_multiple", 1.5)))
+        g["tp2_r_multiple"] = float(auto_settings.get("tp2_rr_mult", g.get("tp2_r_multiple", 2.5)))
+        g["tp3_r_multiple"] = float(auto_settings.get("tp3_rr_mult", g.get("tp3_r_multiple", 3.0)))
+        alloc = a.setdefault("target_volume_allocation_pct", {})
+        alloc["tp1_pct"] = float(auto_settings.get("tp1_booking_pct", alloc.get("tp1_pct", 60.0)))
+        alloc["tp2_pct"] = float(auto_settings.get("tp2_booking_pct", alloc.get("tp2_pct", 40.0)))
+        alloc["tp3_pct"] = float(auto_settings.get("tp3_booking_pct", alloc.get("tp3_pct", 0.0)))
+
+    if bt_settings:
+        b = presets.setdefault("backtesting_engine", {})
+        b["initial_balance_usd"] = float(bt_settings.get("initial_balance", b.get("initial_balance_usd", 1000.0)))
+        b["selected_strategies"] = list(bt_settings.get("active_strategies", b.get("selected_strategies", [])))
+        b["selected_symbols"] = list(bt_settings.get("selected_symbols", b.get("selected_symbols", [])))
+        b["selected_timeframes"] = list(bt_settings.get("timeframes", b.get("selected_timeframes", [])))
+        r = b.setdefault("risk_controls", {})
+        r["risk_per_trade_pct"] = float(bt_settings.get("micro_risk_pct", r.get("risk_per_trade_pct", 0.75)))
+        r["max_dollar_risk_usd"] = float(bt_settings.get("max_dollar_risk", r.get("max_dollar_risk_usd", 10.0)))
+        r["max_concurrent_positions"] = int(bt_settings.get("max_active_batches", r.get("max_concurrent_positions", 2)))
+        r["max_daily_loss_pct"] = float(bt_settings.get("max_daily_loss_pct", r.get("max_daily_loss_pct", 3.0)))
+        f = b.setdefault("high_probability_filters", {})
+        f["enforce_global_htf_override"] = bool(bt_settings.get("htf_filter_enabled", False))
+        f["news_blackout_enabled"] = bool(bt_settings.get("news_filter_enabled", True))
+        g = b.setdefault("geometry_and_targets", {})
+        g["sl_atr_multiplier"] = float(bt_settings.get("sl_atr_mult", g.get("sl_atr_multiplier", 1.5)))
+        g["tp1_r_multiple"] = float(bt_settings.get("tp1_atr_mult", g.get("tp1_r_multiple", 1.5)))
+        g["tp2_r_multiple"] = float(bt_settings.get("tp2_rr_mult", g.get("tp2_r_multiple", 2.5)))
+        g["tp3_r_multiple"] = float(bt_settings.get("tp3_rr_mult", g.get("tp3_r_multiple", 3.0)))
+        alloc = b.setdefault("target_volume_allocation_pct", {})
+        alloc["tp1_pct"] = float(bt_settings.get("tp1_booking_pct", alloc.get("tp1_pct", 60.0)))
+        alloc["tp2_pct"] = float(bt_settings.get("tp2_booking_pct", alloc.get("tp2_pct", 40.0)))
+        alloc["tp3_pct"] = float(bt_settings.get("tp3_booking_pct", alloc.get("tp3_pct", 0.0)))
+
+    tmp = target + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(presets, f, indent=2)
+    os.replace(tmp, target)
+    return presets

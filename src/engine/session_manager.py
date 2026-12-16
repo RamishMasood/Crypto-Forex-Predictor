@@ -161,6 +161,39 @@ class SessionManager:
         # Focus: London & NY high-momentum trend pullback hours
         "LINDA_RASCHKE": [
             ((7, 0), (17, 30), "London & NY Holy Grail Trend Pullback (07:00-17:30 UTC / Raschke 20 EMA)")
+        ],
+
+        # 25-30. Micro-Timeframe Autonomous Scalping Suite (1m / 3m / 5m)
+        "APEX_VWAP_MICRO_PULLBACK": [
+            ((7, 30), (10, 30), "London Prime (07:30-10:30 UTC)"),
+            ((13, 0), (16, 30), "NY Prime (13:00-16:30 UTC)")
+        ],
+        "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER": [
+            ((7, 0), (11, 30), "Gold London Open Killzone (07:00-11:30 UTC)"),
+            ((12, 30), (17, 30), "Gold NY Open Killzone (12:30-17:30 UTC)")
+        ],
+        "CRYPTO_VOLATILITY_SQUEEZE_IGNITION": "SESSION_INDEPENDENT",
+        "FOREX_MEANREVERSION_BANDSNAP": "SESSION_INDEPENDENT",
+        "SESSION_MICRO_ORB_BREAKOUT": [
+            ((7, 5), (8, 30), "London Open Micro ORB Window (07:05-08:30 UTC)"),
+            ((12, 35), (14, 30), "NY Open Micro ORB Window (12:35-14:30 UTC)")
+        ],
+        "VELOCITY_EMA_RIBBON_SCALPER": [
+            ((7, 30), (10, 30), "London Prime (07:30-10:30 UTC)"),
+            ((13, 0), (16, 30), "NY Prime (13:00-16:30 UTC)")
+        ],
+        "QUANT_1M_VWAP_ZSCORE_SNAPBACK": [
+            ((7, 0), (20, 0), "London & NY Active Hours (07:00-20:00 UTC)")
+        ],
+        "CONNORS_1M_MICRO_DIP_SNIPER": [
+            ((7, 0), (20, 0), "London & NY Active Hours (07:00-20:00 UTC) | 24/7 Crypto")
+        ],
+        "GOLD_1M_IMPULSE_PULLBACK_SNIPER": [
+            ((7, 0), (11, 0), "London Impulse (07:00-11:00 UTC)"),
+            ((12, 30), (16, 30), "NY Impulse (12:30-16:30 UTC)")
+        ],
+        "QUANT_1M_SQUEEZE_EXPLOSION": [
+            ((12, 30), (20, 0), "NY Crypto Liquidity Window (12:30-20:00 UTC)")
         ]
     }
 
@@ -244,8 +277,14 @@ class SessionManager:
                 return False, "Session Roll-Over Spread Guard: 5 PM EST / 22:00 UTC daily rollover window"
 
         # Crypto markets trade 24/7 without session boundaries for designated crypto momentum strategies
-        if asset_type == 'crypto' and strategy_key in ['EUGENE_NG_AH_SIO', 'WAQAR_ZAKA', 'GCR']:
-            return True, f"{strategy_key}: 24/7 Crypto Momentum Execution"
+        if asset_type == 'crypto' and strategy_key in [
+            'EUGENE_NG_AH_SIO', 'WAQAR_ZAKA', 'GCR',
+            'APEX_VWAP_MICRO_PULLBACK', 'VELOCITY_EMA_RIBBON_SCALPER',
+            'CRYPTO_VOLATILITY_SQUEEZE_IGNITION', 'SESSION_MICRO_ORB_BREAKOUT',
+            'CONNORS_1M_MICRO_DIP_SNIPER'
+        ]:
+            if strategy_key != 'SESSION_MICRO_ORB_BREAKOUT':
+                return True, f"{strategy_key}: 24/7 Crypto Momentum Execution"
 
         # Check if strategy has specific session rules from Playbook
         strat_cfg = cls.STRATEGY_SPECIFIC_WINDOWS.get(strategy_key)

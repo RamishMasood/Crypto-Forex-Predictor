@@ -25,6 +25,7 @@ from typing import Dict, Any, List, Optional, Tuple
 from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
+from .micro_scalp_strategies import MICRO_SCALP_STRATEGY_MAP, MICRO_SCALP_METADATA
 
 
 def compute_playbook_safe_atr(df: pd.DataFrame, atr: float, current_price: float, symbol: Optional[str] = None) -> float:
@@ -5586,7 +5587,8 @@ class MasterStreamerPlaybook:
         'LARRY_WILLIAMS': LarryWilliamsStrategy,
         'NICOLAS_DARVAS': NicolasDarvasStrategy,
         'TOBY_CRABEL': TobyCrabelStrategy,
-        'LINDA_RASCHKE': LindaRaschkeStrategy
+        'LINDA_RASCHKE': LindaRaschkeStrategy,
+        **MICRO_SCALP_STRATEGY_MAP
     })
 
     @classmethod
@@ -5790,6 +5792,13 @@ class MasterStreamerPlaybook:
         results['LINDA_RASCHKE'] = res_lr
         if res_lr['action'] in ['BUY', 'SELL']:
             active_setups.append(res_lr)
+
+        # 28-33. Micro-Timeframe Autonomous Scalping Suite (1m / 3m / 5m)
+        for ms_key, ms_cls in MICRO_SCALP_STRATEGY_MAP.items():
+            res_ms = ms_cls.evaluate(df, atr=atr, timeframe=timeframe, symbol=symbol_eff, df_5m=kwargs.get('df_5m'), df_15m=kwargs.get('df_15m'))
+            results[ms_key] = res_ms
+            if res_ms['action'] in ['BUY', 'SELL']:
+                active_setups.append(res_ms)
 
         # Best / Highest confidence confirmed setup
         best_setup = None

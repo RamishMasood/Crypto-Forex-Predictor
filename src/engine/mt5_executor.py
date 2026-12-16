@@ -91,6 +91,32 @@ class MT5TradeExecutor:
         except Exception:
             return None
 
+    @staticmethod
+    def compute_safe_partial_close_lots(
+        total_lots: float,
+        tp1_ratio: float = 0.60,
+        volume_min: float = 0.01,
+        volume_step: float = 0.01,
+    ) -> Tuple[float, float, bool]:
+        """
+        Prevents MT5 TRADE_RETCODE_INVALID_VOLUME (10014) on small/Cent accounts.
+        If tp1_close_lot < volume_min OR remaining_lot < volume_min (e.g. 0.01 lot),
+        falls back to 100% close at TP1 (is_partial=False).
+        Returns: (tp1_close_lot, remaining_lot, is_partial)
+        """
+        tot = round(float(total_lots), 4)
+        vmin = max(1e-4, float(volume_min or 0.01))
+        vstep = max(1e-4, float(volume_step or 0.01))
+        if tot < round(2.0 * vmin, 4):
+            return tot, 0.0, False
+        raw_tp1 = tot * float(tp1_ratio)
+        steps1 = int(round(raw_tp1 / vstep))
+        tp1_lot = round(steps1 * vstep, 4)
+        rem_lot = round(tot - tp1_lot, 4)
+        if tp1_lot < vmin or rem_lot < vmin:
+            return tot, 0.0, False
+        return tp1_lot, rem_lot, True
+
     def calculate_lot_and_risk(
         self,
         broker_symbol: str,
@@ -581,8 +607,8 @@ class MT5TradeExecutor:
                 vol_step = float(specs.get('volume_step', 0.01))
                 vol_min = float(specs.get('volume_min', 0.01))
                 steps = round(float(volume) / vol_step)
-                close_vol = max(vol_min, round(steps * vol_step, 2))
-                if close_vol >= pos_vol:
+                close_vol = max(vol_min, round(steps * vol_step, 4))
+                if close_vol >= pos_vol or round(pos_vol - close_vol, 4) < vol_min:
                     close_vol = pos_vol
 
             request = {
