@@ -914,3 +914,37 @@ ightarrow$ 30-day rolling step).
   - **Gold 5m ORB (Isolated)**: `46` trades | `60.9% WR` | `PF 2.20` | `+$172.48` (`+17.25%`) | `MaxDD 2.93%` | `MaxConsecLoss 2` | `Fees $13.50 (4.3% of GP)`.
   - **BTC 1m Squeeze (Isolated)**: `55` trades | `41.8% WR` | `PF 0.79` | `-$43.44` (`-4.34%`) | `MaxDD 8.15%` | `MaxConsecLoss 4` | `Fees $26.29 (15.8% of GP)`.
   - **Dual-Engine Combined**: `101` trades | `50.5% WR` | `PF 1.33` | `+$123.65` (`+12.37%`) | `MaxDD 5.74%` | `MaxConsecLoss 4` | `Fees $41.52 (8.4% of GP)` | `XAU/USD` leak = `0` trades.
+
+
+---
+
+## 🌍 December 2026 — DST-Aware Exchange Timezone Windows (`Europe/London` & `America/New_York`) for `SESSION_MICRO_ORB_BREAKOUT`
+- **Date**: December 16, 2026
+- **Problem / Root Cause**:
+  - 1-Year (`70,994` bars, `2025-12-16` → `2026-12-16`) backtest revealed fixed UTC ORB windows (`07:00` / `12:30 UTC`) scored `55.4% WR` (PF `1.76`, `+$172.58`) in Winter (`Nov–Mar`) but dropped to `39.1% WR` (PF `0.86`, `-$71.61`) during Summer DST (`Mar–Nov`) because London/NY opens shift 1 hour earlier (`06:00` / `11:30 UTC`).
+- **Technical Fix Implemented**:
+  - `src/strategies/micro_scalp_strategies.py` & `src/engine/session_manager.py`: Converted `SESSION_MICRO_ORB_BREAKOUT` box detection and trade windows to `zoneinfo.ZoneInfo("Europe/London")` (`07:00–07:05` box, `07:05–08:30` trade) and `ZoneInfo("America/New_York")` (`07:30–07:35` box, `07:35–09:30` trade), keeping Winter UTC times (`07:00` / `12:30 UTC`) 100% identical.
+  - `config/default_engine_presets.json`: Updated session metadata to note DST-aware local exchange timezones.
+- **1-Year A/B Verification (`2025-12-16` → `2026-12-16`, `70,996` `5m` bars)**:
+  - `52/52` unit tests passing (including `test_session_micro_orb_dst_aware_windows`).
+  - **Fixed UTC (Baseline)**: `184` trades | `45.7% WR` | PF `1.14` | `+$100.95 (+10.10%)` | MaxDD `12.40%` | DD Duration `271.8d` | `6/13` profitable months.
+  - **DST-Aware (New)**: `189` trades | `45.5% WR` | PF `1.22` | `+$152.92 (+15.29%)` | MaxDD `10.14%` | DD Duration `203.8d` | `8/13` profitable months.
+  - **Volatility Regime Finding**: Winter Avg `5m` ATR `$7.07` (ORB Box `$6.94`) vs Summer Avg `5m` ATR `$5.55` (ORB Box `$6.02`), explaining why Summer (`-$24.95`, PF `0.95`) still has lower expectancy than Winter (`+$177.85`, PF `1.80`).
+
+
+---
+
+## 🔥 December 2026 — Production Lock of `U3a` (`1H ATR >= 0.90 * SMA50`) Volatility Regime Gate on `SESSION_MICRO_ORB_BREAKOUT`
+- **Date**: December 16, 2026
+- **Problem / Root Cause**:
+  - Low-volatility summer chop (`-21.5%` 5m ATR) caused ORB fakeouts and 203.8-day drawdown duration (`10.14%` MaxDD).
+- **Technical Fix Implemented**:
+  - `src/strategies/micro_scalp_strategies.py`: Integrated `1H_ATR(14) >= 0.90 * SMA(1H_ATR(14), 50)` (`orb_vol_regime_enabled=True`, `orb_vol_regime_mult=0.90`) directly into `SessionMicroORBBreakoutStrategy.evaluate` with `reject_stage="VOL_REGIME"`.
+  - `src/engine/backtest_engine.py`: Attached closed-bar `htf_1h_atr14` & `htf_1h_atr_sma50` onto `5m` feeds via `merge_asof(..., direction="backward")` (zero lookahead).
+  - `src/engine/autonomous_manager.py`: Added live `1H` Volatility Regime Gate check and terminal skip logging (`"Skipped: 1H Volatility Regime Below 0.90x SMA50"`).
+  - `config/default_engine_presets.json` & `src/config/preset_loader.py`: Persisted `orb_vol_regime_enabled: true` and `orb_vol_regime_mult: 0.90` for both engines (`auto_start: false`).
+- **Verification**:
+  - `53/53` unit tests passing (`OK`).
+  - **1-Year Portfolio Check (`2025-12-16` → `2026-12-16`, `71,010` `5m` bars)**:
+    - `Gold 5m ORB (U3a 0.90)` Alone: `80` trades | `46.2% WR` | PF `1.28` | `+$83.14 (+8.31%)` | MaxDD `5.93%` (`112.0d`) | `8/13` prof months | `H1 PF 1.50`, `H2 PF 1.08`.
+    - `Gold 5m ORB + TOM_HOUGAARD 30m`: `158` trades | `49.4% WR` | PF `1.51` | `+$440.71 (+44.07%)` | MaxDD `11.26%` (`86.1d`) | `9/13` prof months | `H1 PF 1.74`, `H2 PF 1.28`.

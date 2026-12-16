@@ -26,6 +26,8 @@ from src.strategies.micro_scalp_strategies import (
     Connors1MMicroDipSniperStrategy,
     Gold1MImpulsePullbackSniperStrategy,
     Quant1MSqueezeExplosionStrategy,
+    Book1MPatsH2L2ScalperStrategy,
+    Book1MTurtleSoupSweepStrategy,
     check_micro_spread_limit,
     check_micro_volatility_and_tp_gate,
     check_micro_1m_spread_and_vol_gate,
@@ -58,19 +60,19 @@ def _make_df(n: int, start_iso: str, freq: str, base: float = 2000.0, step: floa
 
 class TestMicroScalpStrategies(unittest.TestCase):
     def test_registry_and_metadata_integration(self):
-        self.assertEqual(len(MICRO_SCALP_KEYS), 10)
+        self.assertEqual(len(MICRO_SCALP_KEYS), 12)
         self.assertEqual(len(QUANT_1M_HIGH_WR_KEYS), 2)
         self.assertEqual(len(MOMENTUM_1M_SNIPER_KEYS), 2)
         self.assertEqual(len(MICRO_SCALP_ELITE_KEYS), 1)
         self.assertEqual(set(MICRO_SCALP_ELITE_KEYS), {"SESSION_MICRO_ORB_BREAKOUT"})
-        self.assertEqual(len(MICRO_SCALP_STRATEGIES), 10)
+        self.assertEqual(len(MICRO_SCALP_STRATEGIES), 12)
         for k in MICRO_SCALP_KEYS:
             self.assertIn(k, MasterStreamerPlaybook.STRATEGY_MAP)
             self.assertIn(k, AUTO_STRATS)
             self.assertIn(k, BT_STRATS)
             self.assertIn(k, SessionManager.STRATEGY_SPECIFIC_WINDOWS)
             self.assertIn(k, MICRO_SCALP_METADATA)
-            self.assertIn(MICRO_SCALP_METADATA[k]["category"], ("Micro-Scalp 1m-5m", "1m High-WR Lab (Exp)", "1m Momentum Sniper (Exp)"))
+            self.assertIn(MICRO_SCALP_METADATA[k]["category"], ("Micro-Scalp 1m-5m", "1m High-WR Lab (Exp)", "1m Momentum Sniper (Exp)", "Book 1m Price-Action Lab"))
 
     def test_asset_and_timeframe_restrictions(self):
         df = _make_df(70, "2026-10-15 08:00:00", "1min")
@@ -465,6 +467,174 @@ class TestMicroScalpStrategies(unittest.TestCase):
         )
         self.assertEqual(res["status"], "COMPLETED")
         self.assertIn("leaderboard", res)
+
+    def test_session_micro_orb_dst_aware_windows(self):
+        from datetime import datetime, timezone
+        from src.engine.session_manager import SessionManager
+
+        # Summer DST (July 15, 2026): London opens 06:00 UTC (trade 06:05-07:30), NY opens 11:30 UTC (trade 11:35-13:30)
+        self.assertTrue(SessionManager.is_strategy_session_allowed("SESSION_MICRO_ORB_BREAKOUT", datetime(2026, 7, 15, 6, 15, tzinfo=timezone.utc), asset_type="metals")[0])
+        self.assertTrue(SessionManager.is_strategy_session_allowed("SESSION_MICRO_ORB_BREAKOUT", datetime(2026, 7, 15, 11, 45, tzinfo=timezone.utc), asset_type="metals")[0])
+        # 07:45 UTC in July is outside LDN (ends 07:30 UTC) and before NY
+        self.assertFalse(SessionManager.is_strategy_session_allowed("SESSION_MICRO_ORB_BREAKOUT", datetime(2026, 7, 15, 7, 45, tzinfo=timezone.utc), asset_type="metals")[0])
+        # 13:45 UTC in July is outside NY (ends 13:30 UTC)
+        self.assertFalse(SessionManager.is_strategy_session_allowed("SESSION_MICRO_ORB_BREAKOUT", datetime(2026, 7, 15, 13, 45, tzinfo=timezone.utc), asset_type="metals")[0])
+
+        # Winter Standard Time (Dec 15, 2026): London opens 07:00 UTC (07:05-08:30), NY opens 12:30 UTC (12:35-14:30)
+        self.assertFalse(SessionManager.is_strategy_session_allowed("SESSION_MICRO_ORB_BREAKOUT", datetime(2026, 12, 15, 6, 15, tzinfo=timezone.utc), asset_type="metals")[0])
+        self.assertTrue(SessionManager.is_strategy_session_allowed("SESSION_MICRO_ORB_BREAKOUT", datetime(2026, 12, 15, 7, 15, tzinfo=timezone.utc), asset_type="metals")[0])
+        self.assertTrue(SessionManager.is_strategy_session_allowed("SESSION_MICRO_ORB_BREAKOUT", datetime(2026, 12, 15, 12, 45, tzinfo=timezone.utc), asset_type="metals")[0])
+        self.assertTrue(SessionManager.is_strategy_session_allowed("SESSION_MICRO_ORB_BREAKOUT", datetime(2026, 12, 15, 14, 0, tzinfo=timezone.utc), asset_type="metals")[0])
+
+        # Verify Summer DST Box detection at 06:00 UTC triggers BUY at 06:15 UTC
+        df_sum = _make_df(30, "2026-07-15 03:50:00", "5min", base=2650.0, step=0.05)
+        # Bar at 06:00 UTC (index -4): ORB box
+        df_sum.iloc[-4, df_sum.columns.get_loc("high")] = 2652.0
+        df_sum.iloc[-4, df_sum.columns.get_loc("low")] = 2650.0
+        # Breakout bar at 06:15 UTC (index -1)
+        df_sum.iloc[-1, df_sum.columns.get_loc("open")] = 2651.5
+        df_sum.iloc[-1, df_sum.columns.get_loc("low")] = 2651.4
+        df_sum.iloc[-1, df_sum.columns.get_loc("high")] = 2655.0
+        df_sum.iloc[-1, df_sum.columns.get_loc("close")] = 2654.8
+        df_sum.iloc[-1, df_sum.columns.get_loc("volume")] = 3000.0
+        res_sum = SessionMicroORBBreakoutStrategy.evaluate(df_sum, atr=1.5, timeframe="5m", symbol="XAU/USD")
+        self.assertEqual(res_sum["action"], "BUY")
+
+        # Verify Winter Box detection at 07:00 UTC triggers BUY at 07:15 UTC
+        df_win = _make_df(30, "2026-12-15 04:50:00", "5min", base=2650.0, step=0.05)
+        df_win.iloc[-4, df_win.columns.get_loc("high")] = 2652.0
+        df_win.iloc[-4, df_win.columns.get_loc("low")] = 2650.0
+        df_win.iloc[-1, df_win.columns.get_loc("open")] = 2651.5
+        df_win.iloc[-1, df_win.columns.get_loc("low")] = 2651.4
+        df_win.iloc[-1, df_win.columns.get_loc("high")] = 2655.0
+        df_win.iloc[-1, df_win.columns.get_loc("close")] = 2654.8
+        df_win.iloc[-1, df_win.columns.get_loc("volume")] = 3000.0
+        res_win = SessionMicroORBBreakoutStrategy.evaluate(df_win, atr=1.5, timeframe="5m", symbol="XAU/USD")
+        self.assertEqual(res_win["action"], "BUY")
+
+        # Verify U3a 1H Volatility Regime Gate (0.90x SMA50): skips when < 0.90x, fires when >= 0.90x
+        df_1h_low = _make_df(60, "2026-12-12 00:00:00", "1h", base=2650.0, step=0.1)
+        for i in range(45):
+            df_1h_low.iloc[i, df_1h_low.columns.get_loc("high")] = 2660.0
+            df_1h_low.iloc[i, df_1h_low.columns.get_loc("low")] = 2640.0
+        for i in range(45, 60):
+            df_1h_low.iloc[i, df_1h_low.columns.get_loc("high")] = 2651.0
+            df_1h_low.iloc[i, df_1h_low.columns.get_loc("low")] = 2649.0
+        res_low_vol = SessionMicroORBBreakoutStrategy.evaluate(
+            df_win, atr=1.5, timeframe="5m", symbol="XAU/USD", df_1h=df_1h_low, orb_vol_regime_mult=0.90
+        )
+        self.assertEqual(res_low_vol["action"], "HOLD")
+        self.assertEqual((res_low_vol.get("metadata") or {}).get("reject_stage"), "VOL_REGIME")
+
+        df_1h_ok = _make_df(60, "2026-12-12 00:00:00", "1h", base=2650.0, step=0.1)
+        df_1h_ok["high"] = df_1h_ok["close"] + 10.0
+        df_1h_ok["low"] = df_1h_ok["close"] - 10.0
+        res_ok_vol = SessionMicroORBBreakoutStrategy.evaluate(
+            df_win, atr=1.5, timeframe="5m", symbol="XAU/USD", df_1h=df_1h_ok, orb_vol_regime_mult=0.90
+        )
+        self.assertEqual(res_ok_vol["action"], "BUY")
+
+    def test_book_1m_pats_h2l2_and_turtle_soup_and_worst_case_sl(self):
+        # 1. PATS H2/L2 Second Entry BUY at 1m EMA(21)
+        df_5m_up = _make_df(30, "2026-10-15 07:00:00", "5min", base=2640.0, step=0.5)
+        df_p = _make_df(45, "2026-10-15 08:30:00", "1min", base=2645.0, step=0.12)
+        # Swing high at -8, then Leg 1 down (-7,-6), H1 bounce (-5,-4), Leg 2 down touching EMA21 (-3,-2), H2 trigger (-1)
+        df_p.iloc[-8, df_p.columns.get_loc("high")] = 2652.0
+        df_p.iloc[-8, df_p.columns.get_loc("close")] = 2651.5
+        df_p.iloc[-7, df_p.columns.get_loc("low")] = 2649.8
+        df_p.iloc[-6, df_p.columns.get_loc("low")] = 2649.2
+        df_p.iloc[-5, df_p.columns.get_loc("high")] = 2650.4
+        df_p.iloc[-4, df_p.columns.get_loc("high")] = 2650.9
+        df_p.iloc[-3, df_p.columns.get_loc("low")] = 2649.4
+        df_p.iloc[-2, df_p.columns.get_loc("low")] = 2648.9
+        df_p.iloc[-2, df_p.columns.get_loc("high")] = 2649.6
+        df_p.iloc[-2, df_p.columns.get_loc("close")] = 2649.2
+        # Strong bullish H2 trigger closing above bar -2 high and in top 35%
+        df_p.iloc[-1, df_p.columns.get_loc("open")] = 2649.2
+        df_p.iloc[-1, df_p.columns.get_loc("low")] = 2649.1
+        df_p.iloc[-1, df_p.columns.get_loc("high")] = 2650.5
+        df_p.iloc[-1, df_p.columns.get_loc("close")] = 2650.3
+
+        res_p = Book1MPatsH2L2ScalperStrategy.evaluate(
+            df_p, atr=0.6, timeframe="1m", symbol="XAU/USD", df_5m=df_5m_up, spread_price=0.08, commission_per_lot=7.0, scalp_exit_mode="PATS_HIGH_WR"
+        )
+        self.assertEqual(res_p["action"], "BUY")
+        self.assertEqual(res_p["trade_setup"]["max_hold_bars"], 20)
+        self.assertEqual(res_p["trade_setup"]["be_trigger_r"], 999.0)
+        self.assertAlmostEqual(res_p["metadata"]["sl_dist"] / res_p["metadata"]["tp_dist"], 1.65, places=2)
+
+        # 2. Turtle Soup 1m Liquidity Sweep BUY
+        df_15m_rng = _make_df(30, "2026-10-15 02:00:00", "15min", base=2650.0, step=0.0)
+        for i in range(30):
+            v = 2650.0 + (0.3 if i % 2 == 0 else -0.3)
+            df_15m_rng.iloc[i, df_15m_rng.columns.get_loc("high")] = v + 0.4
+            df_15m_rng.iloc[i, df_15m_rng.columns.get_loc("low")] = v - 0.4
+            df_15m_rng.iloc[i, df_15m_rng.columns.get_loc("close")] = v
+
+        df_ts = _make_df(35, "2026-10-15 08:30:00", "1min", base=2650.0, step=0.0)
+        for i in range(34):
+            df_ts.iloc[i, df_ts.columns.get_loc("high")] = 2651.0
+            df_ts.iloc[i, df_ts.columns.get_loc("low")] = 2649.5
+            df_ts.iloc[i, df_ts.columns.get_loc("close")] = 2650.2
+        # LL20 formed 10 bars ago at 2649.0
+        df_ts.iloc[-10, df_ts.columns.get_loc("low")] = 2649.0
+        # Sweep bar -1: sweeps below 2649.0 by >= 0.25*ATR and closes back inside with >=40% lower wick + 1.2x vol
+        df_ts.iloc[-1, df_ts.columns.get_loc("open")] = 2649.4
+        df_ts.iloc[-1, df_ts.columns.get_loc("low")] = 2648.3
+        df_ts.iloc[-1, df_ts.columns.get_loc("high")] = 2649.8
+        df_ts.iloc[-1, df_ts.columns.get_loc("close")] = 2649.6
+        df_ts.iloc[-1, df_ts.columns.get_loc("volume")] = 2500.0
+
+        res_ts = Book1MTurtleSoupSweepStrategy.evaluate(
+            df_ts, atr=0.6, timeframe="1m", symbol="XAU/USD", df_15m=df_15m_rng, spread_price=0.08, commission_per_lot=7.0, scalp_exit_mode="VOLMAN_1TO1"
+        )
+        self.assertEqual(res_ts["action"], "BUY")
+        self.assertAlmostEqual(res_ts["metadata"]["sl_dist"] / res_ts["metadata"]["tp_dist"], 1.0, places=2)
+
+        # 3. Verify worst_case_sl_first=True forces SL-first even on red/green ambiguous bar & 20-bar TIME_STOP works
+        # Test worst_case_sl_first on a Turtle Soup BUY followed by a single red candle spanning BOTH SL and TP
+        df_amb = df_ts.copy()
+        bar_amb = _make_df(2, "2026-10-15 09:05:00", "1min", base=2649.6, step=0.0)
+        # Red candle spanning 2647.0 (below SL) to 2653.0 (above TP)
+        bar_amb.iloc[0, bar_amb.columns.get_loc("open")] = 2651.0
+        bar_amb.iloc[0, bar_amb.columns.get_loc("high")] = 2653.0
+        bar_amb.iloc[0, bar_amb.columns.get_loc("low")] = 2647.0
+        bar_amb.iloc[0, bar_amb.columns.get_loc("close")] = 2649.0
+        df_amb = pd.concat([df_amb, bar_amb], ignore_index=True)
+        df_amb["atr"] = 0.6
+        df_amb["spread"] = 8
+        df_amb["spread_price"] = 0.08
+        df_15m_rng["atr"] = 1.0
+
+        eng = MT5BacktestEngine()
+        r_wc = eng.run_backtest(
+            settings={
+                "selected_symbols": ["XAU/USD"],
+                "timeframes": ["1m"],
+                "active_strategies": ["BOOK_1M_TURTLE_SOUP_SWEEP"],
+                "date_from": "2026-10-15",
+                "date_to": "2026-10-16",
+                "initial_balance": 1000.0,
+                "micro_risk_pct": 0.75,
+                "max_dollar_risk": 0.0,
+                "batch_lot_size": 0.01,
+                "tp1_booking_pct": 100.0,
+                "tp2_booking_pct": 0.0,
+                "tp3_booking_pct": 0.0,
+                "htf_filter_enabled": False,
+                "worst_case_sl_first": True,
+                "scalp_exit_mode": "VOLMAN_1TO1",
+                "preloaded_feeds": {
+                    "data_feeds": {"XAU/USD": {"1m": df_amb, "15m": df_15m_rng}},
+                    "broker_symbols": {"XAU/USD": "XAUUSDm"},
+                    "spread_maps": {"XAU/USD": 0.08},
+                },
+            }
+        )
+        self.assertGreaterEqual(r_wc.get("total_trades", 0), 1)
+        first_exit = r_wc["closed_batches"][0]
+        self.assertEqual(first_exit["status"], "LOSS")
+        self.assertEqual(first_exit["exit_reason"], "FULL_SL")
 
 
 if __name__ == "__main__":

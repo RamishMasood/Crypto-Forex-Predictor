@@ -61,6 +61,8 @@ def get_autonomous_default_settings(path: Optional[str] = None) -> Dict[str, Any
         "tp1_booking_pct": float(alloc.get("tp1_pct", 60.0)),
         "tp2_booking_pct": float(alloc.get("tp2_pct", 40.0)),
         "tp3_booking_pct": float(alloc.get("tp3_pct", 0.0)),
+        "orb_vol_regime_enabled": bool(filters.get("orb_vol_regime_enabled", True)),
+        "orb_vol_regime_mult": float(filters.get("orb_vol_regime_mult", 0.90)),
     }
 
 
@@ -111,6 +113,8 @@ def get_backtest_default_settings(path: Optional[str] = None) -> Dict[str, Any]:
         "tp3_booking_pct": float(alloc.get("tp3_pct", 0.0)),
         "max_daily_loss_pct": float(risk.get("max_daily_loss_pct", 3.0)),
         "micro_risk_pct": float(risk.get("risk_per_trade_pct", 0.75)),
+        "orb_vol_regime_enabled": bool(filters.get("orb_vol_regime_enabled", True)),
+        "orb_vol_regime_mult": float(filters.get("orb_vol_regime_mult", 0.90)),
     }
 
 

@@ -27,6 +27,7 @@ from src.strategies.micro_scalp_strategies import (
     DUAL_ENGINE_LIVE_KEYS,
     QUANT_1M_HIGH_WR_KEYS,
     MOMENTUM_1M_SNIPER_KEYS,
+    BOOK_1M_SCALPER_KEYS,
     MICRO_SCALP_METADATA,
     check_micro_spread_limit,
     check_micro_volatility_and_tp_gate,
@@ -115,7 +116,10 @@ AVAILABLE_STRATEGIES = StrategiesRegistry({
     "CONNORS_1M_MICRO_DIP_SNIPER": "🧪 Connors 1m Micro Dip Sniper (Exp)",
     # 2 Spread-Resistant 1m Institutional Momentum Sniper Strategies:
     "GOLD_1M_IMPULSE_PULLBACK_SNIPER": "⚡ Gold 1m Impulse Pullback Sniper (Exp)",
-    "QUANT_1M_SQUEEZE_EXPLOSION": "💥 Quant 1m Squeeze Explosion (Exp)"
+    "QUANT_1M_SQUEEZE_EXPLOSION": "💥 Quant 1m Squeeze Explosion (Exp)",
+    # 2 Book-Synthesized 1m Price-Action Scalping Strategies:
+    "BOOK_1M_PATS_H2L2_SCALPER": "📘 PATS 1m H2/L2 Second Entry (Exp)",
+    "BOOK_1M_TURTLE_SOUP_SWEEP": "🐢 Turtle Soup 1m Liquidity Sweep (Exp)"
 })
 
 MICRO_SCALP_STRATEGIES = list(MICRO_SCALP_KEYS)
@@ -123,6 +127,7 @@ MICRO_SCALP_ELITE_STRATEGIES = list(MICRO_SCALP_ELITE_KEYS)
 DUAL_ENGINE_LIVE_STRATEGIES = list(DUAL_ENGINE_LIVE_KEYS)
 QUANT_1M_HIGH_WR_STRATEGIES = list(QUANT_1M_HIGH_WR_KEYS)
 MOMENTUM_1M_SNIPER_STRATEGIES = list(MOMENTUM_1M_SNIPER_KEYS)
+BOOK_1M_SCALPER_STRATEGIES = list(BOOK_1M_SCALPER_KEYS)
 STRATEGY_METADATA = dict(MICRO_SCALP_METADATA)
 
 _SCAN_STOP_EVENT = threading.Event()
@@ -350,7 +355,9 @@ class AutonomousTraderEngine:
             'QUANT_1M_VWAP_ZSCORE_SNAPBACK': {'default_tfs': '1m', 'default_pairs': 'XAU/USD, EUR/USD, GBP/USD'},
             'CONNORS_1M_MICRO_DIP_SNIPER': {'default_tfs': '1m', 'default_pairs': 'XAU/USD, EUR/USD, GBP/USD, BTC/USD'},
             'GOLD_1M_IMPULSE_PULLBACK_SNIPER': {'default_tfs': '1m', 'default_pairs': 'XAU/USD'},
-            'QUANT_1M_SQUEEZE_EXPLOSION': {'default_tfs': '1m', 'default_pairs': 'BTC/USD'}
+            'QUANT_1M_SQUEEZE_EXPLOSION': {'default_tfs': '1m', 'default_pairs': 'BTC/USD'},
+            'BOOK_1M_PATS_H2L2_SCALPER': {'default_tfs': '1m', 'default_pairs': 'XAU/USD, BTC/USD, USTEC, US30, GBP/USD'},
+            'BOOK_1M_TURTLE_SOUP_SWEEP': {'default_tfs': '1m', 'default_pairs': 'XAU/USD, BTC/USD, USTEC, US30, GBP/USD'}
         }
 
         # Initialize stats bucket strictly for the target strategies
@@ -2454,7 +2461,37 @@ class AutonomousTraderEngine:
                     st_setup = st_res.get('trade_setup') or {}
                     st_conf = float(st_res.get('confidence', 70.0))
 
+                    if strat_key == 'SESSION_MICRO_ORB_BREAKOUT' and (st_res.get('metadata') or {}).get('reject_stage') == 'VOL_REGIME':
+                        r_txt = (st_res.get('reasons') or ['Skipped: 1H Volatility Regime Below 0.90x SMA50'])[0]
+                        micro_skip_reasons.append((r_txt, f"{strat_key} on {symbol}: {r_txt}"))
+                        continue
+
                     if st_act in ['BUY', 'SELL']:
+                        # Live 1H Volatility Regime Gate for SESSION_MICRO_ORB_BREAKOUT (0.90x SMA50)
+                        if strat_key == 'SESSION_MICRO_ORB_BREAKOUT' and bool(curr_settings.get('orb_vol_regime_enabled', True)):
+                            orb_mult = float(curr_settings.get('orb_vol_regime_mult', 0.90) or 0.90)
+                            try:
+                                df_1h_live = None
+                                if hasattr(self.orch, 'forex_feeds') and self.orch.forex_feeds is not None:
+                                    df_1h_live = self.orch.forex_feeds.fetch_ohlcv(symbol, '1h', limit=100)
+                                if df_1h_live is not None and len(df_1h_live) >= 15:
+                                    h1 = df_1h_live['high'].to_numpy(dtype=float)
+                                    l1 = df_1h_live['low'].to_numpy(dtype=float)
+                                    c1 = df_1h_live['close'].to_numpy(dtype=float)
+                                    tr1 = pd.concat([
+                                        pd.Series(h1 - l1),
+                                        pd.Series(abs(h1 - pd.Series(c1).shift(1).bfill().to_numpy())),
+                                        pd.Series(abs(l1 - pd.Series(c1).shift(1).bfill().to_numpy())),
+                                    ], axis=1).max(axis=1)
+                                    a1_s = tr1.rolling(14, min_periods=1).mean()
+                                    s50_s = a1_s.rolling(50, min_periods=1).mean()
+                                    a1_val, s50_val = float(a1_s.iloc[-1]), float(s50_s.iloc[-1])
+                                    if s50_val > 0 and a1_val < orb_mult * s50_val:
+                                        skip_msg = f"Skipped: 1H Volatility Regime Below {orb_mult:.2f}x SMA50"
+                                        micro_skip_reasons.append((skip_msg, f"{strat_key} on {symbol}: {a1_val:.2f} < {orb_mult * s50_val:.2f}"))
+                                        continue
+                            except Exception:
+                                pass
                         # Enforce Strategy-Specific Execution Window from Sessions & Killzones Playbook
                         is_st_session_ok, st_session_desc = self._is_strat_session_allowed(
                             strategy_key=strat_key,

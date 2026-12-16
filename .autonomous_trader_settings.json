@@ -1,5 +1,5 @@
 {
-  "enabled": true,
+  "enabled": false,
   "selected_symbols": [
     "XAU/USD"
   ],
@@ -16,9 +16,9 @@
   "micro_risk_pct": 0.75,
   "scan_interval_sec": 15,
   "target_trades_per_symbol": 0,
-  "max_active_batches": 2,
+  "max_active_batches": 3,
   "max_open_per_symbol": 1,
-  "max_dollar_risk": 0.0,
+  "max_dollar_risk": 200.0,
   "min_pillars_required": 5,
   "batch_lot_size": 0.01,
   "allow_same_tf_trades": false,
@@ -30,12 +30,9 @@
   ],
   "htf_filter_enabled": false,
   "recommended_mode": false,
-  "active_strategy_mode": "DEFAULT",
+  "active_strategy_mode": "SESSION_MICRO_ORB_BREAKOUT",
   "active_strategies": [
-    "DEFAULT",
-    "STEVEN_HART",
-    "RAYNER_TEO",
-    "ICT"
+    "SESSION_MICRO_ORB_BREAKOUT"
   ],
   "smart_solution_enabled": true,
   "max_daily_loss_pct": 3.0,
@@ -45,5 +42,7 @@
   "tp3_rr_mult": 3.0,
   "tp1_booking_pct": 60.0,
   "tp2_booking_pct": 40.0,
-  "tp3_booking_pct": 0.0
+  "tp3_booking_pct": 0.0,
+  "orb_vol_regime_enabled": true,
+  "orb_vol_regime_mult": 0.9
 }

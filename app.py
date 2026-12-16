@@ -1322,10 +1322,10 @@ def render_mt5_autonomous_engine_view(live_exec):
             )
 
         # ── 2.5 Autonomous Multi-Strategy Selector (24 Strategies: Institutional Core + 23 Streamers) ──
-        from src.engine.autonomous_manager import AVAILABLE_STRATEGIES, MICRO_SCALP_STRATEGIES, MICRO_SCALP_ELITE_STRATEGIES, DUAL_ENGINE_LIVE_STRATEGIES, QUANT_1M_HIGH_WR_STRATEGIES, MOMENTUM_1M_SNIPER_STRATEGIES
+        from src.engine.autonomous_manager import AVAILABLE_STRATEGIES, MICRO_SCALP_STRATEGIES, MICRO_SCALP_ELITE_STRATEGIES, DUAL_ENGINE_LIVE_STRATEGIES, QUANT_1M_HIGH_WR_STRATEGIES, MOMENTUM_1M_SNIPER_STRATEGIES, BOOK_1M_SCALPER_STRATEGIES
         st.markdown("##### 🧠 Autonomous Trading Strategy Selection (Multi-Select Supported):")
         
-        strat_preset_col1, strat_preset_col2, strat_preset_col3, strat_preset_col4, strat_preset_col5, strat_preset_col6, strat_preset_col7, strat_preset_col8, strat_preset_col9, strat_preset_col10 = st.columns(10)
+        strat_preset_col1, strat_preset_col2, strat_preset_col3, strat_preset_col4, strat_preset_col5, strat_preset_col6, strat_preset_col7, strat_preset_col8, strat_preset_col9, strat_preset_col10, strat_preset_col11 = st.columns(11)
         with strat_preset_col1:
             if st.button("🌟 Select All", key="btn_strat_all_auto", use_container_width=True):
                 all_strats = list(AVAILABLE_STRATEGIES.keys())
@@ -1410,6 +1410,15 @@ def render_mt5_autonomous_engine_view(live_exec):
                 settings['max_daily_loss_pct'] = 3.0
                 st.session_state["auto_cfg_active_strategies_ms"] = dual_strats
                 st.session_state["auto_cfg_timeframes_ms"] = ["5m", "1m"]
+                auto_engine.save_settings(settings)
+                st.rerun()
+        with strat_preset_col11:
+            if st.button("📘 Book 1m Price-Action Lab", key="btn_strat_book_1m_auto", use_container_width=True, help="Experimental Book-Synthesized 1m Scalpers (PATS H2/L2 Second Entry + Turtle Soup Sweep)"):
+                book_strats = list(BOOK_1M_SCALPER_STRATEGIES)
+                settings['active_strategies'] = book_strats
+                settings['timeframes'] = ["1m"]
+                st.session_state["auto_cfg_active_strategies_ms"] = book_strats
+                st.session_state["auto_cfg_timeframes_ms"] = ["1m"]
                 auto_engine.save_settings(settings)
                 st.rerun()
 
@@ -3098,9 +3107,9 @@ def render_mt5_backtest_engine_view():
         )
 
     # 3. Strategies Selector & Presets (Institutional Core + 27 Streamers + 10 Micro-Scalp)
-    from src.engine.autonomous_manager import MICRO_SCALP_STRATEGIES as _BT_MICRO_SCALP, MICRO_SCALP_ELITE_STRATEGIES as _BT_MICRO_ELITE, DUAL_ENGINE_LIVE_STRATEGIES as _BT_DUAL_ENGINE, QUANT_1M_HIGH_WR_STRATEGIES as _BT_1M_LAB, MOMENTUM_1M_SNIPER_STRATEGIES as _BT_1M_MOM
-    st.markdown("##### 🧠 Strategies Selection (Institutional Core + 27 Streamers + 10 Micro-Scalp):")
-    sp_col1, sp_col2, sp_col3, sp_col4, sp_col5, sp_col6, sp_col7, sp_col8, sp_col9, sp_col10 = st.columns(10)
+    from src.engine.autonomous_manager import MICRO_SCALP_STRATEGIES as _BT_MICRO_SCALP, MICRO_SCALP_ELITE_STRATEGIES as _BT_MICRO_ELITE, DUAL_ENGINE_LIVE_STRATEGIES as _BT_DUAL_ENGINE, QUANT_1M_HIGH_WR_STRATEGIES as _BT_1M_LAB, MOMENTUM_1M_SNIPER_STRATEGIES as _BT_1M_MOM, BOOK_1M_SCALPER_STRATEGIES as _BT_BOOK_1M
+    st.markdown("##### 🧠 Strategies Selection (Institutional Core + 27 Streamers + 12 Micro-Scalp):")
+    sp_col1, sp_col2, sp_col3, sp_col4, sp_col5, sp_col6, sp_col7, sp_col8, sp_col9, sp_col10, sp_col11 = st.columns(11)
     with sp_col1:
         if st.button("🌟 Select All", key="btn_strat_all_bt", use_container_width=True):
             all_strats = list(AVAILABLE_STRATEGIES.keys())
@@ -3197,6 +3206,18 @@ def render_mt5_backtest_engine_view():
             bt_engine.save_settings(bt_settings)
             st.session_state["bt_active_strats_ms"] = dual_s
             st.session_state["bt_tfs_ms"] = ["5m", "1m"]
+            st.rerun()
+    with sp_col11:
+        if st.button("📘 Book 1m Price-Action Lab", key="btn_strat_book_1m_bt", use_container_width=True, help="Experimental Book-Synthesized 1m Scalpers (PATS H2/L2 Second Entry + Turtle Soup Sweep)"):
+            book_s = list(_BT_BOOK_1M)
+            bt_settings['active_strategies'] = book_s
+            bt_settings['timeframes'] = ["1m"]
+            bt_settings['tp1_booking_pct'] = 100.0
+            bt_settings['tp2_booking_pct'] = 0.0
+            bt_settings['tp3_booking_pct'] = 0.0
+            bt_engine.save_settings(bt_settings)
+            st.session_state["bt_active_strats_ms"] = book_s
+            st.session_state["bt_tfs_ms"] = ["1m"]
             st.rerun()
 
     current_bt_strats = bt_settings.get('active_strategies', list(AVAILABLE_STRATEGIES.keys()))

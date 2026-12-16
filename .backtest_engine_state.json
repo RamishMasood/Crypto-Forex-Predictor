@@ -1,77 +1,1083 @@
 {
   "status": "COMPLETED",
   "is_synthetic_feed": false,
-  "backtest_executed_at": "2026-12-16T08:34:54.438127+00:00",
-  "date_from": "2026-10-15",
-  "date_to": "2026-10-16",
-  "simulated_until": "2026-10-15 10:04",
+  "backtest_executed_at": "2026-12-16T12:35:37.581642+00:00",
+  "date_from": "2026-11-01",
+  "date_to": "2026-12-16",
+  "simulated_until": "2026-12-16 12:03",
   "initial_balance": 1000.0,
-  "final_balance": 999.09,
-  "net_profit": -0.91,
-  "roi_pct": -0.09,
-  "total_trades": 1,
-  "wins": 0,
+  "final_balance": 1036.3,
+  "net_profit": 36.3,
+  "roi_pct": 3.63,
+  "total_trades": 7,
+  "wins": 6,
   "losses": 1,
   "breakevens": 0,
-  "win_rate": 0.0,
-  "gross_profit": 0,
-  "gross_loss": 0.91,
-  "profit_factor": 0.0,
-  "max_drawdown_usd": 0.91,
-  "max_drawdown_pct": 0.09,
-  "biggest_sl_loss": 0.91,
-  "biggest_tp_win": 0.0,
+  "win_rate": 85.7,
+  "gross_profit": 43.99,
+  "gross_loss": 7.69,
+  "profit_factor": 5.72,
+  "max_drawdown_usd": 12.41,
+  "max_drawdown_pct": 1.22,
+  "biggest_sl_loss": 7.69,
+  "biggest_tp_win": 7.51,
   "sl_hits": 1,
   "max_cons_losses": 1,
-  "max_cons_loss_usd": 0.91,
+  "max_cons_loss_usd": 7.69,
   "weekly_breakdown": [
     {
       "week_number": 1,
-      "week_label": "Week 1 (Oct 15 - Oct 16)",
-      "start_date": "2026-10-15",
-      "end_date": "2026-10-16",
+      "week_label": "Week 1 (Nov 01 - Nov 08)",
+      "start_date": "2026-11-01",
+      "end_date": "2026-11-08",
       "trades": 1,
+      "wins": 1,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 100.0,
+      "net_pnl": 7.26,
+      "profit_factor": 99.9,
+      "tp1_hits": 1,
+      "tp2_hits": 1,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 7.26,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "week_number": 2,
+      "week_label": "Week 2 (Nov 08 - Nov 15)",
+      "start_date": "2026-11-08",
+      "end_date": "2026-11-15",
+      "trades": 1,
+      "wins": 1,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 100.0,
+      "net_pnl": 7.28,
+      "profit_factor": 99.9,
+      "tp1_hits": 1,
+      "tp2_hits": 1,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 7.28,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "week_number": 3,
+      "week_label": "Week 3 (Nov 15 - Nov 22)",
+      "start_date": "2026-11-15",
+      "end_date": "2026-11-22",
+      "trades": 0,
       "wins": 0,
-      "losses": 1,
+      "losses": 0,
       "breakevens": 0,
       "win_rate": 0.0,
-      "net_pnl": -0.91,
+      "net_pnl": 0,
       "profit_factor": 0.0,
       "tp1_hits": 0,
       "tp2_hits": 0,
       "tp3_hits": 0,
-      "sl_hits": 1,
-      "max_sl": 0.91,
+      "sl_hits": 0,
+      "max_sl": 0.0,
       "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "week_number": 4,
+      "week_label": "Week 4 (Nov 22 - Nov 29)",
+      "start_date": "2026-11-22",
+      "end_date": "2026-11-29",
+      "trades": 3,
+      "wins": 2,
+      "losses": 1,
+      "breakevens": 0,
+      "win_rate": 66.7,
+      "net_pnl": 6.86,
+      "profit_factor": 1.89,
+      "tp1_hits": 2,
+      "tp2_hits": 2,
+      "tp3_hits": 0,
+      "sl_hits": 1,
+      "max_sl": 7.69,
+      "max_tp": 7.28,
       "max_cons_losses": 1,
-      "max_cons_loss_usd": 0.91
+      "max_cons_loss_usd": 7.69
+    },
+    {
+      "week_number": 5,
+      "week_label": "Week 5 (Nov 29 - Dec 06)",
+      "start_date": "2026-11-29",
+      "end_date": "2026-12-06",
+      "trades": 1,
+      "wins": 1,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 100.0,
+      "net_pnl": 7.39,
+      "profit_factor": 99.9,
+      "tp1_hits": 1,
+      "tp2_hits": 1,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 7.39,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "week_number": 6,
+      "week_label": "Week 6 (Dec 06 - Dec 13)",
+      "start_date": "2026-12-06",
+      "end_date": "2026-12-13",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "week_number": 7,
+      "week_label": "Week 7 (Dec 13 - Dec 16)",
+      "start_date": "2026-12-13",
+      "end_date": "2026-12-16",
+      "trades": 1,
+      "wins": 1,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 100.0,
+      "net_pnl": 7.51,
+      "profit_factor": 99.9,
+      "tp1_hits": 1,
+      "tp2_hits": 1,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 7.51,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
     }
   ],
   "daily_breakdown": [
     {
-      "date": "2026-10-15",
+      "date": "2026-11-01",
+      "day_name": "Sunday",
+      "day_label": "2026-11-01 (Sunday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-02",
+      "day_name": "Monday",
+      "day_label": "2026-11-02 (Monday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-03",
+      "day_name": "Tuesday",
+      "day_label": "2026-11-03 (Tuesday)",
+      "trades": 1,
+      "wins": 1,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 100.0,
+      "net_pnl": 7.26,
+      "profit_factor": 99.9,
+      "tp1_hits": 1,
+      "tp2_hits": 1,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 7.26,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-04",
+      "day_name": "Wednesday",
+      "day_label": "2026-11-04 (Wednesday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-05",
       "day_name": "Thursday",
-      "day_label": "2026-10-15 (Thursday)",
+      "day_label": "2026-11-05 (Thursday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-06",
+      "day_name": "Friday",
+      "day_label": "2026-11-06 (Friday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-07",
+      "day_name": "Saturday",
+      "day_label": "2026-11-07 (Saturday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-08",
+      "day_name": "Sunday",
+      "day_label": "2026-11-08 (Sunday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-09",
+      "day_name": "Monday",
+      "day_label": "2026-11-09 (Monday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-10",
+      "day_name": "Tuesday",
+      "day_label": "2026-11-10 (Tuesday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-11",
+      "day_name": "Wednesday",
+      "day_label": "2026-11-11 (Wednesday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-12",
+      "day_name": "Thursday",
+      "day_label": "2026-11-12 (Thursday)",
+      "trades": 1,
+      "wins": 1,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 100.0,
+      "net_pnl": 7.28,
+      "profit_factor": 99.9,
+      "tp1_hits": 1,
+      "tp2_hits": 1,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 7.28,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-13",
+      "day_name": "Friday",
+      "day_label": "2026-11-13 (Friday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-14",
+      "day_name": "Saturday",
+      "day_label": "2026-11-14 (Saturday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-15",
+      "day_name": "Sunday",
+      "day_label": "2026-11-15 (Sunday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-16",
+      "day_name": "Monday",
+      "day_label": "2026-11-16 (Monday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-17",
+      "day_name": "Tuesday",
+      "day_label": "2026-11-17 (Tuesday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-18",
+      "day_name": "Wednesday",
+      "day_label": "2026-11-18 (Wednesday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-19",
+      "day_name": "Thursday",
+      "day_label": "2026-11-19 (Thursday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-20",
+      "day_name": "Friday",
+      "day_label": "2026-11-20 (Friday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-21",
+      "day_name": "Saturday",
+      "day_label": "2026-11-21 (Saturday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-22",
+      "day_name": "Sunday",
+      "day_label": "2026-11-22 (Sunday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-23",
+      "day_name": "Monday",
+      "day_label": "2026-11-23 (Monday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-24",
+      "day_name": "Tuesday",
+      "day_label": "2026-11-24 (Tuesday)",
       "trades": 1,
       "wins": 0,
       "losses": 1,
       "breakevens": 0,
       "win_rate": 0.0,
-      "net_pnl": -0.91,
+      "net_pnl": -7.69,
       "profit_factor": 0.0,
       "tp1_hits": 0,
       "tp2_hits": 0,
       "tp3_hits": 0,
       "sl_hits": 1,
-      "max_sl": 0.91,
+      "max_sl": 7.69,
       "max_tp": 0.0,
       "max_cons_losses": 1,
-      "max_cons_loss_usd": 0.91
+      "max_cons_loss_usd": 7.69
     },
     {
-      "date": "2026-10-16",
+      "date": "2026-11-25",
+      "day_name": "Wednesday",
+      "day_label": "2026-11-25 (Wednesday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-26",
+      "day_name": "Thursday",
+      "day_label": "2026-11-26 (Thursday)",
+      "trades": 2,
+      "wins": 2,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 100.0,
+      "net_pnl": 14.55,
+      "profit_factor": 99.9,
+      "tp1_hits": 2,
+      "tp2_hits": 2,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 7.28,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-27",
       "day_name": "Friday",
-      "day_label": "2026-10-16 (Friday)",
+      "day_label": "2026-11-27 (Friday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-28",
+      "day_name": "Saturday",
+      "day_label": "2026-11-28 (Saturday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-29",
+      "day_name": "Sunday",
+      "day_label": "2026-11-29 (Sunday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-11-30",
+      "day_name": "Monday",
+      "day_label": "2026-11-30 (Monday)",
+      "trades": 1,
+      "wins": 1,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 100.0,
+      "net_pnl": 7.39,
+      "profit_factor": 99.9,
+      "tp1_hits": 1,
+      "tp2_hits": 1,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 7.39,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-01",
+      "day_name": "Tuesday",
+      "day_label": "2026-12-01 (Tuesday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-02",
+      "day_name": "Wednesday",
+      "day_label": "2026-12-02 (Wednesday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-03",
+      "day_name": "Thursday",
+      "day_label": "2026-12-03 (Thursday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-04",
+      "day_name": "Friday",
+      "day_label": "2026-12-04 (Friday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-05",
+      "day_name": "Saturday",
+      "day_label": "2026-12-05 (Saturday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-06",
+      "day_name": "Sunday",
+      "day_label": "2026-12-06 (Sunday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-07",
+      "day_name": "Monday",
+      "day_label": "2026-12-07 (Monday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-08",
+      "day_name": "Tuesday",
+      "day_label": "2026-12-08 (Tuesday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-09",
+      "day_name": "Wednesday",
+      "day_label": "2026-12-09 (Wednesday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-10",
+      "day_name": "Thursday",
+      "day_label": "2026-12-10 (Thursday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-11",
+      "day_name": "Friday",
+      "day_label": "2026-12-11 (Friday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-12",
+      "day_name": "Saturday",
+      "day_label": "2026-12-12 (Saturday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-13",
+      "day_name": "Sunday",
+      "day_label": "2026-12-13 (Sunday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-14",
+      "day_name": "Monday",
+      "day_label": "2026-12-14 (Monday)",
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 0.0,
+      "net_pnl": 0,
+      "profit_factor": 0.0,
+      "tp1_hits": 0,
+      "tp2_hits": 0,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 0.0,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-15",
+      "day_name": "Tuesday",
+      "day_label": "2026-12-15 (Tuesday)",
+      "trades": 1,
+      "wins": 1,
+      "losses": 0,
+      "breakevens": 0,
+      "win_rate": 100.0,
+      "net_pnl": 7.51,
+      "profit_factor": 99.9,
+      "tp1_hits": 1,
+      "tp2_hits": 1,
+      "tp3_hits": 0,
+      "sl_hits": 0,
+      "max_sl": 0.0,
+      "max_tp": 7.51,
+      "max_cons_losses": 0,
+      "max_cons_loss_usd": 0.0
+    },
+    {
+      "date": "2026-12-16",
+      "day_name": "Wednesday",
+      "day_label": "2026-12-16 (Wednesday)",
       "trades": 0,
       "wins": 0,
       "losses": 0,
@@ -91,263 +1097,1648 @@
   ],
   "pair_breakdown": [
     {
-      "symbol": "XAU/USD",
-      "trades": 1,
-      "wins": 0,
+      "symbol": "USTEC",
+      "trades": 7,
+      "wins": 6,
       "losses": 1,
       "breakevens": 0,
-      "win_rate": 0.0,
-      "net_pnl": -0.91,
-      "profit_factor": 0.0,
-      "max_sl": 0.91,
-      "max_tp": 0.0,
+      "win_rate": 85.7,
+      "net_pnl": 36.3,
+      "profit_factor": 5.72,
+      "max_sl": 7.69,
+      "max_tp": 7.51,
       "max_cons_losses": 1,
-      "max_cons_loss_usd": 0.91,
-      "top_strategy": "\ud83e\uddea Quant 1m VWAP Z-Score Snapback (Exp)"
+      "max_cons_loss_usd": 7.69,
+      "top_strategy": "\ud83d\udc22 Turtle Soup 1m Liquidity Sweep (Exp)"
     }
   ],
   "standalone_strategy_simulations": [
     {
-      "strategy_key": "SESSION_MICRO_ORB_BREAKOUT",
-      "strategy_name": "\u23f0 Session Micro ORB Breakout (5m)",
+      "strategy_key": "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "strategy_name": "\ud83d\udc22 Turtle Soup 1m Liquidity Sweep (Exp)",
       "initial_balance": 1000.0,
       "lowest_balance": 1000.0,
       "lowest_time": "-",
-      "peak_balance": 1000.0,
-      "peak_time": "-",
-      "final_balance": 1000.0,
-      "net_pnl": 0.0,
-      "roi_pct": 0.0,
-      "max_drawdown_usd": 0.0,
-      "max_drawdown_pct": 0.0,
-      "survival_badge": "\ud83d\udca4 NO TRADES",
-      "survival_color": "#64748b",
-      "trades": 0,
-      "wins": 0,
-      "losses": 0,
-      "breakevens": 0,
-      "win_rate": 0.0,
-      "profit_factor": 0.0,
-      "max_cons_losses": 0,
-      "max_cons_loss_usd": 0.0,
-      "biggest_sl": 0.0,
-      "biggest_tp": 0.0,
-      "best_timeframes": "-",
-      "best_timeframes_tooltip": "No trades",
-      "best_pairs": "-",
-      "best_pairs_tooltip": "No trades"
-    },
-    {
-      "strategy_key": "QUANT_1M_VWAP_ZSCORE_SNAPBACK",
-      "strategy_name": "\ud83e\uddea Quant 1m VWAP Z-Score Snapback (Exp)",
-      "initial_balance": 1000.0,
-      "lowest_balance": 999.09,
-      "lowest_time": "2026-10-15T09:59",
-      "peak_balance": 1000.0,
-      "peak_time": "-",
-      "final_balance": 999.09,
-      "net_pnl": -0.91,
-      "roi_pct": -0.09,
-      "max_drawdown_usd": 0.91,
-      "max_drawdown_pct": 0.09,
-      "survival_badge": "\ud83d\udd34 DRAWDOWN",
-      "survival_color": "#f87171",
-      "trades": 1,
-      "wins": 0,
+      "peak_balance": 1036.3,
+      "peak_time": "2026-12-15T14:32",
+      "final_balance": 1036.3,
+      "net_pnl": 36.3,
+      "roi_pct": 3.63,
+      "max_drawdown_usd": 7.69,
+      "max_drawdown_pct": 0.76,
+      "survival_badge": "\u2705 PROFITABLE",
+      "survival_color": "#34d399",
+      "trades": 7,
+      "wins": 6,
       "losses": 1,
       "breakevens": 0,
-      "win_rate": 0.0,
-      "profit_factor": 0.0,
+      "win_rate": 85.7,
+      "profit_factor": 5.72,
       "max_cons_losses": 1,
-      "max_cons_loss_usd": 0.91,
-      "biggest_sl": 0.91,
-      "biggest_tp": 0.0,
-      "best_timeframes": "1m (0%)",
-      "best_timeframes_tooltip": "1m: $-0.91 PnL (0.0% WR, 1T)",
-      "best_pairs": "XAU/USD (0%)",
-      "best_pairs_tooltip": "XAU/USD: $-0.91 PnL (0.0% WR, 1T)"
+      "max_cons_loss_usd": 7.69,
+      "biggest_sl": 7.69,
+      "biggest_tp": 7.51,
+      "best_timeframes": "1m (86%)",
+      "best_timeframes_tooltip": "1m: $+36.30 PnL (85.7% WR, 7T)",
+      "best_pairs": "USTEC (86%)",
+      "best_pairs_tooltip": "USTEC: $+36.30 PnL (85.7% WR, 7T)"
     }
   ],
   "capital_safety": {
     "initial_balance": 1000.0,
-    "peak_balance": 1000.0,
-    "lowest_balance_ever": 999.09,
-    "lowest_balance_time": "2026-10-15 09:59",
-    "lowest_equity_ever": 999.09,
-    "final_balance": 999.09,
+    "peak_balance": 1036.3,
+    "lowest_balance_ever": 1000.0,
+    "lowest_balance_time": "2026-11-01 00:00",
+    "lowest_equity_ever": 999.99,
+    "final_balance": 1036.3,
     "is_account_zeroed": false,
     "capital_preserved": true,
     "preservation_badge": "\u2705 CAPITAL 100% PRESERVED (NO BLOWOUT RISK)",
     "preservation_color": "#10b981",
-    "preservation_desc": "Capital remained rock-solid. Lowest balance touched was $999.09.",
+    "preservation_desc": "Capital remained rock-solid. Lowest balance touched was $1,000.00.",
     "news_shield_saves": 0
   },
-  "lowest_balance_ever": 999.09,
-  "lowest_balance_time": "2026-10-15 09:59",
-  "peak_balance": 1000.0,
+  "lowest_balance_ever": 1000.0,
+  "lowest_balance_time": "2026-11-01 00:00",
+  "peak_balance": 1036.3,
   "is_account_zeroed": false,
   "news_shield_saves": 0,
-  "news_blackout_blocks": 0,
+  "news_blackout_blocks": 471,
   "daily_cb_triggered_days": [],
   "daily_cb_trigger_count": 0,
   "max_daily_loss_pct": 3.0,
   "equity_curve": [
     [
-      "2026-10-15 07:00",
+      "2026-11-01 23:20",
       1000.0
     ],
     [
-      "2026-10-15 10:04",
-      999.09
+      "2026-11-02 02:20",
+      1000.0
+    ],
+    [
+      "2026-11-02 05:02",
+      1000.0
+    ],
+    [
+      "2026-11-02 07:40",
+      1000.0
+    ],
+    [
+      "2026-11-02 10:18",
+      1000.0
+    ],
+    [
+      "2026-11-02 12:56",
+      1000.0
+    ],
+    [
+      "2026-11-02 15:34",
+      1000.0
+    ],
+    [
+      "2026-11-02 18:12",
+      1000.0
+    ],
+    [
+      "2026-11-02 20:50",
+      1000.0
+    ],
+    [
+      "2026-11-03 00:28",
+      1000.0
+    ],
+    [
+      "2026-11-03 03:05",
+      1000.0
+    ],
+    [
+      "2026-11-03 05:44",
+      1000.0
+    ],
+    [
+      "2026-11-03 08:21",
+      1000.0
+    ],
+    [
+      "2026-11-03 11:00",
+      1000.0
+    ],
+    [
+      "2026-11-03 13:37",
+      1000.0
+    ],
+    [
+      "2026-11-03 16:15",
+      1007.26
+    ],
+    [
+      "2026-11-03 18:53",
+      1007.26
+    ],
+    [
+      "2026-11-03 21:30",
+      1007.26
+    ],
+    [
+      "2026-11-04 01:09",
+      1007.26
+    ],
+    [
+      "2026-11-04 03:46",
+      1007.26
+    ],
+    [
+      "2026-11-04 06:25",
+      1007.26
+    ],
+    [
+      "2026-11-04 09:02",
+      1007.26
+    ],
+    [
+      "2026-11-04 11:40",
+      1007.26
+    ],
+    [
+      "2026-11-04 14:18",
+      1007.26
+    ],
+    [
+      "2026-11-04 16:56",
+      1007.26
+    ],
+    [
+      "2026-11-04 19:34",
+      1007.26
+    ],
+    [
+      "2026-11-04 23:12",
+      1007.26
+    ],
+    [
+      "2026-11-05 01:50",
+      1007.26
+    ],
+    [
+      "2026-11-05 04:28",
+      1007.26
+    ],
+    [
+      "2026-11-05 07:05",
+      1007.26
+    ],
+    [
+      "2026-11-05 09:44",
+      1007.26
+    ],
+    [
+      "2026-11-05 12:21",
+      1007.26
+    ],
+    [
+      "2026-11-05 15:00",
+      1007.26
+    ],
+    [
+      "2026-11-05 17:37",
+      1007.26
+    ],
+    [
+      "2026-11-05 20:15",
+      1007.26
+    ],
+    [
+      "2026-11-05 23:53",
+      1007.26
+    ],
+    [
+      "2026-11-06 02:30",
+      1007.26
+    ],
+    [
+      "2026-11-06 05:09",
+      1007.26
+    ],
+    [
+      "2026-11-06 07:46",
+      1007.26
+    ],
+    [
+      "2026-11-06 10:25",
+      1007.26
+    ],
+    [
+      "2026-11-06 13:02",
+      1007.26
+    ],
+    [
+      "2026-11-06 15:40",
+      1007.26
+    ],
+    [
+      "2026-11-06 18:18",
+      1007.26
+    ],
+    [
+      "2026-11-06 20:56",
+      1007.26
+    ],
+    [
+      "2026-11-09 00:39",
+      1007.26
+    ],
+    [
+      "2026-11-09 03:16",
+      1007.26
+    ],
+    [
+      "2026-11-09 05:55",
+      1007.26
+    ],
+    [
+      "2026-11-09 08:32",
+      1007.26
+    ],
+    [
+      "2026-11-09 11:10",
+      1007.26
+    ],
+    [
+      "2026-11-09 13:48",
+      1007.26
+    ],
+    [
+      "2026-11-09 16:26",
+      1007.26
+    ],
+    [
+      "2026-11-09 19:04",
+      1007.26
+    ],
+    [
+      "2026-11-09 21:42",
+      1007.26
+    ],
+    [
+      "2026-11-10 01:20",
+      1007.26
+    ],
+    [
+      "2026-11-10 03:58",
+      1007.26
+    ],
+    [
+      "2026-11-10 06:35",
+      1007.26
+    ],
+    [
+      "2026-11-10 09:14",
+      1007.26
+    ],
+    [
+      "2026-11-10 11:51",
+      1007.26
+    ],
+    [
+      "2026-11-10 14:30",
+      1007.26
+    ],
+    [
+      "2026-11-10 17:07",
+      1007.26
+    ],
+    [
+      "2026-11-10 19:45",
+      1007.26
+    ],
+    [
+      "2026-11-10 23:23",
+      1007.26
+    ],
+    [
+      "2026-11-11 02:00",
+      1007.26
+    ],
+    [
+      "2026-11-11 04:39",
+      1007.26
+    ],
+    [
+      "2026-11-11 07:16",
+      1007.26
+    ],
+    [
+      "2026-11-11 09:55",
+      1007.26
+    ],
+    [
+      "2026-11-11 12:32",
+      1007.26
+    ],
+    [
+      "2026-11-11 15:10",
+      1007.26
+    ],
+    [
+      "2026-11-11 17:48",
+      1007.26
+    ],
+    [
+      "2026-11-11 20:26",
+      1007.26
+    ],
+    [
+      "2026-11-12 00:04",
+      1007.26
+    ],
+    [
+      "2026-11-12 02:42",
+      1007.26
+    ],
+    [
+      "2026-11-12 05:20",
+      1007.26
+    ],
+    [
+      "2026-11-12 07:58",
+      1007.26
+    ],
+    [
+      "2026-11-12 10:35",
+      1007.26
+    ],
+    [
+      "2026-11-12 13:14",
+      1007.26
+    ],
+    [
+      "2026-11-12 15:51",
+      1007.26
+    ],
+    [
+      "2026-11-12 18:30",
+      1007.26
+    ],
+    [
+      "2026-11-12 21:07",
+      1014.53
+    ],
+    [
+      "2026-11-13 00:45",
+      1014.53
+    ],
+    [
+      "2026-11-13 03:23",
+      1014.53
+    ],
+    [
+      "2026-11-13 06:00",
+      1014.53
+    ],
+    [
+      "2026-11-13 08:39",
+      1014.53
+    ],
+    [
+      "2026-11-13 11:16",
+      1014.53
+    ],
+    [
+      "2026-11-13 13:55",
+      1014.53
+    ],
+    [
+      "2026-11-13 16:32",
+      1014.53
+    ],
+    [
+      "2026-11-13 19:10",
+      1014.53
+    ],
+    [
+      "2026-11-13 21:48",
+      1014.53
+    ],
+    [
+      "2026-11-16 01:30",
+      1014.53
+    ],
+    [
+      "2026-11-16 04:09",
+      1014.53
+    ],
+    [
+      "2026-11-16 06:46",
+      1014.53
+    ],
+    [
+      "2026-11-16 09:25",
+      1014.53
+    ],
+    [
+      "2026-11-16 12:02",
+      1014.53
+    ],
+    [
+      "2026-11-16 14:40",
+      1014.53
+    ],
+    [
+      "2026-11-16 17:18",
+      1014.53
+    ],
+    [
+      "2026-11-16 19:56",
+      1014.53
+    ],
+    [
+      "2026-11-16 23:34",
+      1014.53
+    ],
+    [
+      "2026-11-17 02:12",
+      1014.53
+    ],
+    [
+      "2026-11-17 04:50",
+      1014.53
+    ],
+    [
+      "2026-11-17 07:28",
+      1014.53
+    ],
+    [
+      "2026-11-17 10:05",
+      1014.53
+    ],
+    [
+      "2026-11-17 12:44",
+      1014.53
+    ],
+    [
+      "2026-11-17 15:21",
+      1014.53
+    ],
+    [
+      "2026-11-17 18:00",
+      1014.53
+    ],
+    [
+      "2026-11-17 20:37",
+      1014.53
+    ],
+    [
+      "2026-11-18 00:15",
+      1014.53
+    ],
+    [
+      "2026-11-18 02:53",
+      1014.53
+    ],
+    [
+      "2026-11-18 05:30",
+      1014.53
+    ],
+    [
+      "2026-11-18 08:09",
+      1014.53
+    ],
+    [
+      "2026-11-18 10:46",
+      1014.53
+    ],
+    [
+      "2026-11-18 13:25",
+      1014.53
+    ],
+    [
+      "2026-11-18 16:02",
+      1014.53
+    ],
+    [
+      "2026-11-18 18:40",
+      1014.53
+    ],
+    [
+      "2026-11-18 21:18",
+      1014.53
+    ],
+    [
+      "2026-11-19 00:56",
+      1014.53
+    ],
+    [
+      "2026-11-19 03:34",
+      1014.53
+    ],
+    [
+      "2026-11-19 06:12",
+      1014.53
+    ],
+    [
+      "2026-11-19 08:50",
+      1014.53
+    ],
+    [
+      "2026-11-19 11:28",
+      1014.53
+    ],
+    [
+      "2026-11-19 14:05",
+      1014.53
+    ],
+    [
+      "2026-11-19 16:44",
+      1014.53
+    ],
+    [
+      "2026-11-19 19:21",
+      1014.53
+    ],
+    [
+      "2026-11-19 23:00",
+      1014.53
+    ],
+    [
+      "2026-11-20 01:37",
+      1014.53
+    ],
+    [
+      "2026-11-20 04:25",
+      1014.53
+    ],
+    [
+      "2026-11-20 07:03",
+      1014.53
+    ],
+    [
+      "2026-11-20 09:41",
+      1014.53
+    ],
+    [
+      "2026-11-20 12:19",
+      1014.53
+    ],
+    [
+      "2026-11-20 14:57",
+      1014.53
+    ],
+    [
+      "2026-11-20 17:35",
+      1014.53
+    ],
+    [
+      "2026-11-20 20:13",
+      1014.53
+    ],
+    [
+      "2026-11-22 23:58",
+      1014.53
+    ],
+    [
+      "2026-11-23 02:35",
+      1014.53
+    ],
+    [
+      "2026-11-23 05:14",
+      1014.53
+    ],
+    [
+      "2026-11-23 07:51",
+      1014.53
+    ],
+    [
+      "2026-11-23 10:30",
+      1014.53
+    ],
+    [
+      "2026-11-23 13:07",
+      1014.53
+    ],
+    [
+      "2026-11-23 15:54",
+      1014.53
+    ],
+    [
+      "2026-11-23 18:31",
+      1014.53
+    ],
+    [
+      "2026-11-23 21:10",
+      1014.53
+    ],
+    [
+      "2026-11-24 00:47",
+      1014.53
+    ],
+    [
+      "2026-11-24 03:25",
+      1014.53
+    ],
+    [
+      "2026-11-24 06:03",
+      1014.53
+    ],
+    [
+      "2026-11-24 08:41",
+      1014.53
+    ],
+    [
+      "2026-11-24 11:19",
+      1014.53
+    ],
+    [
+      "2026-11-24 13:57",
+      1014.53
+    ],
+    [
+      "2026-11-24 16:35",
+      1014.53
+    ],
+    [
+      "2026-11-24 19:13",
+      1014.53
+    ],
+    [
+      "2026-11-24 21:50",
+      1006.84
+    ],
+    [
+      "2026-11-25 01:29",
+      1006.84
+    ],
+    [
+      "2026-11-25 04:06",
+      1006.84
+    ],
+    [
+      "2026-11-25 06:45",
+      1006.84
+    ],
+    [
+      "2026-11-25 09:22",
+      1006.84
+    ],
+    [
+      "2026-11-25 12:00",
+      1006.84
+    ],
+    [
+      "2026-11-25 14:38",
+      1006.84
+    ],
+    [
+      "2026-11-25 17:15",
+      1006.84
+    ],
+    [
+      "2026-11-25 19:54",
+      1006.84
+    ],
+    [
+      "2026-11-25 23:31",
+      1006.84
+    ],
+    [
+      "2026-11-26 02:10",
+      1006.84
+    ],
+    [
+      "2026-11-26 04:47",
+      1006.84
+    ],
+    [
+      "2026-11-26 07:25",
+      1006.84
+    ],
+    [
+      "2026-11-26 10:06",
+      1006.84
+    ],
+    [
+      "2026-11-26 12:45",
+      1006.84
+    ],
+    [
+      "2026-11-26 15:22",
+      1014.12
+    ],
+    [
+      "2026-11-26 23:00",
+      1021.39
+    ],
+    [
+      "2026-11-27 01:38",
+      1021.39
+    ],
+    [
+      "2026-11-27 04:15",
+      1021.39
+    ],
+    [
+      "2026-11-27 06:54",
+      1021.39
+    ],
+    [
+      "2026-11-27 09:31",
+      1021.39
+    ],
+    [
+      "2026-11-27 12:10",
+      1021.39
+    ],
+    [
+      "2026-11-27 14:47",
+      1021.39
+    ],
+    [
+      "2026-11-27 17:25",
+      1021.39
+    ],
+    [
+      "2026-11-30 00:48",
+      1021.39
+    ],
+    [
+      "2026-11-30 03:26",
+      1021.39
+    ],
+    [
+      "2026-11-30 06:04",
+      1021.39
+    ],
+    [
+      "2026-11-30 08:42",
+      1021.39
+    ],
+    [
+      "2026-11-30 11:20",
+      1021.39
+    ],
+    [
+      "2026-11-30 13:58",
+      1021.39
+    ],
+    [
+      "2026-11-30 16:35",
+      1028.78
+    ],
+    [
+      "2026-11-30 19:14",
+      1028.78
+    ],
+    [
+      "2026-11-30 21:51",
+      1028.78
+    ],
+    [
+      "2026-12-01 01:30",
+      1028.78
+    ],
+    [
+      "2026-12-01 04:07",
+      1028.78
+    ],
+    [
+      "2026-12-01 06:45",
+      1028.78
+    ],
+    [
+      "2026-12-01 09:23",
+      1028.78
+    ],
+    [
+      "2026-12-01 12:00",
+      1028.78
+    ],
+    [
+      "2026-12-01 14:39",
+      1028.78
+    ],
+    [
+      "2026-12-01 17:16",
+      1028.78
+    ],
+    [
+      "2026-12-01 19:55",
+      1028.78
+    ],
+    [
+      "2026-12-01 23:32",
+      1028.78
+    ],
+    [
+      "2026-12-02 02:10",
+      1028.78
+    ],
+    [
+      "2026-12-02 04:48",
+      1028.78
+    ],
+    [
+      "2026-12-02 07:26",
+      1028.78
+    ],
+    [
+      "2026-12-02 10:04",
+      1028.78
+    ],
+    [
+      "2026-12-02 12:42",
+      1028.78
+    ],
+    [
+      "2026-12-02 15:20",
+      1028.78
+    ],
+    [
+      "2026-12-02 17:58",
+      1028.78
+    ],
+    [
+      "2026-12-02 20:35",
+      1028.78
+    ],
+    [
+      "2026-12-03 00:14",
+      1028.78
+    ],
+    [
+      "2026-12-03 02:51",
+      1028.78
+    ],
+    [
+      "2026-12-03 05:30",
+      1028.78
+    ],
+    [
+      "2026-12-03 08:07",
+      1028.78
+    ],
+    [
+      "2026-12-03 10:45",
+      1028.78
+    ],
+    [
+      "2026-12-03 13:23",
+      1028.78
+    ],
+    [
+      "2026-12-03 16:00",
+      1028.78
+    ],
+    [
+      "2026-12-03 18:39",
+      1028.78
+    ],
+    [
+      "2026-12-03 21:16",
+      1028.78
+    ],
+    [
+      "2026-12-04 00:55",
+      1028.78
+    ],
+    [
+      "2026-12-04 03:32",
+      1028.78
+    ],
+    [
+      "2026-12-04 06:10",
+      1028.78
+    ],
+    [
+      "2026-12-04 08:48",
+      1028.78
+    ],
+    [
+      "2026-12-04 11:26",
+      1028.78
+    ],
+    [
+      "2026-12-04 14:04",
+      1028.78
+    ],
+    [
+      "2026-12-04 16:42",
+      1028.78
+    ],
+    [
+      "2026-12-04 19:20",
+      1028.78
+    ],
+    [
+      "2026-12-06 23:02",
+      1028.78
+    ],
+    [
+      "2026-12-07 01:40",
+      1028.78
+    ],
+    [
+      "2026-12-07 04:18",
+      1028.78
+    ],
+    [
+      "2026-12-07 06:56",
+      1028.78
+    ],
+    [
+      "2026-12-07 09:34",
+      1028.78
+    ],
+    [
+      "2026-12-07 12:12",
+      1028.78
+    ],
+    [
+      "2026-12-07 14:50",
+      1028.78
+    ],
+    [
+      "2026-12-07 17:28",
+      1028.78
+    ],
+    [
+      "2026-12-07 20:05",
+      1028.78
+    ],
+    [
+      "2026-12-07 23:44",
+      1028.78
+    ],
+    [
+      "2026-12-08 02:21",
+      1028.78
+    ],
+    [
+      "2026-12-08 05:00",
+      1028.78
+    ],
+    [
+      "2026-12-08 07:37",
+      1028.78
+    ],
+    [
+      "2026-12-08 10:15",
+      1028.78
+    ],
+    [
+      "2026-12-08 12:53",
+      1028.78
+    ],
+    [
+      "2026-12-08 15:30",
+      1028.78
+    ],
+    [
+      "2026-12-08 18:09",
+      1028.78
+    ],
+    [
+      "2026-12-08 20:55",
+      1028.78
+    ],
+    [
+      "2026-12-09 00:32",
+      1028.78
+    ],
+    [
+      "2026-12-09 03:10",
+      1028.78
+    ],
+    [
+      "2026-12-09 05:48",
+      1028.78
+    ],
+    [
+      "2026-12-09 08:26",
+      1028.78
+    ],
+    [
+      "2026-12-09 11:04",
+      1028.78
+    ],
+    [
+      "2026-12-09 13:42",
+      1028.78
+    ],
+    [
+      "2026-12-09 16:20",
+      1028.78
+    ],
+    [
+      "2026-12-09 18:58",
+      1028.78
+    ],
+    [
+      "2026-12-09 21:35",
+      1028.78
+    ],
+    [
+      "2026-12-10 01:14",
+      1028.78
+    ],
+    [
+      "2026-12-10 03:51",
+      1028.78
+    ],
+    [
+      "2026-12-10 06:30",
+      1028.78
+    ],
+    [
+      "2026-12-10 09:07",
+      1028.78
+    ],
+    [
+      "2026-12-10 11:45",
+      1028.78
+    ],
+    [
+      "2026-12-10 14:23",
+      1028.78
+    ],
+    [
+      "2026-12-10 17:00",
+      1028.78
+    ],
+    [
+      "2026-12-10 19:39",
+      1028.78
+    ],
+    [
+      "2026-12-10 23:16",
+      1028.78
+    ],
+    [
+      "2026-12-11 01:55",
+      1028.78
+    ],
+    [
+      "2026-12-11 04:32",
+      1028.78
+    ],
+    [
+      "2026-12-11 07:10",
+      1028.78
+    ],
+    [
+      "2026-12-11 09:48",
+      1028.78
+    ],
+    [
+      "2026-12-11 12:26",
+      1028.78
+    ],
+    [
+      "2026-12-11 15:04",
+      1028.78
+    ],
+    [
+      "2026-12-11 17:42",
+      1028.78
+    ],
+    [
+      "2026-12-11 20:20",
+      1028.78
+    ],
+    [
+      "2026-12-14 00:02",
+      1028.78
+    ],
+    [
+      "2026-12-14 02:40",
+      1028.78
+    ],
+    [
+      "2026-12-14 05:18",
+      1028.78
+    ],
+    [
+      "2026-12-14 07:56",
+      1028.78
+    ],
+    [
+      "2026-12-14 10:34",
+      1028.78
+    ],
+    [
+      "2026-12-14 13:12",
+      1028.78
+    ],
+    [
+      "2026-12-14 15:50",
+      1028.78
+    ],
+    [
+      "2026-12-14 18:28",
+      1028.78
+    ],
+    [
+      "2026-12-14 21:05",
+      1028.78
+    ],
+    [
+      "2026-12-15 00:44",
+      1028.78
+    ],
+    [
+      "2026-12-15 03:21",
+      1028.78
+    ],
+    [
+      "2026-12-15 06:00",
+      1028.78
+    ],
+    [
+      "2026-12-15 08:37",
+      1028.78
+    ],
+    [
+      "2026-12-15 11:15",
+      1028.78
+    ],
+    [
+      "2026-12-15 13:53",
+      1028.78
+    ],
+    [
+      "2026-12-15 16:30",
+      1036.3
+    ],
+    [
+      "2026-12-15 19:09",
+      1036.3
+    ],
+    [
+      "2026-12-15 21:46",
+      1036.3
+    ],
+    [
+      "2026-12-16 01:25",
+      1036.3
+    ],
+    [
+      "2026-12-16 04:02",
+      1036.3
+    ],
+    [
+      "2026-12-16 06:40",
+      1036.3
+    ],
+    [
+      "2026-12-16 09:18",
+      1036.3
+    ],
+    [
+      "2026-12-16 11:56",
+      1036.3
+    ],
+    [
+      "2026-12-16 12:03",
+      1036.3
     ]
   ],
   "leaderboard": [
     {
-      "strategy_key": "SESSION_MICRO_ORB_BREAKOUT",
-      "strategy_name": "\u23f0 Session Micro ORB Breakout (5m)",
-      "total_trades": 0,
-      "wins": 0,
-      "losses": 0,
-      "breakevens": 0,
-      "win_rate": 0.0,
-      "net_pnl": 0.0,
-      "net_loss": 0.0,
-      "gross_profit": 0.0,
-      "gross_loss": 0.0,
-      "profit_factor": 0.0,
-      "biggest_sl_loss": 0.0,
-      "sl_hits": 0,
-      "tp_hits": 0,
-      "tp2_hits": 0,
-      "biggest_tp": 0.0,
-      "net_profit": 0.0,
-      "active_trades": 0,
-      "status_badge": "\ud83d\udca4 No Triggers",
-      "best_timeframes": "-",
-      "best_pairs": "-",
-      "symbol_breakdown": {},
-      "max_cons_losses": 0,
-      "max_cons_loss_usd": 0.0,
-      "best_timeframes_tooltip": "No trades recorded",
-      "best_timeframes_raw": [],
-      "best_pairs_tooltip": "No trades recorded",
-      "best_pairs_raw": [],
-      "rank": 1,
-      "rank_display": "\ud83e\udd47 1"
-    },
-    {
-      "strategy_key": "QUANT_1M_VWAP_ZSCORE_SNAPBACK",
-      "strategy_name": "\ud83e\uddea Quant 1m VWAP Z-Score Snapback (Exp)",
-      "total_trades": 1,
-      "wins": 0,
+      "strategy_key": "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "strategy_name": "\ud83d\udc22 Turtle Soup 1m Liquidity Sweep (Exp)",
+      "total_trades": 7,
+      "wins": 6,
       "losses": 1,
       "breakevens": 0,
-      "win_rate": 0.0,
-      "net_pnl": -0.91,
-      "net_loss": -0.91,
-      "gross_profit": 0.0,
-      "gross_loss": 0.91,
-      "profit_factor": 0.0,
-      "biggest_sl_loss": 0.91,
+      "win_rate": 85.7,
+      "net_pnl": 36.3,
+      "net_loss": -7.69,
+      "gross_profit": 43.989999999999995,
+      "gross_loss": 7.69,
+      "profit_factor": 5.72,
+      "biggest_sl_loss": 7.69,
       "sl_hits": 1,
-      "tp_hits": 0,
-      "tp2_hits": 0,
-      "biggest_tp": 0.0,
-      "net_profit": 0.0,
+      "tp_hits": 6,
+      "tp2_hits": 6,
+      "biggest_tp": 7.51,
+      "net_profit": 43.99,
       "active_trades": 0,
-      "status_badge": "\ud83d\udd34 Drawdown",
-      "best_timeframes": "1m (0%)",
-      "best_pairs": "XAU/USD (0%)",
+      "status_badge": "\ud83d\udd25 Alpha Beast",
+      "best_timeframes": "1m (86%)",
+      "best_pairs": "USTEC (86%)",
       "symbol_breakdown": {
-        "XAU/USD": {
-          "wins": 0,
+        "USTEC": {
+          "wins": 6,
           "losses": 1,
           "breakevens": 0,
-          "pnl": -0.91,
-          "win_rate": 0.0
+          "pnl": 36.3,
+          "win_rate": 85.7
         }
       },
       "max_cons_losses": 1,
-      "max_cons_loss_usd": 0.91,
-      "best_timeframes_tooltip": "1m: $-0.91 PnL (0.0% WR, 1T)",
+      "max_cons_loss_usd": 7.69,
+      "best_timeframes_tooltip": "1m: $+36.30 PnL (85.7% WR, 7T)",
       "best_timeframes_raw": [
         "1m"
       ],
-      "best_pairs_tooltip": "XAU/USD: $-0.91 PnL (0.0% WR, 1T)",
+      "best_pairs_tooltip": "USTEC: $+36.30 PnL (85.7% WR, 7T)",
       "best_pairs_raw": [
-        "XAU/USD"
+        "USTEC"
       ],
-      "rank": 2,
-      "rank_display": "\ud83e\udd48 2"
+      "rank": 1,
+      "rank_display": "\ud83e\udd47 1"
     }
   ],
   "closed_batches": [
     {
       "batch_id": 100001,
-      "symbol": "XAU/USD",
-      "broker_sym": "XAUUSDm",
+      "symbol": "USTEC",
+      "broker_sym": "USTECm",
       "timeframe": "1m",
-      "strategy_used": "QUANT_1M_VWAP_ZSCORE_SNAPBACK",
-      "strategy_name": "\ud83e\uddea Quant 1m VWAP Z-Score Snapback (Exp)",
+      "strategy_used": "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "strategy_name": "\ud83d\udc22 Turtle Soup 1m Liquidity Sweep (Exp)",
       "action": "BUY",
-      "entry_price": 2648.8875,
-      "spread_applied": 0.15,
-      "slippage_applied": 0.0375,
-      "commission_rate": 6.0,
+      "entry_price": 28151.05,
+      "spread_applied": 0.06,
+      "slippage_applied": 0.0,
+      "commission_rate": 0.63,
       "entry_type": "ASK (Close+Spread)",
-      "total_lots": 0.04,
-      "sl_price": 2647.1,
-      "tp1_price": 2649.9,
-      "tp2_price": 2649.9,
-      "tp3_price": 2649.9,
-      "risk_usd": 7.15,
+      "total_lots": 0.13,
+      "sl_price": 28207.48129,
+      "tp1_price": 28207.48129,
+      "tp2_price": 28207.48129,
+      "tp3_price": 28207.48129,
+      "risk_usd": 7.35,
       "breakeven_mode": "smart_breathing_be",
       "smart_solution": true,
-      "breakeven_sl": 2648.8875,
-      "soft_breakeven_sl": 2648.6875,
-      "lot_tp1": 0.03,
+      "breakeven_sl": 28151.05,
+      "soft_breakeven_sl": 28144.63054,
+      "lot_tp1": 0.12,
       "lot_tp2": 0.01,
       "lot_tp3": 0.0,
       "remaining_lots": 0.0,
+      "is_breakeven": true,
+      "tp1_hit": true,
+      "tp2_hit": true,
+      "accumulated_pnl": 7.256067700000058,
+      "realized_balance_credited": 7.26,
+      "executed_at": "2026-11-03T14:30:00+00:00",
+      "entry_time": "2026-11-03T14:30:00+00:00",
+      "entry_bar_close_time": "2026-11-03 14:31:00+00:00",
+      "entry_bar_idx": 2310,
+      "max_hold_bars": 20,
+      "be_trigger_r": 999.0,
+      "orig_sl_dist": 56.551290000003064,
+      "last_eval_time": "2026-11-03 14:35:00+00:00",
+      "status": "WIN",
+      "commission": 0.08,
+      "swap": 0.0,
+      "costs_usd": 0.08,
+      "profit": 7.26,
+      "closed_at": "2026-11-03T14:35:00+00:00",
+      "exit_price": 28207.48129,
+      "exit_reason": "TP2_RUNNER_WIN"
+    },
+    {
+      "batch_id": 100002,
+      "symbol": "USTEC",
+      "broker_sym": "USTECm",
+      "timeframe": "1m",
+      "strategy_used": "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "strategy_name": "\ud83d\udc22 Turtle Soup 1m Liquidity Sweep (Exp)",
+      "action": "BUY",
+      "entry_price": 28254.34,
+      "spread_applied": 0.06,
+      "slippage_applied": 0.0,
+      "commission_rate": 0.63,
+      "entry_type": "ASK (Close+Spread)",
+      "total_lots": 0.18,
+      "sl_price": 28295.38386,
+      "tp1_price": 28295.38386,
+      "tp2_price": 28295.38386,
+      "tp3_price": 28295.38386,
+      "risk_usd": 7.41,
+      "breakeven_mode": "smart_breathing_be",
+      "smart_solution": true,
+      "breakeven_sl": 28254.34,
+      "soft_breakeven_sl": 28249.66911,
+      "lot_tp1": 0.17,
+      "lot_tp2": 0.01,
+      "lot_tp3": 0.0,
+      "remaining_lots": 0.0,
+      "is_breakeven": true,
+      "tp1_hit": true,
+      "tp2_hit": true,
+      "accumulated_pnl": 7.277894800000286,
+      "realized_balance_credited": 7.28,
+      "executed_at": "2026-11-12T20:32:00+00:00",
+      "entry_time": "2026-11-12T20:32:00+00:00",
+      "entry_bar_close_time": "2026-11-12 20:33:00+00:00",
+      "entry_bar_idx": 12327,
+      "max_hold_bars": 20,
+      "be_trigger_r": 999.0,
+      "orig_sl_dist": 41.16386000000057,
+      "last_eval_time": "2026-11-12 20:40:00+00:00",
+      "status": "WIN",
+      "commission": 0.11,
+      "swap": 0.0,
+      "costs_usd": 0.11,
+      "profit": 7.28,
+      "closed_at": "2026-11-12T20:40:00+00:00",
+      "exit_price": 28295.38386,
+      "exit_reason": "TP2_RUNNER_WIN"
+    },
+    {
+      "batch_id": 100003,
+      "symbol": "USTEC",
+      "broker_sym": "USTECm",
+      "timeframe": "1m",
+      "strategy_used": "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "strategy_name": "\ud83d\udc22 Turtle Soup 1m Liquidity Sweep (Exp)",
+      "action": "BUY",
+      "entry_price": 26193.3,
+      "spread_applied": 0.06,
+      "slippage_applied": 0.0,
+      "commission_rate": 0.63,
+      "entry_type": "ASK (Close+Spread)",
+      "total_lots": 0.16,
+      "sl_price": 26145.863,
+      "tp1_price": 26240.617,
+      "tp2_price": 26240.617,
+      "tp3_price": 26240.617,
+      "risk_usd": 7.59,
+      "breakeven_mode": "smart_breathing_be",
+      "smart_solution": true,
+      "breakeven_sl": 26193.3,
+      "soft_breakeven_sl": 26187.91625,
+      "lot_tp1": 0.15,
+      "lot_tp2": 0.01,
+      "lot_tp3": 0.0,
+      "remaining_lots": 0.16,
       "is_breakeven": false,
       "tp1_hit": false,
       "tp2_hit": false,
-      "accumulated_pnl": -0.9100000000000728,
-      "realized_balance_credited": -0.91,
-      "executed_at": "2026-10-15T09:44:00+00:00",
-      "entry_time": "2026-10-15T09:44:00+00:00",
-      "entry_bar_close_time": "2026-10-15 09:45:00+00:00",
-      "entry_bar_idx": 44,
-      "max_hold_bars": 15,
-      "be_trigger_r": 0.0,
-      "orig_sl_dist": 1.787499999999909,
-      "last_eval_time": "2026-10-15 09:59:00+00:00",
+      "accumulated_pnl": -7.689919999999693,
+      "realized_balance_credited": -7.69,
+      "executed_at": "2026-11-24T19:52:00+00:00",
+      "entry_time": "2026-11-24T19:52:00+00:00",
+      "entry_bar_close_time": "2026-11-24 19:53:00+00:00",
+      "entry_bar_idx": 23292,
+      "max_hold_bars": 20,
+      "be_trigger_r": 999.0,
+      "orig_sl_dist": 47.43700000000172,
+      "last_eval_time": "2026-11-24 19:55:00+00:00",
       "status": "LOSS",
-      "commission": 0.24,
+      "commission": 0.1,
       "swap": 0.0,
-      "costs_usd": 0.24,
-      "profit": -0.91,
-      "closed_at": "2026-10-15T09:59:00+00:00",
-      "exit_price": 2648.72,
-      "exit_reason": "TIME_STOP"
+      "costs_usd": 0.1,
+      "profit": -7.69,
+      "closed_at": "2026-11-24T19:55:00+00:00",
+      "exit_price": 26145.863,
+      "exit_reason": "FULL_SL"
+    },
+    {
+      "batch_id": 100004,
+      "symbol": "USTEC",
+      "broker_sym": "USTECm",
+      "timeframe": "1m",
+      "strategy_used": "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "strategy_name": "\ud83d\udc22 Turtle Soup 1m Liquidity Sweep (Exp)",
+      "action": "BUY",
+      "entry_price": 26214.71,
+      "spread_applied": 0.06,
+      "slippage_applied": 0.0,
+      "commission_rate": 0.63,
+      "entry_type": "ASK (Close+Spread)",
+      "total_lots": 0.26,
+      "sl_price": 26243.30814,
+      "tp1_price": 26243.30814,
+      "tp2_price": 26243.30814,
+      "tp3_price": 26243.30814,
+      "risk_usd": 7.47,
+      "breakeven_mode": "smart_breathing_be",
+      "smart_solution": true,
+      "breakeven_sl": 26214.71,
+      "soft_breakeven_sl": 26211.45339,
+      "lot_tp1": 0.25,
+      "lot_tp2": 0.01,
+      "lot_tp3": 0.0,
+      "remaining_lots": 0.0,
+      "is_breakeven": true,
+      "tp1_hit": true,
+      "tp2_hit": true,
+      "accumulated_pnl": 7.2755164000004875,
+      "realized_balance_credited": 7.28,
+      "executed_at": "2026-11-26T14:30:00+00:00",
+      "entry_time": "2026-11-26T14:30:00+00:00",
+      "entry_bar_close_time": "2026-11-26 14:31:00+00:00",
+      "entry_bar_idx": 25726,
+      "max_hold_bars": 20,
+      "be_trigger_r": 999.0,
+      "orig_sl_dist": 28.718140000004496,
+      "last_eval_time": "2026-11-26 14:31:00+00:00",
+      "status": "WIN",
+      "commission": 0.16,
+      "swap": 0.0,
+      "costs_usd": 0.16,
+      "profit": 7.28,
+      "closed_at": "2026-11-26T14:31:00+00:00",
+      "exit_price": 26243.30814,
+      "exit_reason": "TP2_RUNNER_WIN"
+    },
+    {
+      "batch_id": 100005,
+      "symbol": "USTEC",
+      "broker_sym": "USTECm",
+      "timeframe": "1m",
+      "strategy_used": "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "strategy_name": "\ud83d\udc22 Turtle Soup 1m Liquidity Sweep (Exp)",
+      "action": "SELL",
+      "entry_price": 26272.64,
+      "spread_applied": 0.06,
+      "slippage_applied": 0.0,
+      "commission_rate": 0.63,
+      "entry_type": "BID (Close)",
+      "total_lots": 0.36,
+      "sl_price": 26251.79343,
+      "tp1_price": 26251.79343,
+      "tp2_price": 26251.79343,
+      "tp3_price": 26251.79343,
+      "risk_usd": 7.5,
+      "breakeven_mode": "smart_breathing_be",
+      "smart_solution": true,
+      "breakeven_sl": 26272.64,
+      "soft_breakeven_sl": 26275.00893,
+      "lot_tp1": 0.35,
+      "lot_tp2": 0.01,
+      "lot_tp3": 0.0,
+      "remaining_lots": 0.0,
+      "is_breakeven": true,
+      "tp1_hit": true,
+      "tp2_hit": true,
+      "accumulated_pnl": 7.274765199999237,
+      "realized_balance_credited": 7.27,
+      "executed_at": "2026-11-26T16:03:00+00:00",
+      "entry_time": "2026-11-26T16:03:00+00:00",
+      "entry_bar_close_time": "2026-11-26 16:04:00+00:00",
+      "entry_bar_idx": 25819,
+      "max_hold_bars": 20,
+      "be_trigger_r": 999.0,
+      "orig_sl_dist": 20.84657000000152,
+      "last_eval_time": "2026-11-26 16:18:00+00:00",
+      "status": "WIN",
+      "commission": 0.23,
+      "swap": 0.0,
+      "costs_usd": 0.23,
+      "profit": 7.27,
+      "closed_at": "2026-11-26T16:18:00+00:00",
+      "exit_price": 26251.79343,
+      "exit_reason": "TP2_RUNNER_WIN"
+    },
+    {
+      "batch_id": 100006,
+      "symbol": "USTEC",
+      "broker_sym": "USTECm",
+      "timeframe": "1m",
+      "strategy_used": "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "strategy_name": "\ud83d\udc22 Turtle Soup 1m Liquidity Sweep (Exp)",
+      "action": "BUY",
+      "entry_price": 26976.1,
+      "spread_applied": 0.06,
+      "slippage_applied": 0.0,
+      "commission_rate": 0.63,
+      "entry_type": "ASK (Close+Spread)",
+      "total_lots": 0.12,
+      "sl_price": 27038.34557,
+      "tp1_price": 27038.34557,
+      "tp2_price": 27038.34557,
+      "tp3_price": 27038.34557,
+      "risk_usd": 7.48,
+      "breakeven_mode": "smart_breathing_be",
+      "smart_solution": true,
+      "breakeven_sl": 26976.1,
+      "soft_breakeven_sl": 26969.01982,
+      "lot_tp1": 0.11,
+      "lot_tp2": 0.01,
+      "lot_tp3": 0.0,
+      "remaining_lots": 0.0,
+      "is_breakeven": true,
+      "tp1_hit": true,
+      "tp2_hit": true,
+      "accumulated_pnl": 7.389468400000332,
+      "realized_balance_credited": 7.39,
+      "executed_at": "2026-11-30T16:01:00+00:00",
+      "entry_time": "2026-11-30T16:01:00+00:00",
+      "entry_bar_close_time": "2026-11-30 16:02:00+00:00",
+      "entry_bar_idx": 28112,
+      "max_hold_bars": 20,
+      "be_trigger_r": 999.0,
+      "orig_sl_dist": 62.36557000000175,
+      "last_eval_time": "2026-11-30 16:12:00+00:00",
+      "status": "WIN",
+      "commission": 0.08,
+      "swap": 0.0,
+      "costs_usd": 0.08,
+      "profit": 7.39,
+      "closed_at": "2026-11-30T16:12:00+00:00",
+      "exit_price": 27038.34557,
+      "exit_reason": "TP2_RUNNER_WIN"
+    },
+    {
+      "batch_id": 100007,
+      "symbol": "USTEC",
+      "broker_sym": "USTECm",
+      "timeframe": "1m",
+      "strategy_used": "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "strategy_name": "\ud83d\udc22 Turtle Soup 1m Liquidity Sweep (Exp)",
+      "action": "SELL",
+      "entry_price": 26239.0,
+      "spread_applied": 0.06,
+      "slippage_applied": 0.0,
+      "commission_rate": 0.63,
+      "entry_type": "BID (Close)",
+      "total_lots": 0.15,
+      "sl_price": 26188.31986,
+      "tp1_price": 26188.31986,
+      "tp2_price": 26188.31986,
+      "tp3_price": 26188.31986,
+      "risk_usd": 7.6,
+      "breakeven_mode": "smart_breathing_be",
+      "smart_solution": true,
+      "breakeven_sl": 26239.0,
+      "soft_breakeven_sl": 26244.75911,
+      "lot_tp1": 0.14,
+      "lot_tp2": 0.01,
+      "lot_tp3": 0.0,
+      "remaining_lots": 0.0,
+      "is_breakeven": true,
+      "tp1_hit": true,
+      "tp2_hit": true,
+      "accumulated_pnl": 7.51202100000006,
+      "realized_balance_credited": 7.51,
+      "executed_at": "2026-12-15T14:31:00+00:00",
+      "entry_time": "2026-12-15T14:31:00+00:00",
+      "entry_bar_close_time": "2026-12-15 14:32:00+00:00",
+      "entry_bar_idx": 43183,
+      "max_hold_bars": 20,
+      "be_trigger_r": 999.0,
+      "orig_sl_dist": 50.68014000000039,
+      "last_eval_time": "2026-12-15 14:32:00+00:00",
+      "status": "WIN",
+      "commission": 0.09,
+      "swap": 0.0,
+      "costs_usd": 0.09,
+      "profit": 7.51,
+      "closed_at": "2026-12-15T14:32:00+00:00",
+      "exit_price": 26188.31986,
+      "exit_reason": "TP2_RUNNER_WIN"
     }
   ],
   "settings_used": {
     "selected_symbols": [
-      "XAU/USD"
+      "USTEC"
     ],
     "timeframes": [
-      "1m",
-      "15m"
+      "1m"
     ],
     "active_strategies": [
-      "QUANT_1M_VWAP_ZSCORE_SNAPBACK",
-      "SESSION_MICRO_ORB_BREAKOUT"
+      "BOOK_1M_TURTLE_SOUP_SWEEP"
     ],
-    "date_from": "2026-10-15",
-    "date_to": "2026-10-16",
+    "date_from": "2026-11-01",
+    "date_to": "2026-12-16",
     "initial_balance": 1000.0,
+    "target_trades_per_symbol": 0,
+    "scan_delay_mins": 0.25,
+    "batch_lot_size": 0.01,
+    "max_active_batches": 2,
+    "max_open_per_symbol": 1,
+    "max_dollar_risk": 0.0,
+    "min_pillars_required": 5,
+    "allow_same_tf_trades": false,
+    "allow_diff_strat_same_tf": true,
+    "breakeven_mode": "smart_breathing_be",
+    "active_sessions": [
+      "London Session",
+      "New York Session"
+    ],
+    "htf_filter_enabled": false,
+    "smart_solution_enabled": true,
+    "news_filter_enabled": true,
+    "spread_model": "broker",
+    "commission_per_lot": 0.63,
+    "slippage_pips": 0.0,
+    "enable_swaps": true,
+    "sl_atr_mult": 1.5,
+    "tp1_atr_mult": 1.5,
+    "tp2_rr_mult": 2.5,
+    "tp3_rr_mult": 3.0,
+    "tp1_booking_pct": 100.0,
+    "tp2_booking_pct": 0.0,
+    "tp3_booking_pct": 0.0,
+    "max_daily_loss_pct": 3.0,
     "micro_risk_pct": 0.75,
-    "max_dollar_risk": 10.0
+    "orb_vol_regime_enabled": true,
+    "orb_vol_regime_mult": 0.9,
+    "worst_case_sl_first": true,
+    "scalp_exit_mode": "VOLMAN_1TO1"
   }
 }

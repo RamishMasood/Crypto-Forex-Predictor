@@ -1,5 +1,9 @@
 from datetime import datetime, timezone
 from typing import List, Tuple, Optional, Dict, Any, Union
+from zoneinfo import ZoneInfo
+
+_TZ_LONDON = ZoneInfo("Europe/London")
+_TZ_NY = ZoneInfo("America/New_York")
 
 class SessionManager:
     """
@@ -175,8 +179,8 @@ class SessionManager:
         "CRYPTO_VOLATILITY_SQUEEZE_IGNITION": "SESSION_INDEPENDENT",
         "FOREX_MEANREVERSION_BANDSNAP": "SESSION_INDEPENDENT",
         "SESSION_MICRO_ORB_BREAKOUT": [
-            ((7, 5), (8, 30), "London Open Micro ORB Window (07:05-08:30 UTC)"),
-            ((12, 35), (14, 30), "NY Open Micro ORB Window (12:35-14:30 UTC)")
+            ((7, 5), (8, 30), "London Open Micro ORB Window (07:05-08:30 Europe/London)"),
+            ((7, 35), (9, 30), "NY Open Micro ORB Window (07:35-09:30 America/New_York)")
         ],
         "VELOCITY_EMA_RIBBON_SCALPER": [
             ((7, 30), (10, 30), "London Prime (07:30-10:30 UTC)"),
@@ -194,7 +198,9 @@ class SessionManager:
         ],
         "QUANT_1M_SQUEEZE_EXPLOSION": [
             ((12, 30), (20, 0), "NY Crypto Liquidity Window (12:30-20:00 UTC)")
-        ]
+        ],
+        "BOOK_1M_PATS_H2L2_SCALPER": "SESSION_INDEPENDENT",
+        "BOOK_1M_TURTLE_SOUP_SWEEP": "SESSION_INDEPENDENT"
     }
 
     @classmethod
@@ -285,6 +291,21 @@ class SessionManager:
         ]:
             if strategy_key != 'SESSION_MICRO_ORB_BREAKOUT':
                 return True, f"{strategy_key}: 24/7 Crypto Momentum Execution"
+
+        if strategy_key == "SESSION_MICRO_ORB_BREAKOUT":
+            dt_ldn = dt.astimezone(_TZ_LONDON)
+            dt_ny = dt.astimezone(_TZ_NY)
+            ldn_min = dt_ldn.hour * 60 + dt_ldn.minute
+            ny_min = dt_ny.hour * 60 + dt_ny.minute
+            if (7 * 60 + 5) <= ldn_min < (8 * 60 + 30):
+                return True, "Inside London Open Micro ORB Window (07:05-08:30 Europe/London)"
+            if (7 * 60 + 35) <= ny_min < (9 * 60 + 30):
+                return True, "Inside NY Open Micro ORB Window (07:35-09:30 America/New_York)"
+            return False, (
+                f"SESSION_MICRO_ORB_BREAKOUT strictly trades London/NY ORB windows "
+                f"(07:05-08:30 Europe/London | 07:35-09:30 America/New_York). "
+                f"Current UTC {dt.strftime('%H:%M')} (LDN {dt_ldn.strftime('%H:%M')}, NY {dt_ny.strftime('%H:%M')})."
+            )
 
         # Check if strategy has specific session rules from Playbook
         strat_cfg = cls.STRATEGY_SPECIFIC_WINDOWS.get(strategy_key)

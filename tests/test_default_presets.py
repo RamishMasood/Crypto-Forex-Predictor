@@ -46,6 +46,8 @@ class TestDefaultEnginePresets(unittest.TestCase):
         self.assertEqual(a["max_dollar_risk"], 0.0)
         self.assertEqual((a["tp1_booking_pct"], a["tp2_booking_pct"], a["tp3_booking_pct"]), (60.0, 40.0, 0.0))
         self.assertFalse(a["htf_filter_enabled"])
+        self.assertTrue(a["orb_vol_regime_enabled"])
+        self.assertEqual(a["orb_vol_regime_mult"], 0.90)
 
         self.assertEqual(b["active_strategies"], ["SESSION_MICRO_ORB_BREAKOUT"])
         self.assertEqual(b["selected_symbols"], ["XAU/USD"])
@@ -55,6 +57,15 @@ class TestDefaultEnginePresets(unittest.TestCase):
         self.assertEqual(b["max_daily_loss_pct"], 3.0)
         self.assertEqual((b["tp1_booking_pct"], b["tp2_booking_pct"], b["tp3_booking_pct"]), (60.0, 40.0, 0.0))
         self.assertFalse(b["htf_filter_enabled"])
+        self.assertTrue(b["orb_vol_regime_enabled"])
+        self.assertEqual(b["orb_vol_regime_mult"], 0.90)
+
+    def test_autonomous_max_dollar_risk_zero_and_pillar_bypass(self):
+        with open(os.path.join(ROOT_DIR, "src", "engine", "autonomous_manager.py"), "r", encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("if max_dollar_risk > 0 and actual_risk_usd > max_dollar_risk:", src)
+        self.assertIn("is_default_eligible = (p_cnt >= min(active_min_pillars, total_req))", src)
+        self.assertIn("if strat_key == 'DEFAULT':", src)
 
     def test_reset_preserves_trade_history_and_state(self):
         with tempfile.TemporaryDirectory() as tmpdir:

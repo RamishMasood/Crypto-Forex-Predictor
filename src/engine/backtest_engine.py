@@ -41,6 +41,7 @@ from ..strategies.micro_scalp_strategies import (
     MICRO_SCALP_ELITE_KEYS,
     QUANT_1M_HIGH_WR_KEYS,
     MOMENTUM_1M_SNIPER_KEYS,
+    BOOK_1M_SCALPER_KEYS,
     MICRO_SCALP_METADATA,
     check_micro_spread_limit,
     check_micro_volatility_and_tp_gate,
@@ -861,6 +862,8 @@ class MT5BacktestEngine:
         initial_balance = float(cfg.get('initial_balance', 10000.0))
         batch_lot_size = float(cfg.get('batch_lot_size', 0.03))
         max_active_batches = int(cfg.get('max_active_batches', 5))
+        max_micro_concurrent = int(cfg.get('max_micro_concurrent', 2))
+        worst_case_sl_first = bool(cfg.get('worst_case_sl_first', False))
         max_dollar_risk = float(cfg.get('max_dollar_risk', 50.0))
         min_pillars = int(cfg.get('min_pillars_required', 5))
         target_trades_per_symbol = int(cfg.get('target_trades_per_symbol', 0))
@@ -965,6 +968,46 @@ class MT5BacktestEngine:
 
         if progress_callback:
             progress_callback(0.35, "Simulating chronological multi-strategy execution...")
+
+        # Attach closed-bar 1H volatility regime columns onto 5m feeds for SESSION_MICRO_ORB_BREAKOUT (zero lookahead)
+        if 'SESSION_MICRO_ORB_BREAKOUT' in strategies:
+            for sym_k, tfs_dict in data_feeds.items():
+                df_5m_ref = tfs_dict.get('5m')
+                if df_5m_ref is not None and len(df_5m_ref) >= 180 and 'htf_1h_atr14' not in df_5m_ref.columns:
+                    try:
+                        df_1h_src = tfs_dict.get('1h')
+                        if df_1h_src is not None and len(df_1h_src) >= 15:
+                            df_1h_calc = df_1h_src.copy().sort_values('timestamp')
+                            df_1h_calc['timestamp'] = pd.to_datetime(df_1h_calc['timestamp'], utc=True) + timedelta(hours=1)
+                        else:
+                            df_tmp = df_5m_ref.copy()
+                            df_tmp['timestamp'] = pd.to_datetime(df_tmp['timestamp'], utc=True)
+                            df_1h_calc = df_tmp.set_index('timestamp').sort_index().resample('1h', label='right', closed='right').agg({
+                                'open': 'first', 'high': 'max', 'low': 'min', 'close': 'last'
+                            }).dropna().reset_index()
+                        if len(df_1h_calc) >= 15:
+                            c1h = df_1h_calc['close'].to_numpy(dtype=float)
+                            h1h = df_1h_calc['high'].to_numpy(dtype=float)
+                            l1h = df_1h_calc['low'].to_numpy(dtype=float)
+                            hl1 = h1h - l1h
+                            hc1 = np.abs(h1h - np.roll(c1h, 1))
+                            lc1 = np.abs(l1h - np.roll(c1h, 1))
+                            hc1[0], lc1[0] = hl1[0], hl1[0]
+                            tr1 = np.maximum(hl1, np.maximum(hc1, lc1))
+                            atr1h = pd.Series(tr1).rolling(14, min_periods=1).mean()
+                            sma50_1h = atr1h.rolling(50, min_periods=1).mean()
+                            df_1h_calc['htf_1h_atr14'] = atr1h.to_numpy(dtype=float)
+                            df_1h_calc['htf_1h_atr_sma50'] = sma50_1h.to_numpy(dtype=float)
+                            df_5m_sorted = df_5m_ref.copy()
+                            df_5m_sorted['timestamp'] = pd.to_datetime(df_5m_sorted['timestamp'], utc=True)
+                            tfs_dict['5m'] = pd.merge_asof(
+                                df_5m_sorted.sort_values('timestamp'),
+                                df_1h_calc[['timestamp', 'htf_1h_atr14', 'htf_1h_atr_sma50']].sort_values('timestamp'),
+                                on='timestamp',
+                                direction='backward',
+                            ).reset_index(drop=True)
+                    except Exception:
+                        pass
 
         # 2. Build Chronological Event Timeline
         # Collect all candle close events across symbols and timeframes
@@ -1151,7 +1194,7 @@ class MT5BacktestEngine:
                     # Green candle: Open -> Low -> High -> Close (Check Low/SL first)
                     # Red candle: Open -> High -> Low -> Close (Check High/TP1 first)
                     if not b['tp1_hit']:
-                        if is_green:
+                        if is_green or worst_case_sl_first:
                             # 1. Low checked first on green candle
                             hit_sl = (cur_low <= b['sl_price'])
                             if hit_sl and b.get('news_shield_bar_time') == cur_time and cur_low > (entry_p - 1.80 * cur_atr):
@@ -1316,7 +1359,7 @@ class MT5BacktestEngine:
                     # Red candle: Open -> High -> Low -> Close (Check High/SL first)
                     # Green candle: Open -> Low -> High -> Close (Check Low/TP1 first)
                     if not b['tp1_hit']:
-                        if not is_green:
+                        if (not is_green) or worst_case_sl_first:
                             # 1. High checked first on red candle: Ask = High + Spread >= SL
                             if cur_ask_high >= b['sl_price']:
                                 hit_sl = True
@@ -1495,7 +1538,7 @@ class MT5BacktestEngine:
 
                     # Anti-Revenge Cooldown Tracker for Micro-Scalp Strategies (2 consecutive SLs -> 20m pause)
                     b_sk = b.get('strategy_used', 'DEFAULT')
-                    if b_sk in MOMENTUM_1M_SNIPER_KEYS:
+                    if b_sk in MOMENTUM_1M_SNIPER_KEYS or b_sk in BOOK_1M_SCALPER_KEYS:
                         mom_1m_last_close_bar[(b_sk, sym, str(b.get('timeframe', '1m')))] = idx
                     if b_sk in MICRO_SCALP_KEYS:
                         cd_pair = (b_sk, sym)
@@ -1587,7 +1630,7 @@ class MT5BacktestEngine:
                             # 1a. Strict Concurrency: Max 1 Open Trade/Symbol & Max 2 Total Concurrent Micro-Scalp Positions
                             if any(b['symbol'] == sym and b['strategy_used'] in MICRO_SCALP_KEYS for b in open_batches):
                                 continue
-                            if sum(1 for b in open_batches if b['strategy_used'] in MICRO_SCALP_KEYS) >= 2:
+                            if sum(1 for b in open_batches if b['strategy_used'] in MICRO_SCALP_KEYS) >= max_micro_concurrent:
                                 continue
                             # 1b. Global Daily Loss Circuit Breaker (-3.0% default)
                             if daily_cb_active:
@@ -1619,6 +1662,9 @@ class MT5BacktestEngine:
                                     continue
                             elif s_k in MOMENTUM_1M_SNIPER_KEYS:
                                 if (idx - mom_1m_last_close_bar.get((s_k, sym, tf), -999)) < 10:
+                                    continue
+                            elif s_k in BOOK_1M_SCALPER_KEYS:
+                                if (idx - mom_1m_last_close_bar.get((s_k, sym, tf), -999)) < 5:
                                     continue
                         elif is_cur_news_blackout and s_k != 'WAQAR_ZAKA':
                             news_blackout_blocks += 1
@@ -1653,7 +1699,19 @@ class MT5BacktestEngine:
                         if s_k in MasterStreamerPlaybook.STRATEGY_MAP:
                             strat_cls = MasterStreamerPlaybook.STRATEGY_MAP[s_k]
                             try:
-                                st_res = strat_cls.evaluate(historical_slice, atr=cur_atr, timeframe=tf, symbol=sym, df_5m=df_5m_slice, df_15m=df_15m_slice, spread_price=cur_spread)
+                                st_res = strat_cls.evaluate(
+                                    historical_slice,
+                                    atr=cur_atr,
+                                    timeframe=tf,
+                                    symbol=sym,
+                                    df_5m=df_5m_slice,
+                                    df_15m=df_15m_slice,
+                                    spread_price=cur_spread,
+                                    orb_vol_regime_enabled=bool(cfg.get('orb_vol_regime_enabled', True)),
+                                    orb_vol_regime_mult=float(cfg.get('orb_vol_regime_mult', 0.90)),
+                                    scalp_exit_mode=str(cfg.get('scalp_exit_mode', 'PATS_HIGH_WR')),
+                                    commission_per_lot=float(comm_per_lot),
+                                )
                                 if st_res:
                                     st_status = str(st_res.get('status', ''))
                                     if 'ASSET_INCOMPATIBLE' in st_status or 'TIMEFRAME_INCOMPATIBLE' in st_status:

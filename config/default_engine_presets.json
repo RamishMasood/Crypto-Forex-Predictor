@@ -38,8 +38,8 @@
     "high_probability_filters": {
       "session_filter_enabled": true,
       "allowed_sessions_utc": [
-        { "name": "London Open ORB", "box_start": "07:00", "box_end": "07:05", "trade_start": "07:05", "trade_end": "08:30" },
-        { "name": "New York Open ORB", "box_start": "12:30", "box_end": "12:35", "trade_start": "12:35", "trade_end": "14:30" }
+        { "name": "London Open ORB (DST-Aware Europe/London)", "timezone": "Europe/London", "box_start": "07:00", "box_end": "07:05", "trade_start": "07:05", "trade_end": "08:30" },
+        { "name": "New York Open ORB (DST-Aware America/New_York)", "timezone": "America/New_York", "box_start": "07:30", "box_end": "07:35", "trade_start": "07:35", "trade_end": "09:30" }
       ],
       "news_blackout_enabled": true,
       "news_blackout_pre_minutes": 10,
@@ -56,7 +56,9 @@
       "min_atr_to_spread_ratio": 3.5,
       "min_tp1_to_spread_ratio": 5.0,
       "enforce_global_htf_override": false,
-      "symbol_suffix_normalization": true
+      "symbol_suffix_normalization": true,
+      "orb_vol_regime_enabled": true,
+      "orb_vol_regime_mult": 0.90
     },
     "geometry_and_targets": {
       "sl_mode": "min_orb_midpoint_or_atr",
@@ -103,7 +105,9 @@
       "news_blackout_post_minutes": 10,
       "spread_guard_enabled": true,
       "enforce_global_htf_override": false,
-      "default_simulated_spread_xauusd": 0.20
+      "default_simulated_spread_xauusd": 0.20,
+      "orb_vol_regime_enabled": true,
+      "orb_vol_regime_mult": 0.90
     },
     "geometry_and_targets": {
       "sl_atr_multiplier": 1.5,
