@@ -1163,6 +1163,156 @@ def _on_reset_bt_defaults_clicked():
     _trigger_bt_settings_remount(just_reset_defaults=True)
 
 
+@st.dialog("📰 News Impact & Simple Trader Guide", width="large")
+def _show_news_detail_dialog(ev: Dict[str, Any]):
+    cls_info = ev.get("classification") or {}
+    val = ev.get("validation") or {}
+    pb = ev.get("playbook") or {}
+    sg = pb.get("simple_guide") or {}
+    imp = str(ev.get("impact") or "Low")
+    imp_icon = "🔴 High Impact" if imp == "High" else ("🟠 Medium Impact" if imp == "Medium" else "🟡 Low Impact")
+
+    title_e = html.escape(str(ev.get("title") or "-"))
+    ccy_e = html.escape(str(ev.get("country") or "USD"))
+    pkt_e = html.escape(str(ev.get("time_pkt") or "-"))
+    utc_e = html.escape(str(ev.get("time_utc") or "-"))
+    fc_e = html.escape(str(ev.get("forecast") or "-"))
+    pr_e = html.escape(str(ev.get("previous") or "-"))
+    bias_e = html.escape(str(ev.get("expected_bias_summary") or "-"))
+    pol_e = html.escape(str(cls_info.get("polarity_label") or "Two-Way Event"))
+
+    # Full-width wrapped Event Header Card (zero truncation)
+    render_html(
+        f"<div style='background:#0f172a;border:1px solid #334155;border-radius:10px;padding:12px 14px;margin-bottom:10px;'>"
+        f"<div style='font-size:1.12rem;font-weight:800;color:#f8fafc;white-space:normal;word-wrap:break-word;overflow-wrap:anywhere;'>[{ccy_e}] {title_e}</div>"
+        f"<div style='display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-size:0.86rem;color:#cbd5e1;white-space:normal;overflow-wrap:anywhere;'>"
+        f"<span>⏰ <b>{pkt_e}</b> ({utc_e})</span>"
+        f"<span>⚡ <b>{imp_icon}</b></span>"
+        f"<span>📊 Fcast / Prev: <b>{fc_e} / {pr_e}</b></span>"
+        f"<span>🧭 Bias: <b>{bias_e}</b></span>"
+        f"</div>"
+        f"<div style='margin-top:6px;font-size:0.8rem;color:#94a3b8;white-space:normal;overflow-wrap:anywhere;'>Rule: {pol_e}</div>"
+        f"</div>"
+    )
+
+    # ── ⏱️ 1-Min Pre-News Decision & Confidence Card ──
+    pre1m = ev.get("pre_news_1m") or {}
+    p1_verdict = html.escape(str(pre1m.get("verdict") or "🔴 DO NOT ENTER AT T-1m"))
+    p1_color = html.escape(str(pre1m.get("verdict_color") or "#ef4444"), quote=True)
+    p1_conf = int(pre1m.get("confidence_pct") or 0)
+    p1_max = int(pre1m.get("max_confidence_pct") or 75)
+    p1_action = html.escape(str(pre1m.get("action_line") or "Wait for post-news confirmation before entering."))
+    p1_reasons = pre1m.get("score_reasons") or []
+    p1_bar_w = max(0, min(100, int(round((p1_conf / max(1, p1_max)) * 100))))
+    p1_reasons_html = "".join(
+        f"<li style='margin:3px 0;color:#cbd5e1;white-space:normal;word-wrap:break-word;overflow-wrap:anywhere;'>{html.escape(str(r))}</li>"
+        for r in p1_reasons
+    )
+    render_html(
+        f"<div style='background:#0b1220;border:2px solid {p1_color};border-radius:10px;padding:12px 14px;margin-bottom:12px;'>"
+        f"<div style='display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;'>"
+        f"<div style='font-size:0.95rem;font-weight:800;color:#f8fafc;'>⏱️ 1-Min Pre-News Decision &amp; Confidence</div>"
+        f"<span style='background:{p1_color};color:#0b0f19;font-weight:800;font-size:0.78rem;padding:2px 9px;border-radius:999px;'>{p1_conf}% / {p1_max}% max</span>"
+        f"</div>"
+        f"<div style='margin-top:6px;font-size:0.96rem;font-weight:800;color:{p1_color};white-space:normal;overflow-wrap:anywhere;'>{p1_verdict}</div>"
+        f"<div style='width:100%;height:7px;background:#1e293b;border-radius:999px;overflow:hidden;margin:8px 0;'>"
+        f"<div style='width:{p1_bar_w}%;height:100%;background:{p1_color};'></div>"
+        f"</div>"
+        f"<div style='font-size:0.84rem;color:#e2e8f0;font-weight:600;margin-bottom:6px;white-space:normal;overflow-wrap:anywhere;'>👉 {p1_action}</div>"
+        f"<ul style='margin:4px 0 0 18px;padding:0;font-size:0.8rem;'>{p1_reasons_html}</ul>"
+        f"</div>"
+    )
+
+    # ── 🧭 Simple Quick Guide (Easy to Read) ──
+    v_badge = html.escape(str(sg.get("verdict_badge") or "📊 WATCH RELEASE"))
+    v_col = html.escape(str(sg.get("verdict_color") or "#38bdf8"), quote=True)
+    v_text = html.escape(str(sg.get("verdict_text") or ""))
+    which_txt = html.escape(str(sg.get("which_pairs_matter") or ""))
+    bsp = sg.get("buy_sell_plan") or {}
+    t_pkt = sg.get("timing_pkt") or {}
+    move_plain = html.escape(str(sg.get("move_and_levels_plain") or ""))
+
+    render_html(
+        f"<div style='background:#0b1220;border:1.5px solid {v_col};border-radius:10px;padding:14px;margin-bottom:12px;'>"
+        f"<div style='font-size:1.0rem;font-weight:800;color:#f8fafc;margin-bottom:8px;'>🧭 Simple Quick Guide (Easy to Read)</div>"
+        f"<div style='background:#111827;border-left:4px solid {v_col};padding:10px 12px;border-radius:6px;margin-bottom:10px;white-space:normal;overflow-wrap:anywhere;'>"
+        f"<div style='color:{v_col};font-weight:800;font-size:0.95rem;'>{v_badge}</div>"
+        f"<div style='color:#e2e8f0;font-size:0.88rem;margin-top:4px;'>{v_text}</div>"
+        f"</div>"
+        f"<div style='color:#e2e8f0;font-size:0.88rem;margin-bottom:10px;white-space:normal;overflow-wrap:anywhere;'>"
+        f"<b>2. Which Pairs Actually Matter?</b><br/>{which_txt}</div>"
+        f"<div style='color:#f8fafc;font-weight:700;font-size:0.88rem;margin-bottom:6px;'>3. Simple BUY / SELL Plan:</div>"
+        f"<div style='background:#052e16;border:1px solid #16a34a;border-radius:6px;padding:8px 10px;margin-bottom:6px;color:#dcfce7;font-size:0.85rem;white-space:normal;overflow-wrap:anywhere;'>"
+        f"🟢 <b>{html.escape(str(bsp.get('if_higher_label') or 'If HIGHER than forecast:'))}</b><br/>{html.escape(str(bsp.get('if_higher') or '-'))}</div>"
+        f"<div style='background:#450a0a;border:1px solid #dc2626;border-radius:6px;padding:8px 10px;margin-bottom:6px;color:#fee2e2;font-size:0.85rem;white-space:normal;overflow-wrap:anywhere;'>"
+        f"🔴 <b>{html.escape(str(bsp.get('if_lower_label') or 'If LOWER than forecast:'))}</b><br/>{html.escape(str(bsp.get('if_lower') or '-'))}</div>"
+        f"<div style='background:#422006;border:1px solid #d97706;border-radius:6px;padding:8px 10px;margin-bottom:10px;color:#fef3c7;font-size:0.85rem;white-space:normal;overflow-wrap:anywhere;'>"
+        f"🟡 <b>If same as forecast (or no forecast):</b> {html.escape(str(bsp.get('if_inline') or '-'))}</div>"
+        f"<div style='color:#f8fafc;font-weight:700;font-size:0.88rem;margin-bottom:4px;'>4. Exact Timing in PKT (When to Enter / Stay Out):</div>"
+        f"<ul style='margin:0 0 10px 18px;padding:0;color:#cbd5e1;font-size:0.85rem;white-space:normal;overflow-wrap:anywhere;'>"
+        f"<li style='margin-bottom:4px;'><b>Before News (T-15m to T-3m):</b> {html.escape(str(t_pkt.get('before_news') or '-'))}</li>"
+        f"<li style='margin-bottom:4px;'><b>Danger Zone (T-2m to T+2m):</b> {html.escape(str(t_pkt.get('danger_zone') or '-'))}</li>"
+        f"<li><b>Best Entry Window (T+3m to T+10m):</b> {html.escape(str(t_pkt.get('best_entry') or '-'))}</li>"
+        f"</ul>"
+        f"<div style='background:#0f172a;border:1px solid #1e293b;border-radius:6px;padding:8px 10px;color:#bae6fd;font-size:0.85rem;white-space:normal;overflow-wrap:anywhere;'>"
+        f"💰 <b>5. Expected Move &amp; Suggested Stop-Loss / Target:</b><br/>{move_plain}</div>"
+        f"</div>"
+    )
+
+    # ── Detailed Impacted Assets Table (Wrapped HTML, zero clipping) ──
+    asset_rows = ev.get("asset_rows") or []
+    if asset_rows:
+        ar_html = []
+        for r in asset_rows:
+            ar_html.append(
+                f"<tr style='border-bottom:1px solid #1e293b;'>"
+                f"<td style='padding:6px 8px;font-weight:700;color:#f8fafc;white-space:nowrap;'>{html.escape(str(r.get('pair')))}</td>"
+                f"<td style='padding:6px 8px;color:#94a3b8;white-space:normal;'>{html.escape(str(r.get('relevance')))}</td>"
+                f"<td style='padding:6px 8px;color:#38bdf8;font-weight:600;white-space:normal;'>{html.escape(str(r.get('consensus_bias')))}</td>"
+                f"<td style='padding:6px 8px;color:#e2e8f0;white-space:normal;'>{html.escape(str(r.get('expected_move_fmt')))}</td>"
+                f"<td style='padding:6px 8px;color:#4ade80;white-space:normal;'>{html.escape(str(r.get('if_beat')))}</td>"
+                f"<td style='padding:6px 8px;color:#f87171;white-space:normal;'>{html.escape(str(r.get('if_miss')))}</td>"
+                f"</tr>"
+            )
+        render_html(
+            "<div style='font-size:0.95rem;font-weight:700;color:#f8fafc;margin-bottom:6px;'>🎯 Detailed Impacted Assets Breakdown</div>"
+            "<div style='background:#0b0f19;border:1px solid #1e293b;border-radius:8px;overflow-x:auto;margin-bottom:10px;'>"
+            "<table style='width:100%;border-collapse:collapse;font-size:0.82rem;'>"
+            "<thead><tr style='background:#0f172a;color:#94a3b8;border-bottom:1px solid #334155;'>"
+            "<th style='padding:7px 8px;text-align:left;'>Asset</th>"
+            "<th style='padding:7px 8px;text-align:left;'>Impact Type</th>"
+            "<th style='padding:7px 8px;text-align:left;'>Expected Direction</th>"
+            "<th style='padding:7px 8px;text-align:left;'>Expected Move</th>"
+            "<th style='padding:7px 8px;text-align:left;'>If Higher</th>"
+            "<th style='padding:7px 8px;text-align:left;'>If Lower</th>"
+            "</tr></thead>"
+            f"<tbody>{''.join(ar_html)}</tbody>"
+            "</table></div>"
+        )
+
+    # ── Post-News MT5 Validation Card (Wrapped, zero truncation) ──
+    val_st = str(val.get("status") or "UPCOMING")
+    if val_st not in ("UPCOMING", "IN_PROGRESS"):
+        if val_st == "NA":
+            st.info(f"⚪ {val.get('summary', 'MT5 bars unavailable for this event.')}")
+        else:
+            render_html(
+                f"<div style='background:#0f172a;border:1px solid #334155;border-radius:8px;padding:12px;margin-top:6px;'>"
+                f"<div style='font-size:0.95rem;font-weight:700;color:#f8fafc;margin-bottom:6px;'>📈 What Actually Happened on MT5 (T-1m to T+30m)</div>"
+                f"<div style='display:flex;flex-wrap:wrap;gap:14px;font-size:0.85rem;color:#e2e8f0;white-space:normal;overflow-wrap:anywhere;'>"
+                f"<span>Result: <b>{html.escape(str(val.get('badge') or '-'))}</b></span>"
+                f"<span>Pre-Price: <b>{html.escape(str(val.get('pre_price') or '-'))}</b></span>"
+                f"<span>Max Up / Down: <b>{html.escape(str(val.get('max_up_fmt') or '-'))} / {html.escape(str(val.get('max_down_fmt') or '-'))}</b></span>"
+                f"<span>Net 15m: <b>{html.escape(str(val.get('net_15m_fmt') or '-'))}</b></span>"
+                f"<span>Net 30m: <b>{html.escape(str(val.get('net_30m_fmt') or '-'))}</b></span>"
+                f"</div>"
+                f"<div style='margin-top:6px;font-size:0.85rem;color:#93c5fd;white-space:normal;overflow-wrap:anywhere;'>"
+                f"💬 {html.escape(str(val.get('plain_verdict') or val.get('summary') or ''))}</div>"
+                f"</div>"
+            )
+    st.caption(f"ℹ️ {pb.get('advisory_notice', 'Advisory only.')}")
+
+
 @st.fragment(run_every=4)
 def render_mt5_autonomous_engine_view(live_exec):
         st.markdown("#### 🤖 Autonomous 5/5 Pillar Multi-Timeframe Scanner & AI Learning Engine")
@@ -1266,48 +1416,84 @@ def render_mt5_autonomous_engine_view(live_exec):
 
             todays_evs = daily_summary.get('todays_events', [])
             if todays_evs:
-                ev_rows = []
-                for ev in todays_evs:
-                    imp = ev.get('impact', 'Low')
-                    imp_badge = "<span style='color:#ef4444;font-weight:700;'>🔴 High</span>" if imp == 'High' else ("<span style='color:#f59e0b;font-weight:600;'>🟠 Med</span>" if imp == 'Medium' else "<span style='color:#94a3b8;'>🟡 Low</span>")
-                    st_col = html.escape(str(ev.get('status_color') or '#94a3b8'), quote=True)
-                    st_txt = html.escape(str(ev.get('status') or '-'))
-                    t_pkt = html.escape(str(ev.get('time_pkt') or '-'))
-                    t_utc = html.escape(str(ev.get('time_utc') or '-'))
-                    ccy = html.escape(str(ev.get('country') or '-'))
-                    title_txt = html.escape(str(ev.get('title') or '-'))
-                    fc = html.escape(str(ev.get('forecast') or '-'))
-                    pr = html.escape(str(ev.get('previous') or '-'))
-                    ev_rows.append(
-                        f"<tr style='border-bottom:1px solid #1e293b;'>"
-                        f"<td style='padding:6px 10px;color:#38bdf8;font-weight:600;white-space:nowrap;'>{t_pkt}</td>"
-                        f"<td style='padding:6px 10px;color:#94a3b8;white-space:nowrap;'>{t_utc}</td>"
-                        f"<td style='padding:6px 10px;font-weight:700;color:#f8fafc;white-space:nowrap;'>{ccy}</td>"
-                        f"<td style='padding:6px 10px;font-weight:600;color:#e2e8f0;'>{title_txt}</td>"
-                        f"<td style='padding:6px 10px;text-align:center;white-space:nowrap;'>{imp_badge}</td>"
-                        f"<td style='padding:6px 10px;text-align:center;white-space:nowrap;'><span style='color:{st_col};font-weight:700;'>{st_txt}</span></td>"
-                        f"<td style='padding:6px 10px;color:#cbd5e1;font-size:0.8rem;white-space:nowrap;'>{fc} / {pr}</td>"
-                        f"</tr>"
+                from src.analytics.news_impact_analyzer import analyze_todays_events
+                analyzed_evs = analyze_todays_events(todays_evs)
+                high_cnt = sum(1 for e in analyzed_evs if e.get('impact') == 'High')
+                up_cnt = sum(1 for e in analyzed_evs if float(e.get('minutes_away', -999) or -999) > 0)
+
+                f_col1, f_col2 = st.columns([2.5, 2.5])
+                with f_col1:
+                    cal_filter = st.radio(
+                        "Filter News:",
+                        options=["All", "High", "Upcoming"],
+                        format_func=lambda x: f"All Events ({len(analyzed_evs)})" if x == "All" else (f"🔴 High Impact Only ({high_cnt})" if x == "High" else f"⏳ Upcoming Only ({up_cnt})"),
+                        horizontal=True,
+                        key="news_radar_filter_mode",
                     )
-                html_table = (
-                    "<div style='background:#0b0f19;border:1px solid #1e293b;border-radius:8px;overflow-x:auto;max-height:420px;overflow-y:auto;margin-top:8px;'>"
-                    "<table style='width:100%;border-collapse:collapse;font-size:0.82rem;'>"
-                    "<thead style='position:sticky;top:0;z-index:1;background:#0f172a;'>"
-                    "<tr style='background:#0f172a;color:#94a3b8;border-bottom:1px solid #334155;'>"
-                    "<th style='padding:8px 10px;text-align:left;'>Time (PKT)</th>"
-                    "<th style='padding:8px 10px;text-align:left;'>UTC</th>"
-                    "<th style='padding:8px 10px;text-align:left;'>CCY</th>"
-                    "<th style='padding:8px 10px;text-align:left;'>Event Title</th>"
-                    "<th style='padding:8px 10px;text-align:center;'>Impact</th>"
-                    "<th style='padding:8px 10px;text-align:center;'>Status</th>"
-                    "<th style='padding:8px 10px;text-align:left;'>Fcast / Prev</th>"
-                    "</tr>"
-                    "</thead>"
-                    f"<tbody>{''.join(ev_rows)}</tbody>"
-                    "</table>"
-                    "</div>"
-                )
-                render_html(html_table)
+                if cal_filter == "High":
+                    filtered_evs = [e for e in analyzed_evs if e.get('impact') == 'High']
+                elif cal_filter == "Upcoming":
+                    filtered_evs = [e for e in analyzed_evs if float(e.get('minutes_away', -999) or -999) > 0]
+                else:
+                    filtered_evs = analyzed_evs
+
+                with f_col2:
+                    if filtered_evs:
+                        ev_map = {str(e['event_key']): e for e in filtered_evs}
+                        pick_c1, pick_c2 = st.columns([2.4, 1.2])
+                        with pick_c1:
+                            picked_key = st.selectbox(
+                                "Select Event for Simple Guide:",
+                                options=list(ev_map.keys()),
+                                format_func=lambda k: f"{ev_map[k].get('time_pkt')} | {ev_map[k].get('country')} {ev_map[k].get('title')}",
+                                key="news_radar_event_picker",
+                            )
+                        with pick_c2:
+                            st.write("")
+                            if st.button("🔍 Open Guide", key="btn_open_news_guide", type="primary", use_container_width=True):
+                                if picked_key in ev_map:
+                                    _show_news_detail_dialog(ev_map[picked_key])
+
+                if filtered_evs:
+                    ev_rows_html = []
+                    for idx_ev, ev in enumerate(filtered_evs, start=1):
+                        imp = ev.get('impact', 'Low')
+                        imp_badge = "<span style='color:#ef4444;font-weight:700;'>🔴 High</span>" if imp == 'High' else ("<span style='color:#f59e0b;font-weight:600;'>🟠 Med</span>" if imp == 'Medium' else "<span style='color:#94a3b8;'>🟡 Low</span>")
+                        st_col = html.escape(str(ev.get('status_color') or '#94a3b8'), quote=True)
+                        t1m_pill = html.escape(str(ev.get('t1m_pill') or '-'))
+                        ev_rows_html.append(
+                            f"<tr style='border-bottom:1px solid #1e293b;'>"
+                            f"<td style='padding:6px 8px;color:#64748b;font-weight:600;'>#{idx_ev}</td>"
+                            f"<td style='padding:6px 8px;color:#38bdf8;font-weight:600;white-space:nowrap;'>{html.escape(str(ev.get('time_pkt') or '-'))}<br/><span style='color:#94a3b8;font-size:0.75rem;'>{html.escape(str(ev.get('time_utc') or '-'))}</span></td>"
+                            f"<td style='padding:6px 8px;color:#f8fafc;white-space:normal;'><span style='font-weight:700;color:#fbbf24;'>{html.escape(str(ev.get('country') or '-'))}</span> — <b>{html.escape(str(ev.get('title') or '-'))}</b><br/><span style='color:#94a3b8;font-size:0.75rem;'>Fcast/Prev: {html.escape(str(ev.get('forecast') or '-'))} / {html.escape(str(ev.get('previous') or '-'))}</span></td>"
+                            f"<td style='padding:6px 8px;text-align:center;white-space:nowrap;'>{imp_badge}</td>"
+                            f"<td style='padding:6px 8px;text-align:center;white-space:nowrap;'><span style='color:{st_col};font-weight:700;'>{html.escape(str(ev.get('status') or '-'))}</span></td>"
+                            f"<td style='padding:6px 8px;color:#e2e8f0;white-space:normal;'>{html.escape(str(ev.get('expected_move_summary') or '-'))}<br/><span style='color:#94a3b8;font-size:0.75rem;'>{html.escape(str(ev.get('expected_bias_summary') or '-'))}</span></td>"
+                            f"<td style='padding:6px 8px;color:#cbd5e1;white-space:nowrap;font-weight:600;'>{t1m_pill}</td>"
+                            f"<td style='padding:6px 8px;color:#cbd5e1;white-space:nowrap;'>{html.escape(str(ev.get('validation_badge') or '⏳ Pending'))}</td>"
+                            f"</tr>"
+                        )
+                    cal_html = (
+                        "<div style='background:#0b0f19;border:1px solid #1e293b;border-radius:8px;overflow-x:auto;max-height:420px;overflow-y:auto;margin-top:6px;'>"
+                        "<table style='width:100%;border-collapse:collapse;font-size:0.82rem;'>"
+                        "<thead style='position:sticky;top:0;z-index:1;background:#0f172a;'>"
+                        "<tr style='background:#0f172a;color:#94a3b8;border-bottom:1px solid #334155;'>"
+                        "<th style='padding:8px;'>#</th>"
+                        "<th style='padding:8px;text-align:left;'>Time (PKT / UTC)</th>"
+                        "<th style='padding:8px;text-align:left;'>CCY &amp; Event</th>"
+                        "<th style='padding:8px;text-align:center;'>Impact</th>"
+                        "<th style='padding:8px;text-align:center;'>Status</th>"
+                        "<th style='padding:8px;text-align:left;'>Expected Move &amp; Bias</th>"
+                        "<th style='padding:8px;text-align:left;'>T-1m Signal</th>"
+                        "<th style='padding:8px;text-align:left;'>Validation</th>"
+                        "</tr></thead>"
+                        f"<tbody>{''.join(ev_rows_html)}</tbody>"
+                        "</table></div>"
+                    )
+                    render_html(cal_html)
+                    st.caption("💡 Select any event in **Select Event for Simple Guide** above and click **🔍 Open Guide** for the plain-English BUY/SELL plan, PKT timing, and MT5 validation.")
+                else:
+                    st.info("No events match the selected filter.")
             else:
                 st.info("No economic events scheduled for today.")
 

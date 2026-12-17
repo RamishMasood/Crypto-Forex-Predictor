@@ -958,10 +958,17 @@ frag()
     def test_app_economic_calendar_html_compact_and_escaped(self):
         with open(os.path.join(ROOT_DIR, "app.py"), "r", encoding="utf-8") as f:
             src = f.read()
-        self.assertIn("render_html(html_table)", src)
+        self.assertIn("analyze_todays_events", src)
+        self.assertIn("news_radar_filter_mode", src)
+        self.assertIn("news_radar_event_picker", src)
+        self.assertIn("btn_open_news_guide", src)
+        self.assertIn("_show_news_detail_dialog", src)
+        self.assertIn("Simple Quick Guide", src)
+        self.assertIn("1-Min Pre-News Decision", src)
+        self.assertIn("T-1m Signal", src)
+        self.assertIn("render_html(cal_html)", src)
+        self.assertNotIn('selection_mode="single-row"', src)
         self.assertNotIn("st.markdown(html_table, unsafe_allow_html=True)", src)
-        self.assertIn("html.escape(", src)
-        self.assertIn("max-height:420px;overflow-y:auto;", src)
 
 
 if __name__ == "__main__":
