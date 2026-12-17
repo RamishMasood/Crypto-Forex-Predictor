@@ -60,6 +60,7 @@ def get_autonomous_default_settings(path: Optional[str] = None) -> Dict[str, Any
         "smart_solution_enabled": True,
         "max_daily_loss_pct": float(risk.get("max_daily_loss_pct", 3.0)),
         "enforce_daily_cb_all_strategies": bool(risk.get("enforce_daily_cb_all_strategies", True)),
+        "max_consecutive_sl_per_strategy_day": int(risk.get("max_consecutive_sl_per_strategy_day", 3)),
         "commission_per_lot": float(filters.get("commission_per_lot", 0.0)),
         "sl_atr_mult": float(geom.get("sl_atr_multiplier", 1.80)),
         "tp1_atr_mult": float(geom.get("tp1_r_multiple", 0.55)),
@@ -135,6 +136,7 @@ def get_backtest_default_settings(path: Optional[str] = None) -> Dict[str, Any]:
         "tp3_booking_pct": float(alloc.get("tp3_pct", 15.0)),
         "max_daily_loss_pct": float(risk.get("max_daily_loss_pct", 3.0)),
         "enforce_daily_cb_all_strategies": bool(risk.get("enforce_daily_cb_all_strategies", True)),
+        "max_consecutive_sl_per_strategy_day": int(risk.get("max_consecutive_sl_per_strategy_day", 3)),
         "micro_risk_pct": float(risk.get("risk_per_trade_pct", 0.60)),
         "risk_pct_by_strategy": dict(risk.get("risk_pct_by_strategy", {})),
         "orb_vol_regime_enabled": bool(filters.get("orb_vol_regime_enabled", True)),
@@ -172,6 +174,7 @@ def save_current_as_default_presets(
         r["fallback_fixed_lot"] = float(auto_settings.get("batch_lot_size", r.get("fallback_fixed_lot", 0.01)))
         r["max_concurrent_positions"] = int(auto_settings.get("max_active_batches", r.get("max_concurrent_positions", 2)))
         r["max_daily_loss_pct"] = float(auto_settings.get("max_daily_loss_pct", r.get("max_daily_loss_pct", 3.0)))
+        r["max_consecutive_sl_per_strategy_day"] = int(auto_settings.get("max_consecutive_sl_per_strategy_day", r.get("max_consecutive_sl_per_strategy_day", 3)))
         f = a.setdefault("high_probability_filters", {})
         f["enforce_global_htf_override"] = bool(auto_settings.get("htf_filter_enabled", False))
         g = a.setdefault("geometry_and_targets", {})
@@ -199,6 +202,7 @@ def save_current_as_default_presets(
         r["fallback_fixed_lot"] = float(bt_settings.get("batch_lot_size", r.get("fallback_fixed_lot", 0.03)))
         r["max_concurrent_positions"] = int(bt_settings.get("max_active_batches", r.get("max_concurrent_positions", 2)))
         r["max_daily_loss_pct"] = float(bt_settings.get("max_daily_loss_pct", r.get("max_daily_loss_pct", 3.0)))
+        r["max_consecutive_sl_per_strategy_day"] = int(bt_settings.get("max_consecutive_sl_per_strategy_day", r.get("max_consecutive_sl_per_strategy_day", 3)))
         f = b.setdefault("high_probability_filters", {})
         f["enforce_global_htf_override"] = bool(bt_settings.get("htf_filter_enabled", False))
         f["news_blackout_enabled"] = bool(bt_settings.get("news_filter_enabled", True))

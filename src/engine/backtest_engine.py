@@ -50,6 +50,7 @@ from ..strategies.micro_scalp_strategies import (
     check_spread_resistant_1m_gate,
 )
 from ..engine.session_manager import SessionManager
+from ..engine.strategy_daily_lockout import classify_batch_sl_lockout_outcome
 from ..engine.htf_confluence import HTFConfluenceChecker
 from ..data.economic_calendar import EconomicCalendarManager
 
@@ -922,6 +923,8 @@ class MT5BacktestEngine:
         risk_pct_by_strategy = cfg.get('risk_pct_by_strategy') or {}
         dynamic_risk_pct = float(cfg.get('dynamic_risk_pct', 0.0) or 0.0)
         enforce_daily_cb_all = bool(cfg.get('enforce_daily_cb_all_strategies', False))
+        raw_max_consec_sl_day = cfg.get('max_consecutive_sl_per_strategy_day', 3)
+        max_consec_sl_strat_day = int(raw_max_consec_sl_day if raw_max_consec_sl_day is not None else 3)
         max_open_per_symbol = int(cfg.get('max_open_per_symbol', 0) or 0)
         initial_ref_prices = cfg.get('initial_ref_prices') or {}
         ref_price_feeds = cfg.get('ref_price_feeds') or {}
@@ -1113,13 +1116,14 @@ class MT5BacktestEngine:
                             df_1h_src = tfs_dict.get('1h')
                             if df_1h_src is not None and len(df_1h_src) >= 15:
                                 df_1h_calc = df_1h_src.copy().sort_values('timestamp')
-                                df_1h_calc['timestamp'] = pd.to_datetime(df_1h_calc['timestamp'], utc=True) + timedelta(hours=1)
+                                df_1h_calc['timestamp'] = (pd.to_datetime(df_1h_calc['timestamp'], utc=True) + timedelta(hours=1)).dt.as_unit('ns')
                             else:
                                 df_tmp = df_tgt_ref.copy()
-                                df_tmp['timestamp'] = pd.to_datetime(df_tmp['timestamp'], utc=True)
+                                df_tmp['timestamp'] = pd.to_datetime(df_tmp['timestamp'], utc=True).dt.as_unit('ns')
                                 df_1h_calc = df_tmp.set_index('timestamp').sort_index().resample('1h', label='right', closed='right').agg({
                                     'open': 'first', 'high': 'max', 'low': 'min', 'close': 'last'
                                 }).dropna().reset_index()
+                                df_1h_calc['timestamp'] = pd.to_datetime(df_1h_calc['timestamp'], utc=True).dt.as_unit('ns')
                             if len(df_1h_calc) >= 15:
                                 c1h = df_1h_calc['close'].to_numpy(dtype=float)
                                 h1h = df_1h_calc['high'].to_numpy(dtype=float)
@@ -1134,15 +1138,15 @@ class MT5BacktestEngine:
                                 df_1h_calc['htf_1h_atr14'] = atr1h.to_numpy(dtype=float)
                                 df_1h_calc['htf_1h_atr_sma50'] = sma50_1h.to_numpy(dtype=float)
                                 df_tgt_sorted = df_tgt_ref.copy()
-                                df_tgt_sorted['timestamp'] = pd.to_datetime(df_tgt_sorted['timestamp'], utc=True)
+                                df_tgt_sorted['timestamp'] = pd.to_datetime(df_tgt_sorted['timestamp'], utc=True).dt.as_unit('ns')
                                 tfs_dict[target_tf] = pd.merge_asof(
                                     df_tgt_sorted.sort_values('timestamp'),
                                     df_1h_calc[['timestamp', 'htf_1h_atr14', 'htf_1h_atr_sma50']].sort_values('timestamp'),
                                     on='timestamp',
                                     direction='backward',
                                 ).reset_index(drop=True)
-                        except Exception:
-                            pass
+                        except Exception as e_1h_attach:
+                            logger.warning(f"1H volatility regime attachment failed for {sym} ({target_tf}): {e_1h_attach}")
 
         # 2. Build Chronological Event Timeline
         # Collect all candle close events across symbols and timeframes
@@ -1233,6 +1237,11 @@ class MT5BacktestEngine:
         daily_realized_pnl = 0.0
         daily_cb_active = False
         daily_cb_triggered_days: set = set()
+        strategy_daily_sl_streaks: Dict[str, int] = {}
+        strategy_daily_sl_locked: set = set()
+        strategy_daily_sl_lockouts_triggered: Dict[str, int] = {}
+        strategy_daily_sl_lockout_days: Dict[str, List[str]] = {}
+        strategy_daily_sl_signals_blocked: Dict[str, int] = {}
 
         # Track stats
         total_events = len(timeline_events)
@@ -1260,6 +1269,8 @@ class MT5BacktestEngine:
                 day_start_balance = float(balance)
                 daily_realized_pnl = 0.0
                 daily_cb_active = False
+                strategy_daily_sl_streaks.clear()
+                strategy_daily_sl_locked.clear()
             cur_open = float(arr['open'][idx])
             cur_high = float(arr['high'][idx])
             cur_low = float(arr['low'][idx])
@@ -1327,7 +1338,7 @@ class MT5BacktestEngine:
                     # ── Trade Progression Logic ──
                     # Pre-News Defensive Shield (Matching autonomous_manager.py line 1516-1540):
                     # Advance floating profitable trades to Breakeven 15m ahead of High-Impact Macro releases
-                    if news_filter_enabled and econ_manager and not b.get('is_breakeven'):
+                    if news_filter_enabled and econ_manager and not b.get('is_breakeven') and be_mode != 'no_early_be' and b.get('strategy_used') not in BOOK_1M_SCALPER_KEYS:
                         try:
                             n_st = econ_manager.check_blackout_status(sym, asset_type, check_time=cur_time, blackout_minutes=15)
                             is_imminent = n_st.get('is_blackout', False)
@@ -1381,11 +1392,12 @@ class MT5BacktestEngine:
                                 b['accumulated_pnl'] += p1_pnl
                                 balance += p1_pnl
                                 b['realized_balance_credited'] = b.get('realized_balance_credited', 0.0) + p1_pnl
-                                b['is_breakeven'] = True
-                                if b.get('strategy_used') in MICRO_SCALP_KEYS:
-                                    b['sl_price'] = max(b['sl_price'], entry_p + (0.15 * cur_atr))
-                                else:
-                                    b['sl_price'] = max(b['sl_price'], entry_p)
+                                if be_mode != 'no_early_be' and b.get('strategy_used') not in BOOK_1M_SCALPER_KEYS:
+                                    b['is_breakeven'] = True
+                                    if b.get('strategy_used') in MICRO_SCALP_KEYS:
+                                        b['sl_price'] = max(b['sl_price'], entry_p + (0.15 * cur_atr))
+                                    else:
+                                        b['sl_price'] = max(b['sl_price'], entry_p)
 
                                 if b['remaining_lots'] <= 0.0001:
                                     closed_this_bar = True
@@ -1403,11 +1415,12 @@ class MT5BacktestEngine:
                                 b['accumulated_pnl'] += p1_pnl
                                 balance += p1_pnl
                                 b['realized_balance_credited'] = b.get('realized_balance_credited', 0.0) + p1_pnl
-                                b['is_breakeven'] = True
-                                if b.get('strategy_used') in MICRO_SCALP_KEYS:
-                                    b['sl_price'] = max(b['sl_price'], entry_p + (0.15 * cur_atr))
-                                else:
-                                    b['sl_price'] = max(b['sl_price'], entry_p)
+                                if be_mode != 'no_early_be' and b.get('strategy_used') not in BOOK_1M_SCALPER_KEYS:
+                                    b['is_breakeven'] = True
+                                    if b.get('strategy_used') in MICRO_SCALP_KEYS:
+                                        b['sl_price'] = max(b['sl_price'], entry_p + (0.15 * cur_atr))
+                                    else:
+                                        b['sl_price'] = max(b['sl_price'], entry_p)
 
                                 if b['remaining_lots'] <= 0.0001:
                                     closed_this_bar = True
@@ -1431,11 +1444,12 @@ class MT5BacktestEngine:
 
                     if not closed_this_bar and b['tp1_hit']:
                         # ── Runner Management (TP1 already locked in bank) ──
-                        # Stage 2 Trailing Breakeven advancement on expansion toward TP2
-                        if profit_dist >= (0.45 * tp2_dist):
-                            b['sl_price'] = max(b['sl_price'], entry_p + (0.02 * cur_atr))
-                        else:
-                            b['sl_price'] = max(b['sl_price'], entry_p)
+                        # Stage 2 Trailing Breakeven advancement on expansion toward TP2 (disabled for NO_EARLY_BE)
+                        if be_mode != 'no_early_be' and b.get('strategy_used') not in BOOK_1M_SCALPER_KEYS:
+                            if profit_dist >= (0.45 * tp2_dist):
+                                b['sl_price'] = max(b['sl_price'], entry_p + (0.02 * cur_atr))
+                            else:
+                                b['sl_price'] = max(b['sl_price'], entry_p)
 
                         # Check Runner Stop (Breakeven or Trailing Stop)
                         if not hit_tp1_this_bar and cur_low <= b['sl_price']:
@@ -1496,7 +1510,7 @@ class MT5BacktestEngine:
                     hit_tp1_this_bar = False
                     # ── Trade Progression Logic ──
                     # Pre-News Defensive Shield: Advance floating profitable trades to Breakeven 15m ahead of High-Impact Macro releases
-                    if news_filter_enabled and econ_manager and not b.get('is_breakeven'):
+                    if news_filter_enabled and econ_manager and not b.get('is_breakeven') and be_mode != 'no_early_be' and b.get('strategy_used') not in BOOK_1M_SCALPER_KEYS:
                         try:
                             n_st = econ_manager.check_blackout_status(sym, asset_type, check_time=cur_time, blackout_minutes=15)
                             is_imminent = n_st.get('is_blackout', False)
@@ -1551,11 +1565,12 @@ class MT5BacktestEngine:
                                 b['accumulated_pnl'] += p1_pnl
                                 balance += p1_pnl
                                 b['realized_balance_credited'] = b.get('realized_balance_credited', 0.0) + p1_pnl
-                                b['is_breakeven'] = True
-                                if b.get('strategy_used') in MICRO_SCALP_KEYS:
-                                    b['sl_price'] = min(b['sl_price'], entry_p - (0.15 * cur_atr))
-                                else:
-                                    b['sl_price'] = min(b['sl_price'], entry_p)
+                                if be_mode != 'no_early_be' and b.get('strategy_used') not in BOOK_1M_SCALPER_KEYS:
+                                    b['is_breakeven'] = True
+                                    if b.get('strategy_used') in MICRO_SCALP_KEYS:
+                                        b['sl_price'] = min(b['sl_price'], entry_p - (0.15 * cur_atr))
+                                    else:
+                                        b['sl_price'] = min(b['sl_price'], entry_p)
 
                                 if b['remaining_lots'] <= 0.0001:
                                     closed_this_bar = True
@@ -1573,11 +1588,12 @@ class MT5BacktestEngine:
                                 b['accumulated_pnl'] += p1_pnl
                                 balance += p1_pnl
                                 b['realized_balance_credited'] = b.get('realized_balance_credited', 0.0) + p1_pnl
-                                b['is_breakeven'] = True
-                                if b.get('strategy_used') in MICRO_SCALP_KEYS:
-                                    b['sl_price'] = min(b['sl_price'], entry_p - (0.15 * cur_atr))
-                                else:
-                                    b['sl_price'] = min(b['sl_price'], entry_p)
+                                if be_mode != 'no_early_be' and b.get('strategy_used') not in BOOK_1M_SCALPER_KEYS:
+                                    b['is_breakeven'] = True
+                                    if b.get('strategy_used') in MICRO_SCALP_KEYS:
+                                        b['sl_price'] = min(b['sl_price'], entry_p - (0.15 * cur_atr))
+                                    else:
+                                        b['sl_price'] = min(b['sl_price'], entry_p)
 
                                 if b['remaining_lots'] <= 0.0001:
                                     closed_this_bar = True
@@ -1601,11 +1617,12 @@ class MT5BacktestEngine:
 
                     if not closed_this_bar and b['tp1_hit']:
                         # ── Runner Management (TP1 already locked in bank) ──
-                        # Stage 2 Trailing Breakeven advancement on expansion toward TP2
-                        if profit_dist >= (0.45 * tp2_dist):
-                            b['sl_price'] = min(b['sl_price'], entry_p - (0.02 * cur_atr))
-                        else:
-                            b['sl_price'] = min(b['sl_price'], entry_p)
+                        # Stage 2 Trailing Breakeven advancement on expansion toward TP2 (disabled for NO_EARLY_BE)
+                        if be_mode != 'no_early_be' and b.get('strategy_used') not in BOOK_1M_SCALPER_KEYS:
+                            if profit_dist >= (0.45 * tp2_dist):
+                                b['sl_price'] = min(b['sl_price'], entry_p - (0.02 * cur_atr))
+                            else:
+                                b['sl_price'] = min(b['sl_price'], entry_p)
 
                         # Check Runner Stop (Breakeven or Trailing Stop) evaluated at Ask = High + Spread
                         if not hit_tp1_this_bar and cur_ask_high >= b['sl_price']:
@@ -1710,6 +1727,17 @@ class MT5BacktestEngine:
 
                     # Anti-Revenge Cooldown Tracker for Micro-Scalp Strategies (2 consecutive SLs -> 20m pause)
                     b_sk = b.get('strategy_used', 'DEFAULT')
+                    b['tp1_hit'] = bool(b.get('tp1_hit', False))
+                    if max_consec_sl_strat_day > 0:
+                        _sl_cls = classify_batch_sl_lockout_outcome(b)
+                        if _sl_cls == "SL":
+                            strategy_daily_sl_streaks[b_sk] = strategy_daily_sl_streaks.get(b_sk, 0) + 1
+                            if strategy_daily_sl_streaks[b_sk] >= max_consec_sl_strat_day and b_sk not in strategy_daily_sl_locked:
+                                strategy_daily_sl_locked.add(b_sk)
+                                strategy_daily_sl_lockouts_triggered[b_sk] = strategy_daily_sl_lockouts_triggered.get(b_sk, 0) + 1
+                                strategy_daily_sl_lockout_days.setdefault(b_sk, []).append(cur_time.date().isoformat())
+                        elif _sl_cls == "RESET":
+                            strategy_daily_sl_streaks[b_sk] = 0
                     if b_sk in MOMENTUM_1M_SNIPER_KEYS or b_sk in BOOK_1M_SCALPER_KEYS:
                         mom_1m_last_close_bar[(b_sk, sym, str(b.get('timeframe', '1m')))] = idx
                     if b_sk in MICRO_SCALP_KEYS:
@@ -2047,6 +2075,10 @@ class MT5BacktestEngine:
                         if not st_res or st_res.get('action') not in ['BUY', 'SELL']:
                             continue
 
+                        if max_consec_sl_strat_day > 0 and s_k in strategy_daily_sl_locked:
+                            strategy_daily_sl_signals_blocked[s_k] = strategy_daily_sl_signals_blocked.get(s_k, 0) + 1
+                            continue
+
                         # UNIVERSAL HTF (Higher Timeframe) Trend Confluence Guard (Matching Autonomous Engine lines 2301-2303)
                         # Streamers evaluate their own native trend/fanning rules; generic HTF guard only applies to DEFAULT
                         if htf_filter_enabled and s_k == 'DEFAULT':
@@ -2089,7 +2121,9 @@ class MT5BacktestEngine:
                         c_act = best_candidate.get('action')
                         c_strat_key = best_candidate.get('strategy_key', 'DEFAULT')
                         c_strat_name = best_candidate.get('strategy_name', c_strat_key)
-                        if smart_solution_enabled:
+                        if c_strat_key in BOOK_1M_SCALPER_KEYS or str(best_candidate.get('breakeven_mode') or '').upper() == 'NO_EARLY_BE':
+                            c_be_mode = 'no_early_be'
+                        elif smart_solution_enabled:
                             c_be_mode = 'smart_breathing_be'
                         elif breakeven_mode in ('tight', 'loose'):
                             c_be_mode = breakeven_mode
@@ -2563,6 +2597,10 @@ class MT5BacktestEngine:
             'daily_cb_triggered_days': sorted(daily_cb_triggered_days),
             'daily_cb_trigger_count': len(daily_cb_triggered_days),
             'max_daily_loss_pct': max_daily_loss_pct,
+            'max_consecutive_sl_per_strategy_day': max_consec_sl_strat_day,
+            'strategy_daily_sl_lockouts_triggered': strategy_daily_sl_lockouts_triggered,
+            'strategy_daily_sl_lockout_days': strategy_daily_sl_lockout_days,
+            'strategy_daily_sl_signals_blocked': strategy_daily_sl_signals_blocked,
             'is_synthetic_feed': is_synthetic_feed,
             'equity_curve': equity_curve,
             'leaderboard': leaderboard,

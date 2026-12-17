@@ -6,6 +6,7 @@ import os
 import sys
 import re
 import time
+import html
 import textwrap
 import warnings
 warnings.filterwarnings('ignore')
@@ -1269,42 +1270,44 @@ def render_mt5_autonomous_engine_view(live_exec):
                 for ev in todays_evs:
                     imp = ev.get('impact', 'Low')
                     imp_badge = "<span style='color:#ef4444;font-weight:700;'>🔴 High</span>" if imp == 'High' else ("<span style='color:#f59e0b;font-weight:600;'>🟠 Med</span>" if imp == 'Medium' else "<span style='color:#94a3b8;'>🟡 Low</span>")
-                    st_col = ev.get('status_color', '#94a3b8')
-                    st_txt = ev.get('status', '-')
-                    fc = ev.get('forecast') or '-'
-                    pr = ev.get('previous') or '-'
-                    ev_rows.append(f"""
-                    <tr style='border-bottom:1px solid #1e293b;'>
-                        <td style='padding:6px 10px;color:#38bdf8;font-weight:600;'>{ev.get('time_pkt')}</td>
-                        <td style='padding:6px 10px;color:#94a3b8;'>{ev.get('time_utc')}</td>
-                        <td style='padding:6px 10px;font-weight:700;color:#f8fafc;'>{ev.get('country')}</td>
-                        <td style='padding:6px 10px;font-weight:600;color:#e2e8f0;'>{ev.get('title')}</td>
-                        <td style='padding:6px 10px;text-align:center;'>{imp_badge}</td>
-                        <td style='padding:6px 10px;text-align:center;'><span style='color:{st_col};font-weight:700;'>{st_txt}</span></td>
-                        <td style='padding:6px 10px;color:#cbd5e1;font-size:0.8rem;'>{fc} / {pr}</td>
-                    </tr>
-                    """)
-                html_table = f"""
-                <div style='background:#0b0f19;border:1px solid #1e293b;border-radius:8px;overflow-x:auto;margin-top:8px;'>
-                    <table style='width:100%;border-collapse:collapse;font-size:0.82rem;'>
-                        <thead>
-                            <tr style='background:#0f172a;color:#94a3b8;border-bottom:1px solid #334155;'>
-                                <th style='padding:8px 10px;text-align:left;'>Time (PKT)</th>
-                                <th style='padding:8px 10px;text-align:left;'>UTC</th>
-                                <th style='padding:8px 10px;text-align:left;'>CCY</th>
-                                <th style='padding:8px 10px;text-align:left;'>Event Title</th>
-                                <th style='padding:8px 10px;text-align:center;'>Impact</th>
-                                <th style='padding:8px 10px;text-align:center;'>Status</th>
-                                <th style='padding:8px 10px;text-align:left;'>Fcast / Prev</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {''.join(ev_rows)}
-                        </tbody>
-                    </table>
-                </div>
-                """
-                st.markdown(html_table, unsafe_allow_html=True)
+                    st_col = html.escape(str(ev.get('status_color') or '#94a3b8'), quote=True)
+                    st_txt = html.escape(str(ev.get('status') or '-'))
+                    t_pkt = html.escape(str(ev.get('time_pkt') or '-'))
+                    t_utc = html.escape(str(ev.get('time_utc') or '-'))
+                    ccy = html.escape(str(ev.get('country') or '-'))
+                    title_txt = html.escape(str(ev.get('title') or '-'))
+                    fc = html.escape(str(ev.get('forecast') or '-'))
+                    pr = html.escape(str(ev.get('previous') or '-'))
+                    ev_rows.append(
+                        f"<tr style='border-bottom:1px solid #1e293b;'>"
+                        f"<td style='padding:6px 10px;color:#38bdf8;font-weight:600;white-space:nowrap;'>{t_pkt}</td>"
+                        f"<td style='padding:6px 10px;color:#94a3b8;white-space:nowrap;'>{t_utc}</td>"
+                        f"<td style='padding:6px 10px;font-weight:700;color:#f8fafc;white-space:nowrap;'>{ccy}</td>"
+                        f"<td style='padding:6px 10px;font-weight:600;color:#e2e8f0;'>{title_txt}</td>"
+                        f"<td style='padding:6px 10px;text-align:center;white-space:nowrap;'>{imp_badge}</td>"
+                        f"<td style='padding:6px 10px;text-align:center;white-space:nowrap;'><span style='color:{st_col};font-weight:700;'>{st_txt}</span></td>"
+                        f"<td style='padding:6px 10px;color:#cbd5e1;font-size:0.8rem;white-space:nowrap;'>{fc} / {pr}</td>"
+                        f"</tr>"
+                    )
+                html_table = (
+                    "<div style='background:#0b0f19;border:1px solid #1e293b;border-radius:8px;overflow-x:auto;max-height:420px;overflow-y:auto;margin-top:8px;'>"
+                    "<table style='width:100%;border-collapse:collapse;font-size:0.82rem;'>"
+                    "<thead style='position:sticky;top:0;z-index:1;background:#0f172a;'>"
+                    "<tr style='background:#0f172a;color:#94a3b8;border-bottom:1px solid #334155;'>"
+                    "<th style='padding:8px 10px;text-align:left;'>Time (PKT)</th>"
+                    "<th style='padding:8px 10px;text-align:left;'>UTC</th>"
+                    "<th style='padding:8px 10px;text-align:left;'>CCY</th>"
+                    "<th style='padding:8px 10px;text-align:left;'>Event Title</th>"
+                    "<th style='padding:8px 10px;text-align:center;'>Impact</th>"
+                    "<th style='padding:8px 10px;text-align:center;'>Status</th>"
+                    "<th style='padding:8px 10px;text-align:left;'>Fcast / Prev</th>"
+                    "</tr>"
+                    "</thead>"
+                    f"<tbody>{''.join(ev_rows)}</tbody>"
+                    "</table>"
+                    "</div>"
+                )
+                render_html(html_table)
             else:
                 st.info("No economic events scheduled for today.")
 
@@ -1693,6 +1696,17 @@ def render_mt5_autonomous_engine_view(live_exec):
 
         if allow_diff_strat_cfg:
             st.caption("🔀 **Strategy Diversification Active**: Different strategies are allowed to trade on the same timeframe concurrently, but duplicate trades by the same strategy on that timeframe are strictly blocked.")
+
+        _sl_lock_limit = int(settings.get('max_consecutive_sl_per_strategy_day', 3) or 0)
+        if _sl_lock_limit > 0:
+            _sl_state_ref = state if 'state' in locals() and isinstance(state, dict) else auto_engine.load_state()
+            _today_utc_str = datetime.now(timezone.utc).strftime('%Y-%m-%d')
+            _lock_info = (_sl_state_ref.get('strategy_daily_sl_lockout') or {}) if isinstance(_sl_state_ref, dict) else {}
+            _locked_today = sorted([str(sk) for sk in (_lock_info.get('locked_strategies') or [])]) if str(_lock_info.get('utc_day') or '') == _today_utc_str else []
+            _lock_badge = f"Locked today (UTC): {', '.join(_locked_today)}" if _locked_today else "0 strategies locked today (UTC)"
+            st.caption(f"🛑 **Per-Strategy Daily SL Lockout Active ({_sl_lock_limit}-SL Cap)**: Any individual strategy hitting {_sl_lock_limit} consecutive SL losses in one UTC day is paused until 00:00 UTC without stopping other strategies. ({_lock_badge})")
+        else:
+            st.caption("🛑 **Per-Strategy Daily SL Lockout Disabled (`0`)**: Strategies will not auto-pause after consecutive daily SL hits.")
 
         # Informative active Breakeven mode feedback caption
         if rec_toggle:
@@ -3065,6 +3079,7 @@ def render_mt5_backtest_engine_view():
                               'use_dynamic_risk_sizing', 'batch_lot_size', 'max_dollar_risk', 'max_active_batches', 'min_pillars_required', 'allow_same_tf_trades',
                               'allow_diff_strat_same_tf', 'breakeven_mode', 'active_sessions', 'htf_filter_enabled', 'smart_solution_enabled',
                               'worst_case_sl_first', 'max_daily_loss_pct', 'enforce_daily_cb_all_strategies',
+                              'max_consecutive_sl_per_strategy_day',
                               'scalp_exit_mode', 'max_hold_bars', 'pats_min_15m_adx', 'pats_vol_regime_enabled', 'pats_vol_regime_mult',
                               'sl_atr_mult', 'tp1_atr_mult', 'tp2_rr_mult', 'tp3_rr_mult',
                               'tp1_booking_pct', 'tp2_booking_pct', 'tp3_booking_pct']:
@@ -3570,6 +3585,12 @@ def render_mt5_backtest_engine_view():
     else:
         st.caption(f"✅ **Target Volume Allocation Valid**: {sel_tp1_bk:.0f}% @ TP1 | {sel_tp2_bk:.0f}% @ TP2 | {sel_tp3_bk:.0f}% @ TP3 (Total: 100%)")
 
+    _bt_sl_cap = int(bt_settings.get('max_consecutive_sl_per_strategy_day', 3) or 0)
+    if _bt_sl_cap > 0:
+        st.caption(f"🛑 **Per-Strategy Daily SL Lockout Active ({_bt_sl_cap}-SL Cap)**: Isolated per strategy per UTC day (1 batch = 1 event; reset on win or midnight UTC).")
+    else:
+        st.caption("🛑 **Per-Strategy Daily SL Lockout Disabled (`0`)**: Strategies will not pause after consecutive daily SL hits.")
+
     is_bt_running = getattr(bt_engine, 'is_running', False) or st.session_state.get('bt_is_running', False)
     if not getattr(bt_engine, 'is_running', False) and st.session_state.get('bt_is_running', False):
         st.session_state['bt_is_running'] = False
@@ -3662,6 +3683,21 @@ def render_mt5_backtest_engine_view():
             bt_settings['tp1_booking_pct'] = round(sel_tp1_bk, 1)
             bt_settings['tp2_booking_pct'] = round(sel_tp2_bk, 1)
             bt_settings['tp3_booking_pct'] = round(sel_tp3_bk, 1)
+            # Ensure locked preset guardrails/overrides are never silently dropped on UI execution
+            try:
+                from src.config.preset_loader import get_backtest_default_settings
+                _bt_defs = get_backtest_default_settings()
+                for _pk in (
+                    'symbol_strategy_overrides', 'strategy_pair_whitelist', 'max_open_per_symbol',
+                    'max_consecutive_sl_per_strategy_day', 'worst_case_sl_first', 'use_dynamic_risk_sizing',
+                    'pats_vol_regime_enabled', 'pats_vol_regime_mult', 'pats_min_15m_adx', 'scalp_exit_mode',
+                    'max_hold_bars', 'orb_vol_regime_enabled', 'orb_vol_regime_mult',
+                    'risk_pct_by_strategy', 'micro_risk_pct', 'max_daily_loss_pct', 'enforce_daily_cb_all_strategies',
+                ):
+                    if _pk not in bt_settings or bt_settings[_pk] is None:
+                        bt_settings[_pk] = _bt_defs.get(_pk)
+            except Exception:
+                pass
             bt_engine.save_settings(bt_settings)
 
             # Spawn background execution thread and update session state
@@ -3827,6 +3863,21 @@ def render_mt5_backtest_engine_view():
     </div>
     """
     render_html(cap_card_html)
+
+    _bt_sl_lock_limit_res = int(res.get('max_consecutive_sl_per_strategy_day', 3) or 0)
+    _raw_lockouts = res.get('strategy_daily_sl_lockouts_triggered', 0)
+    _bt_sl_lockouts = sum(int(v or 0) for v in _raw_lockouts.values()) if isinstance(_raw_lockouts, dict) else int(_raw_lockouts or 0)
+    _raw_blocked = res.get('strategy_daily_sl_signals_blocked', 0)
+    _bt_sl_blocked = sum(int(v or 0) for v in _raw_blocked.values()) if isinstance(_raw_blocked, dict) else int(_raw_blocked or 0)
+    if _bt_sl_lock_limit_res > 0 or _bt_sl_lockouts > 0 or _bt_sl_blocked > 0:
+        _lock_days_map = res.get('strategy_daily_sl_lockout_days') or {}
+        _lock_parts = [f"{sk}: {len(days)}d" for sk, days in sorted(_lock_days_map.items()) if isinstance(days, (list, set)) and days]
+        _lock_detail = f" ({', '.join(_lock_parts)})" if _lock_parts else ""
+        st.caption(
+            f"🛑 **Per-Strategy Daily SL Lockout ({_bt_sl_lock_limit_res}-SL Cap)**: "
+            f"**{_bt_sl_lockouts}** lockout(s) triggered{_lock_detail} | "
+            f"**{_bt_sl_blocked}** signal(s) blocked for remainder of UTC day."
+        )
 
     # ── Week-by-Week Performance Breakdown ──
     closed_batches_for_bd = res.get('closed_batches', [])

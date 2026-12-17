@@ -1,0 +1,149 @@
+{
+  "generated_at_utc": "2026-12-17T07:39:54.907612+00:00",
+  "is_synthetic_feed": false,
+  "combined": {
+    "trades": 260,
+    "wins": 176,
+    "losses": 84,
+    "breakeven_sl_count": 0,
+    "trades_day": 4.73,
+    "wr_pct": 67.7,
+    "pf": 1.67,
+    "h1_pf": 1.89,
+    "h2_pf": 1.46,
+    "net_pnl": 3654.1,
+    "max_consec_losses": 4,
+    "roi_pct": 36.54,
+    "max_dd_pct": 4.85,
+    "lockouts": 1,
+    "blocked_signals": 29
+  },
+  "no_early_be_audit": {
+    "scalp_be_sl_count": 0,
+    "sl_shifted_past_entry_count": 0
+  },
+  "by_strategy": {
+    "BOOK_1M_PATS_H2L2_SCALPER": {
+      "trades": 212,
+      "wins": 141,
+      "losses": 71,
+      "breakeven_sl_count": 0,
+      "trades_day": 3.85,
+      "wr_pct": 66.5,
+      "pf": 1.64,
+      "h1_pf": 1.84,
+      "h2_pf": 1.44,
+      "net_pnl": 2873.9,
+      "max_consec_losses": 4
+    },
+    "BOOK_1M_TURTLE_SOUP_SWEEP": {
+      "trades": 40,
+      "wins": 28,
+      "losses": 12,
+      "breakeven_sl_count": 0,
+      "trades_day": 0.73,
+      "wr_pct": 70.0,
+      "pf": 1.63,
+      "h1_pf": 2.07,
+      "h2_pf": 1.37,
+      "net_pnl": 561.69,
+      "max_consec_losses": 3
+    },
+    "TOM_HOUGAARD": {
+      "trades": 8,
+      "wins": 7,
+      "losses": 1,
+      "breakeven_sl_count": 0,
+      "trades_day": 0.15,
+      "wr_pct": 87.5,
+      "pf": 3.58,
+      "h1_pf": 2.51,
+      "h2_pf": 99.9,
+      "net_pnl": 218.49,
+      "max_consec_losses": 1
+    }
+  },
+  "weekly": [
+    {
+      "week": "2026-10-19 -> 2026-10-25",
+      "trades": 10,
+      "w_l": "7/3",
+      "wr_pct": 70.0,
+      "pf": 2.33,
+      "net_pnl": 174.67,
+      "ending_equity": 10174.67
+    },
+    {
+      "week": "2026-10-26 -> 2026-11-01",
+      "trades": 27,
+      "w_l": "22/5",
+      "wr_pct": 81.5,
+      "pf": 4.24,
+      "net_pnl": 851.76,
+      "ending_equity": 11026.43
+    },
+    {
+      "week": "2026-11-02 -> 2026-11-08",
+      "trades": 49,
+      "w_l": "33/16",
+      "wr_pct": 67.3,
+      "pf": 2.01,
+      "net_pnl": 877.96,
+      "ending_equity": 11904.39
+    },
+    {
+      "week": "2026-11-09 -> 2026-11-15",
+      "trades": 31,
+      "w_l": "20/11",
+      "wr_pct": 64.5,
+      "pf": 1.16,
+      "net_pnl": 140.3,
+      "ending_equity": 12044.69
+    },
+    {
+      "week": "2026-11-16 -> 2026-11-22",
+      "trades": 37,
+      "w_l": "25/12",
+      "wr_pct": 67.6,
+      "pf": 1.54,
+      "net_pnl": 487.02,
+      "ending_equity": 12531.71
+    },
+    {
+      "week": "2026-11-23 -> 2026-11-29",
+      "trades": 34,
+      "w_l": "22/12",
+      "wr_pct": 64.7,
+      "pf": 1.58,
+      "net_pnl": 368.59,
+      "ending_equity": 12900.3
+    },
+    {
+      "week": "2026-11-30 -> 2026-12-06",
+      "trades": 48,
+      "w_l": "30/18",
+      "wr_pct": 62.5,
+      "pf": 1.29,
+      "net_pnl": 369.21,
+      "ending_equity": 13269.51
+    },
+    {
+      "week": "2026-12-07 -> 2026-12-13",
+      "trades": 20,
+      "w_l": "16/4",
+      "wr_pct": 80.0,
+      "pf": 2.97,
+      "net_pnl": 529.9,
+      "ending_equity": 13799.41
+    },
+    {
+      "week": "2026-12-14 -> 2026-12-20",
+      "trades": 4,
+      "w_l": "1/3",
+      "wr_pct": 25.0,
+      "pf": 0.28,
+      "net_pnl": -145.33,
+      "ending_equity": 13654.08
+    }
+  ]
+}

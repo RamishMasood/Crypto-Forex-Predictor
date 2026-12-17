@@ -276,6 +276,324 @@ class TestMT5BacktestEngine(unittest.TestCase):
         self.assertEqual(b0["lot_tp1"], b0["total_lots"])
         self.assertEqual(b0["lot_tp2"], 0.0)
 
+    def test_backtest_per_strategy_3_sl_daily_lockout_and_midnight_unlock(self):
+        """
+        Verify MT5BacktestEngine enforces max_consecutive_sl_per_strategy_day=3 per strategy per UTC day:
+        - Strategy A (TOM_HOUGAARD) hits 3 consecutive SLs on Day 1 -> 4th signal on Day 1 is blocked.
+        - Strategy B (VIVEK_YADAV) continues trading on Day 1 even after Strategy A is locked out.
+        - Rollover to Day 2 UTC automatically unlocks Strategy A.
+        - max_consecutive_sl_per_strategy_day=0 disables the lockout and executes all 4 Day-1 signals.
+        """
+        from unittest.mock import patch
+
+        # Build 30m bars spanning 2026-10-13 00:00 -> 2026-10-16 23:30 UTC (4 days)
+        ts_list = [datetime(2026, 10, 13, 0, 0, tzinfo=timezone.utc) + timedelta(minutes=30 * i) for i in range(192)]
+        rows = []
+        # Strategy A signal bars on Day 1 (2026-10-15 London/NY hours): indices 111, 114, 117, 122
+        # Strategy B signal bar on Day 1 (2026-10-15 NY hour): index 124 (after Strategy A is locked)
+        # Strategy A signal bar on Day 2 (2026-10-16 London hour): index 160 (after UTC midnight unlock)
+        strat_a_signal_ts = {ts_list[i] for i in (111, 114, 117, 122, 160)}
+        strat_b_signal_ts = {ts_list[124]}
+        sl_sweep_ts = {ts_list[i + 1] for i in (111, 114, 117, 122, 124, 160)}
+
+        for ts in ts_list:
+            o = 2650.0
+            c = 2650.2
+            h = 2651.0
+            l = 2649.0
+            if ts in sl_sweep_ts:
+                # Immediately drop low well below SL on next bar to close batch at SL cleanly
+                o = 2649.5
+                l = 2635.0
+                h = 2650.0
+                c = 2638.0
+            rows.append({
+                "timestamp": ts,
+                "open": o, "high": h, "low": l, "close": c,
+                "volume": 500.0, "spread": 20.0, "spread_price": 0.20, "atr": 2.0,
+            })
+        df_30m = pd.DataFrame(rows)
+
+        def _make_fake_eval(skey, target_ts_set):
+            def _fn(df_slice, atr=None, timeframe='30m', **kwargs):
+                cur_ts = df_slice.iloc[-1]["timestamp"]
+                if cur_ts in target_ts_set:
+                    return {
+                        "strategy_key": skey,
+                        "strategy_name": skey,
+                        "action": "BUY",
+                        "status": "CONFIRMED",
+                        "confidence": 85.0,
+                        "trade_setup": {
+                            "action": "BUY",
+                            "status": "CONFIRMED",
+                            "recommended_entry": 2650.0,
+                            "stop_loss": 2644.0,
+                            "tp1": 2662.0,
+                            "tp2": 2670.0,
+                            "tp3": 2680.0,
+                            "strategy_name": skey,
+                        },
+                        "reasons": ["Deterministic SL test signal"],
+                    }
+                return {
+                    "strategy_key": skey,
+                    "strategy_name": skey,
+                    "action": "HOLD",
+                    "status": "WAIT",
+                    "confidence": 0.0,
+                    "trade_setup": {},
+                    "reasons": [],
+                }
+            return _fn
+
+        common_cfg = {
+            "selected_symbols": ["XAU/USD"],
+            "timeframes": ["30m"],
+            "active_strategies": ["TOM_HOUGAARD", "VIVEK_YADAV"],
+            "strategy_pair_whitelist": {},
+            "date_from": "2026-10-15",
+            "date_to": "2026-10-17",
+            "initial_balance": 10000.0,
+            "use_dynamic_risk_sizing": False,
+            "batch_lot_size": 0.03,
+            "max_dollar_risk": 500.0,
+            "max_active_batches": 3,
+            "max_open_per_symbol": 1,
+            "max_daily_loss_pct": 50.0,
+            "allow_same_tf_trades": True,
+            "allow_diff_strat_same_tf": True,
+            "active_sessions": ["24/7 (Any Session)"],
+            "htf_filter_enabled": False,
+            "news_filter_enabled": False,
+            "regime_filter_enabled": False,
+            "worst_case_sl_first": True,
+            "preloaded_feeds": {
+                "data_feeds": {"XAU/USD": {"30m": df_30m}},
+                "broker_symbols": {"XAU/USD": "XAUUSDm"},
+                "spread_maps": {"XAU/USD": 0.20},
+            },
+        }
+
+        from src.strategies.streamer_playbook import MasterStreamerPlaybook
+        tom_cls = MasterStreamerPlaybook.STRATEGY_MAP["TOM_HOUGAARD"]
+        vivek_cls = MasterStreamerPlaybook.STRATEGY_MAP["VIVEK_YADAV"]
+        with patch.object(tom_cls, "evaluate", side_effect=_make_fake_eval("TOM_HOUGAARD", strat_a_signal_ts)), \
+             patch.object(vivek_cls, "evaluate", side_effect=_make_fake_eval("VIVEK_YADAV", strat_b_signal_ts)), \
+             patch.object(MT5BacktestEngine, "save_results"):
+            res_locked = self.engine.run_backtest(dict(common_cfg, max_consecutive_sl_per_strategy_day=3))
+            res_unlocked = self.engine.run_backtest(dict(common_cfg, max_consecutive_sl_per_strategy_day=0))
+
+        tom_locked = [b for b in res_locked.get("closed_batches", []) if b.get("strategy_used") == "TOM_HOUGAARD"]
+        vivek_locked = [b for b in res_locked.get("closed_batches", []) if b.get("strategy_used") == "VIVEK_YADAV"]
+        tom_unlocked = [b for b in res_unlocked.get("closed_batches", []) if b.get("strategy_used") == "TOM_HOUGAARD"]
+
+        # Without lockout: all 5 TOM_HOUGAARD signals (4 Day-1 + 1 Day-2) execute
+        self.assertEqual(len(tom_unlocked), 5)
+        # With 3-SL lockout: Day-1 4th TOM signal blocked (3 Day-1 + 1 Day-2 = 4), while VIVEK_YADAV still fires on Day 1!
+        self.assertEqual(len(tom_locked), 4)
+        self.assertEqual(len(vivek_locked), 1)
+        self.assertEqual(res_locked.get("strategy_daily_sl_lockouts_triggered", {}).get("TOM_HOUGAARD"), 1)
+        self.assertEqual(res_locked.get("strategy_daily_sl_signals_blocked", {}).get("TOM_HOUGAARD"), 1)
+        self.assertEqual(res_locked.get("strategy_daily_sl_lockout_days", {}).get("TOM_HOUGAARD"), ["2026-10-15"])
+        self.assertEqual(res_unlocked.get("strategy_daily_sl_signals_blocked"), {})
+
+    def test_backtest_tp1_hit_runner_sl_resets_streak_even_with_negative_net_pnl(self):
+        """
+        Verify in MT5BacktestEngine that once TP1 hits on a multi-TP batch, even if remaining
+        runners close at Smart Breathing-Room SL leaving net batch profit <= 0, tp1_hit=True
+        resets the consecutive SL streak to 0 and NEVER locks out the strategy.
+        """
+        from unittest.mock import patch
+        from src.strategies.streamer_playbook import MasterStreamerPlaybook
+
+        # 30m bars: 2026-10-13 -> 2026-10-15
+        ts_list = [datetime(2026, 10, 13, 0, 0, tzinfo=timezone.utc) + timedelta(minutes=30 * i) for i in range(144)]
+        # On Day 1 (2026-10-15):
+        #   bar 111 (07:30): Signal 1 -> bar 112 hits direct SL (streak=1)
+        #   bar 114 (09:00): Signal 2 -> bar 115 hits direct SL (streak=2)
+        #   bar 117 (10:30): Signal 3 -> bar 118 hits TP1 (2651.5) cleanly WITHOUT hitting SL,
+        #                    bar 119 drops to hit Smart Breathing-Room SL (2648.5) => net <= 0, tp1_hit=True -> streak RESET to 0!
+        #   bar 122 (13:00): Signal 4 -> bar 123 hits direct SL (streak=1, NOT 3!)
+        #   bar 125 (14:30): Signal 5 -> still executes cleanly (NOT blocked!)
+        sig_bars = {ts_list[111], ts_list[114], ts_list[117], ts_list[122], ts_list[125]}
+        direct_sl_bars = {ts_list[112], ts_list[115], ts_list[123], ts_list[126]}
+        tp1_hit_bar = ts_list[118]
+        runner_sl_bar = ts_list[119]
+
+        rows = []
+        for ts in ts_list:
+            o, h, l, c = 2650.0, 2650.6, 2649.4, 2650.1
+            if ts in direct_sl_bars:
+                o, h, l, c = 2649.5, 2650.0, 2635.0, 2638.0
+            elif ts == tp1_hit_bar:
+                # Green candle: Low checked first (2649.4 > SL 2642.0), High 2653.5 hits TP1 cleanly, Close 2650.5 stays below Stage-2 BE
+                o, h, l, c = 2649.8, 2653.5, 2649.4, 2650.5
+            elif ts == runner_sl_bar:
+                # Gap-down slippage below BE/Smart Breathing-Room SL -> closes runners at loss so net batch profit <= 0
+                o, h, l, c = 2645.0, 2645.5, 2644.0, 2644.5
+            rows.append({
+                "timestamp": ts, "open": o, "high": h, "low": l, "close": c,
+                "volume": 500.0, "spread": 20.0, "spread_price": 0.20, "atr": 4.0,
+            })
+        df_30m = pd.DataFrame(rows)
+
+        def _fake_eval(df_slice, atr=None, timeframe='30m', **kwargs):
+            cur_ts = df_slice.iloc[-1]["timestamp"]
+            if cur_ts in sig_bars:
+                return {
+                    "strategy_key": "TOM_HOUGAARD",
+                    "strategy_name": "TOM_HOUGAARD",
+                    "action": "BUY",
+                    "status": "CONFIRMED",
+                    "confidence": 85.0,
+                    "trade_setup": {
+                        "action": "BUY",
+                        "status": "CONFIRMED",
+                        "recommended_entry": 2650.0,
+                        "stop_loss": 2642.0,
+                        "tp1": 2650.6,
+                        "tp2": 2662.0,
+                        "tp3": 2672.0,
+                        "strategy_name": "TOM_HOUGAARD",
+                    },
+                    "reasons": ["TP1+RunnerSL test"],
+                }
+            return {
+                "strategy_key": "TOM_HOUGAARD", "strategy_name": "TOM_HOUGAARD",
+                "action": "HOLD", "status": "WAIT", "confidence": 0.0, "trade_setup": {}, "reasons": [],
+            }
+
+        cfg = {
+            "selected_symbols": ["XAU/USD"],
+            "timeframes": ["30m"],
+            "active_strategies": ["TOM_HOUGAARD"],
+            "strategy_pair_whitelist": {},
+            "date_from": "2026-10-15",
+            "date_to": "2026-10-16",
+            "initial_balance": 10000.0,
+            "use_dynamic_risk_sizing": False,
+            "batch_lot_size": 0.10,
+            "max_dollar_risk": 500.0,
+            "max_active_batches": 3,
+            "max_open_per_symbol": 1,
+            "max_daily_loss_pct": 50.0,
+            "max_consecutive_sl_per_strategy_day": 3,
+            "allow_same_tf_trades": True,
+            "allow_diff_strat_same_tf": True,
+            "breakeven_mode": "smart_breathing_be",
+            "smart_solution_enabled": True,
+            "commission_per_lot": 25.0,
+            "tp1_booking_pct": 5.0,
+            "tp2_booking_pct": 50.0,
+            "tp3_booking_pct": 45.0,
+            "active_sessions": ["24/7 (Any Session)"],
+            "htf_filter_enabled": False,
+            "news_filter_enabled": False,
+            "regime_filter_enabled": False,
+            "worst_case_sl_first": True,
+            "preloaded_feeds": {
+                "data_feeds": {"XAU/USD": {"30m": df_30m}},
+                "broker_symbols": {"XAU/USD": "XAUUSDm"},
+                "spread_maps": {"XAU/USD": 0.20},
+            },
+        }
+
+        tom_cls = MasterStreamerPlaybook.STRATEGY_MAP["TOM_HOUGAARD"]
+        with patch.object(tom_cls, "evaluate", side_effect=_fake_eval), \
+             patch.object(MT5BacktestEngine, "save_results"):
+            res = self.engine.run_backtest(cfg)
+
+        closed = res.get("closed_batches", [])
+        self.assertEqual(len(closed), 5)
+        tp1_runner_batch = closed[2]
+        self.assertTrue(tp1_runner_batch.get("tp1_hit"))
+        self.assertLessEqual(float(tp1_runner_batch.get("profit", 0.0)), 0.0)
+        self.assertEqual(res.get("strategy_daily_sl_lockouts_triggered"), {})
+        self.assertEqual(res.get("strategy_daily_sl_signals_blocked"), {})
+
+    def test_no_early_be_enforced_for_book_1m_scalpers_under_tight_and_news_shield(self):
+        """
+        BOOK_1M_PATS_H2L2_SCALPER & BOOK_1M_TURTLE_SOUP_SWEEP must NEVER trigger BREAKEVEN_SL
+        or shift SL past entry even when breakeven_mode='tight', smart_solution_enabled=True,
+        and news_filter_enabled=True during an imminent high-impact macro news release.
+        """
+        from unittest.mock import patch
+        from src.strategies.micro_scalp_strategies import MICRO_SCALP_STRATEGY_MAP
+
+        base_dt = datetime(2026, 10, 30, 11, 30, tzinfo=timezone.utc)
+        ts_list = [base_dt + timedelta(minutes=i) for i in range(90)]
+        rows = []
+        for i, ts in enumerate(ts_list):
+            o, h, l, c = 3960.0, 3960.4, 3959.6, 3960.1
+            if i == 31:
+                # Bar after entry spikes in favor (+0.45 ATR) during imminent news, then pulls back slightly
+                o, h, l, c = 3960.1, 3961.5, 3959.9, 3960.2
+            elif i == 32:
+                # Pulls back to entry (would wick out a false BREAKEVEN_SL!), before rallying to TP1 on bar 33
+                o, h, l, c = 3960.2, 3960.5, 3959.5, 3960.3
+            elif i == 33:
+                # Hits TP1 cleanly!
+                o, h, l, c = 3960.3, 3964.0, 3960.0, 3963.5
+            rows.append({
+                "timestamp": ts, "open": o, "high": h, "low": l, "close": c,
+                "volume": 500.0, "spread": 20.0, "spread_price": 0.20, "atr": 1.20,
+            })
+        df_1m = pd.DataFrame(rows)
+        df_15m = pd.DataFrame({
+            "timestamp": [base_dt + timedelta(minutes=15 * j) for j in range(10)],
+            "open": [3960.0] * 10, "high": [3961.0] * 10, "low": [3959.0] * 10, "close": [3960.5] * 10,
+            "volume": [1000.0] * 10, "spread": [20.0] * 10, "spread_price": [0.20] * 10, "atr": [2.0] * 10,
+        })
+
+        for skey in ("BOOK_1M_PATS_H2L2_SCALPER", "BOOK_1M_TURTLE_SOUP_SWEEP"):
+            sig_ts = ts_list[30]
+            def _fake_micro_eval(df_s, *a, _sk=skey, _sig=sig_ts, **kw):
+                if df_s.iloc[-1]["timestamp"] == _sig:
+                    return {
+                        "strategy_key": _sk, "strategy_name": _sk, "breakeven_mode": "NO_EARLY_BE",
+                        "action": "BUY", "status": "CONFIRMED", "confidence": 85.0,
+                        "trade_setup": {
+                            "action": "BUY", "status": "CONFIRMED",
+                            "recommended_entry": 3960.1, "stop_loss": 3956.0,
+                            "tp1": 3962.8, "tp2": 3962.8, "tp3": 3962.8,
+                            "booking_pcts": (100.0, 0.0, 0.0), "max_hold_bars": 30,
+                            "breakeven_mode": "NO_EARLY_BE",
+                        },
+                        "reasons": ["NO_EARLY_BE test"],
+                    }
+                return {"strategy_key": _sk, "strategy_name": _sk, "action": "HOLD", "status": "WAIT", "confidence": 0.0, "trade_setup": {}, "reasons": []}
+
+            cfg = {
+                "selected_symbols": ["XAU/USD"], "timeframes": ["1m"],
+                "active_strategies": [skey], "strategy_pair_whitelist": {},
+                "date_from": "2026-10-30", "date_to": "2026-10-31",
+                "initial_balance": 10000.0, "use_dynamic_risk_sizing": False,
+                "batch_lot_size": 0.10, "max_dollar_risk": 500.0,
+                "max_active_batches": 3, "max_open_per_symbol": 1,
+                "breakeven_mode": "tight", "smart_solution_enabled": True,
+                "news_filter_enabled": True, "htf_filter_enabled": False,
+                "regime_filter_enabled": False, "active_sessions": ["24/7 (Any Session)"],
+                "worst_case_sl_first": True,
+                "preloaded_feeds": {
+                    "data_feeds": {"XAU/USD": {"1m": df_1m, "15m": df_15m}},
+                    "broker_symbols": {"XAU/USD": "XAUUSDm"},
+                    "spread_maps": {"XAU/USD": 0.20},
+                },
+            }
+
+            with patch.object(MICRO_SCALP_STRATEGY_MAP[skey], "evaluate", side_effect=_fake_micro_eval), \
+                 patch("src.data.economic_calendar.EconomicCalendarManager.check_blackout_status", return_value={"is_blackout": False, "upcoming_high_impact_events": [{"minutes_away": 5.0, "title": "US Core PCE"}]}), \
+                 patch.object(MT5BacktestEngine, "save_results"):
+                res = self.engine.run_backtest(cfg)
+
+            closed = res.get("closed_batches", [])
+            self.assertEqual(len(closed), 1)
+            b0 = closed[0]
+            self.assertEqual(b0["exit_reason"], "TP1_SCALP_WIN")
+            self.assertFalse(b0.get("is_breakeven", False))
+            self.assertLess(float(b0["sl_price"]), float(b0["entry_price"]))
+
 
 if __name__ == '__main__':
     unittest.main()

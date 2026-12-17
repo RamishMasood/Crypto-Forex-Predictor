@@ -17,6 +17,10 @@ from src.config.preset_loader import (
 )
 from src.engine.autonomous_manager import AutonomousTraderEngine
 from src.engine.backtest_engine import MT5BacktestEngine
+from src.engine.strategy_daily_lockout import (
+    classify_batch_sl_lockout_outcome,
+    compute_daily_strategy_sl_state,
+)
 
 
 class TestDefaultEnginePresets(unittest.TestCase):
@@ -36,6 +40,8 @@ class TestDefaultEnginePresets(unittest.TestCase):
         self.assertEqual(wl["BOOK_1M_PATS_H2L2_SCALPER"], [["XAU/USD", "1m"]])
         self.assertEqual(wl["BOOK_1M_TURTLE_SOUP_SWEEP"], [["BTC/USD", "1m"]])
         self.assertEqual(wl["TOM_HOUGAARD"], [["BTC/USD", "30m"], ["XAU/USD", "30m"]])
+        self.assertEqual(data["autonomous_engine"]["risk_controls"]["max_consecutive_sl_per_strategy_day"], 3)
+        self.assertEqual(data["backtesting_engine"]["risk_controls"]["max_consecutive_sl_per_strategy_day"], 3)
         self.assertTrue(data["backtesting_engine"]["high_probability_filters"]["worst_case_sl_first"])
 
     def test_engines_initialize_from_default_json_when_missing(self):
@@ -57,6 +63,7 @@ class TestDefaultEnginePresets(unittest.TestCase):
         self.assertEqual(a["risk_pct_by_strategy"]["TOM_HOUGAARD"], 0.75)
         self.assertEqual(a["max_daily_loss_pct"], 3.0)
         self.assertTrue(a["enforce_daily_cb_all_strategies"])
+        self.assertEqual(a["max_consecutive_sl_per_strategy_day"], 3)
         self.assertEqual(a["max_dollar_risk"], 200.0)
         self.assertEqual(a["batch_lot_size"], 0.03)
         self.assertEqual(a["max_open_per_symbol"], 1)
@@ -78,6 +85,7 @@ class TestDefaultEnginePresets(unittest.TestCase):
         self.assertEqual(b["risk_pct_by_strategy"]["TOM_HOUGAARD"], 0.75)
         self.assertEqual(b["max_daily_loss_pct"], 3.0)
         self.assertTrue(b["enforce_daily_cb_all_strategies"])
+        self.assertEqual(b["max_consecutive_sl_per_strategy_day"], 3)
         self.assertTrue(b["worst_case_sl_first"])
         self.assertEqual((b["tp1_booking_pct"], b["tp2_booking_pct"], b["tp3_booking_pct"]), (65.0, 20.0, 15.0))
         self.assertFalse(b["htf_filter_enabled"])
@@ -452,6 +460,508 @@ frag()
         self.assertIn("2026-09-06 22:33 UTC", msgs)
         with open(os.path.join(ROOT_DIR, "app.py"), "r", encoding="utf-8") as f:
             self.assertIn("data_warnings", f.read())
+
+    def test_strategy_daily_sl_lockout_rules_and_live_parity(self):
+        from datetime import datetime, timezone
+        from unittest.mock import MagicMock
+
+        day1 = "2026-12-16"
+        day2 = "2026-12-17"
+
+        # 1. Batch classification rules:
+        #    - Multi-ticket batch (3 sub-tickets inside 1 batch) hitting SL = 1 event
+        multi_ticket_sl = {
+            "batch_id": "B1",
+            "strategy_used": "TOM_HOUGAARD",
+            "closed_at": f"{day1}T08:10:00+00:00",
+            "pnl": -15.0,
+            "exit_reason": "FULL_SL",
+            "tickets": [101, 102, 103],
+        }
+        self.assertEqual(classify_batch_sl_lockout_outcome(multi_ticket_sl), "SL")
+        # Neutral BE close & losing non-SL TIME_STOP must NOT count as SL
+        be_batch = {
+            "batch_id": "B_BE",
+            "strategy_used": "BOOK_1M_PATS_H2L2_SCALPER",
+            "closed_at": f"{day1}T08:20:00+00:00",
+            "pnl": 0.0,
+            "exit_reason": "BREAKEVEN_SL",
+        }
+        ts_loss_batch = {
+            "batch_id": "B_TS",
+            "strategy_used": "BOOK_1M_PATS_H2L2_SCALPER",
+            "closed_at": f"{day1}T08:30:00+00:00",
+            "pnl": -4.25,
+            "exit_reason": "TIME_STOP",
+            "closed_by_time_stop": True,
+        }
+        ts_win_batch = {
+            "batch_id": "B_TS_WIN",
+            "strategy_used": "BOOK_1M_PATS_H2L2_SCALPER",
+            "closed_at": f"{day1}T08:35:00+00:00",
+            "pnl": 3.50,
+            "exit_reason": "TIME_STOP",
+            "closed_by_time_stop": True,
+        }
+        self.assertEqual(classify_batch_sl_lockout_outcome(be_batch), "NEUTRAL")
+        self.assertEqual(classify_batch_sl_lockout_outcome(ts_loss_batch), "NEUTRAL")
+        self.assertEqual(classify_batch_sl_lockout_outcome(ts_win_batch), "WIN" if False else "RESET")
+
+        # 2. SL -> SL -> WIN -> SL -> SL resets streak on WIN and stays unlocked (streak=2)
+        seq_batches = [
+            {"batch_id": "S1", "strategy_used": "BOOK_1M_PATS_H2L2_SCALPER", "closed_at": f"{day1}T07:01:00+00:00", "pnl": -10.0, "exit_reason": "FULL_SL"},
+            {"batch_id": "S2", "strategy_used": "BOOK_1M_PATS_H2L2_SCALPER", "closed_at": f"{day1}T07:05:00+00:00", "pnl": -10.0, "exit_reason": "FULL_SL"},
+            be_batch,
+            ts_loss_batch,
+            {"batch_id": "W1", "strategy_used": "BOOK_1M_PATS_H2L2_SCALPER", "closed_at": f"{day1}T08:40:00+00:00", "pnl": 18.0, "exit_reason": "TP1_SCALP_WIN"},
+            {"batch_id": "S3", "strategy_used": "BOOK_1M_PATS_H2L2_SCALPER", "closed_at": f"{day1}T09:00:00+00:00", "pnl": -10.0, "exit_reason": "FULL_SL"},
+            {"batch_id": "S4", "strategy_used": "BOOK_1M_PATS_H2L2_SCALPER", "closed_at": f"{day1}T09:15:00+00:00", "pnl": -10.0, "exit_reason": "SL_HIT"},
+        ]
+        streaks_seq, locked_seq = compute_daily_strategy_sl_state(seq_batches, day1, max_consecutive_sl=3)
+        self.assertNotIn("BOOK_1M_PATS_H2L2_SCALPER", locked_seq)
+        self.assertEqual(streaks_seq.get("BOOK_1M_PATS_H2L2_SCALPER"), 2)
+
+        # Even if a single multi-ticket TOM_HOUGAARD batch hits SL 1x, streak is 1 (not 3)
+        streaks_multi, locked_multi = compute_daily_strategy_sl_state([multi_ticket_sl], day1, max_consecutive_sl=3)
+        self.assertNotIn("TOM_HOUGAARD", locked_multi)
+        self.assertEqual(streaks_multi.get("TOM_HOUGAARD"), 1)
+
+        # 3. 3rd consecutive SL locks Strategy A only, while Strategy B remains unlocked;
+        #    midnight UTC rollover unlocks Strategy A; disabled (0) bypasses lock.
+        three_sl_batches = seq_batches + [
+            {"batch_id": "S5", "strategy_used": "BOOK_1M_PATS_H2L2_SCALPER", "closed_at": f"{day1}T09:30:00+00:00", "pnl": -10.0, "exit_reason": "FULL_SL"},
+            multi_ticket_sl,
+        ]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            auto_cfg = os.path.join(tmpdir, "auto_settings.json")
+            auto_state = os.path.join(tmpdir, "auto_state.json")
+            base_settings = get_autonomous_default_settings()
+            base_settings["enabled"] = True
+            base_settings["max_consecutive_sl_per_strategy_day"] = 3
+            with open(auto_cfg, "w", encoding="utf-8") as f:
+                json.dump(base_settings, f)
+            state_payload = {
+                "open_batches": {},
+                "closed_batches": three_sl_batches,
+                "daily_pnl": {},
+                "strategy_daily_sl_lockout": {},
+                "last_scan_time": None,
+                "total_pnl": 0.0,
+                "total_wins": 0,
+                "total_losses": 0,
+                "total_breakevens": 0,
+            }
+            with open(auto_state, "w", encoding="utf-8") as f:
+                json.dump(state_payload, f)
+
+            with patch("src.engine.autonomous_manager.SETTINGS_FILE", auto_cfg), \
+                 patch("src.engine.autonomous_manager.STATE_FILE", auto_state):
+                eng = AutonomousTraderEngine()
+                eng.executor = MagicMock()
+                eng._append_activity_log = MagicMock()
+
+                now_day1 = datetime(2026, 12, 16, 14, 0, tzinfo=timezone.utc)
+                now_day2 = datetime(2026, 12, 17, 0, 5, tzinfo=timezone.utc)
+
+                locked_a, streak_a, lim_a = eng.get_strategy_daily_sl_status("BOOK_1M_PATS_H2L2_SCALPER", base_settings, state_payload, now_utc=now_day1)
+                locked_b, streak_b, lim_b = eng.get_strategy_daily_sl_status("TOM_HOUGAARD", base_settings, state_payload, now_utc=now_day1)
+                self.assertEqual((locked_a, streak_a, lim_a), (True, 3, 3))
+                self.assertEqual((locked_b, streak_b, lim_b), (False, 1, 3))
+
+                # Midnight UTC rollover unlocks Strategy A automatically
+                locked_next_day, streak_next_day, _ = eng.get_strategy_daily_sl_status("BOOK_1M_PATS_H2L2_SCALPER", base_settings, state_payload, now_utc=now_day2)
+                self.assertEqual((locked_next_day, streak_next_day), (False, 0))
+
+                # Disabled (0) disables lockout completely
+                disabled_settings = dict(base_settings, max_consecutive_sl_per_strategy_day=0)
+                locked_dis, streak_dis, lim_dis = eng.get_strategy_daily_sl_status("BOOK_1M_PATS_H2L2_SCALPER", disabled_settings, state_payload, now_utc=now_day1)
+                self.assertEqual((locked_dis, streak_dis, lim_dis), (False, 0, 0))
+
+                # Restart safety: even if closed_batches is empty, persisted same-day lockout blocks
+                restarted_state = {
+                    "open_batches": {},
+                    "closed_batches": [],
+                    "strategy_daily_sl_lockout": {
+                        "utc_day": day1,
+                        "streaks": {"BOOK_1M_PATS_H2L2_SCALPER": 3},
+                        "locked_strategies": ["BOOK_1M_PATS_H2L2_SCALPER"],
+                    },
+                }
+                with open(auto_state, "w", encoding="utf-8") as f:
+                    json.dump(restarted_state, f)
+
+                with patch("src.engine.autonomous_manager.datetime") as mock_dt:
+                    mock_dt.now.return_value = now_day1
+                    mock_dt.fromisoformat.side_effect = datetime.fromisoformat
+                    blocked_exec = eng.execute_trade_batch({
+                        "symbol": "XAU/USD",
+                        "timeframe": "1m",
+                        "strategy_used": "BOOK_1M_PATS_H2L2_SCALPER",
+                        "strategy_name": "PATS H2/L2",
+                        "prediction": {"action": "BUY", "confidence": 85.0},
+                        "trade_setup": {"action": "BUY", "recommended_entry": 2650.0, "stop_loss": 2648.0, "tp1": 2652.0},
+                    })
+                self.assertFalse(blocked_exec)
+                self.assertTrue(eng._append_activity_log.called)
+                last_log = eng._append_activity_log.call_args[0][0]
+                self.assertIn("Daily 3-SL Lockout", last_log.get("status", ""))
+
+                # 4. audit_active_trades_and_learn: 1 multi-ticket batch (3 tickets) hitting SL = 1 event (NOT 3!)
+                from types import SimpleNamespace
+                from datetime import timedelta
+                import pandas as pd
+                eng_audit = AutonomousTraderEngine.__new__(AutonomousTraderEngine)
+                eng_audit.orch = MagicMock()
+                eng_audit.orch.economic_calendar = None
+                eng_audit.executor = MagicMock()
+                eng_audit.executor.MAGIC_NUMBER = 999888
+                eng_audit.executor.check_and_apply_auto_breakeven.return_value = []
+                today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                opened_ts = (datetime.now(timezone.utc) - timedelta(minutes=15)).isoformat()
+                audit_state = {
+                    "open_batches": {
+                        "501": {
+                            "batch_id": 501,
+                            "symbol": "XAU/USD",
+                            "broker_sym": "XAUUSDm",
+                            "timeframe": "30m",
+                            "action": "BUY",
+                            "entry_price": 2650.0,
+                            "sl_price": 2645.0,
+                            "tp1_price": 2658.0,
+                            "tp2_price": 2664.0,
+                            "tp3_price": 2672.0,
+                            "tickets": [777101, 777102, 777103],
+                            "executed_at": opened_ts,
+                            "strategy_used": "TOM_HOUGAARD",
+                        }
+                    },
+                    "closed_batches": [],
+                    "trade_history": [],
+                    "strategy_daily_sl_lockout": {},
+                    "scan_activity_log": [],
+                }
+                def _fake_deals(date_from=None, date_to=None, position=None, **kw):
+                    if position in (777101, 777102, 777103):
+                        return [SimpleNamespace(
+                            ticket=position + 1000, position_id=position, order=position + 2000,
+                            entry=1, profit=-5.0, swap=0.0, commission=0.0,
+                            price=2645.0, comment="[sl 2645.00]", symbol="XAUUSDm", magic=999888,
+                        )]
+                    return []
+                fake_mt5_audit = MagicMock()
+                fake_mt5_audit.positions_get.return_value = []
+                fake_mt5_audit.history_deals_get.side_effect = _fake_deals
+                saved_audit_states = []
+                cfg_audit = get_autonomous_default_settings()
+                with patch.object(eng_audit, "load_state", return_value=audit_state), \
+                     patch.object(eng_audit, "save_state", side_effect=lambda s: saved_audit_states.append(dict(s))), \
+                     patch.object(eng_audit, "load_journal", return_value={"lessons_learned": [], "optimal_adjustments": {}}), \
+                     patch.object(eng_audit, "load_settings", return_value=cfg_audit), \
+                     patch.object(eng_audit, "_append_activity_log"), \
+                     patch.dict(sys.modules, {"MetaTrader5": fake_mt5_audit}):
+                    eng_audit.audit_active_trades_and_learn()
+                self.assertTrue(saved_audit_states)
+                lock_after_audit = audit_state.get("strategy_daily_sl_lockout") or {}
+                self.assertEqual(lock_after_audit.get("utc_day"), today_utc)
+                self.assertEqual((lock_after_audit.get("streaks") or {}).get("TOM_HOUGAARD"), 1)
+                self.assertNotIn("TOM_HOUGAARD", lock_after_audit.get("locked_strategies") or [])
+
+                # 5. scan_symbol_all_timeframes skips locked strategy A while keeping unlocked strategy B active
+                from src.strategies.micro_scalp_strategies import MICRO_SCALP_STRATEGY_MAP
+                from src.strategies.streamer_playbook import MasterStreamerPlaybook
+                df_scan = pd.DataFrame({
+                    "timestamp": [datetime(2026, 12, 16, 14, 0, tzinfo=timezone.utc) - timedelta(minutes=i) for i in range(230, 0, -1)],
+                    "open": [2650.0] * 230, "high": [2651.0] * 230, "low": [2649.0] * 230, "close": [2650.5] * 230,
+                    "volume": [100.0] * 230,
+                })
+                fake_pred = {
+                    "action": "BUY",
+                    "prediction": "BUY",
+                    "confidence": 85.0,
+                    "df": df_scan,
+                    "df_indicators": df_scan,
+                    "technical": {"atr": 2.0, "ema_50": 2640.0, "adx": 28.0},
+                    "market_data": {"current_price": 2650.5, "atr": 2.0},
+                    "confluence": {"action": "BUY", "confirmed_pillars": 5, "total_pillars": 5},
+                    "trade_setup": {"action": "BUY", "recommended_entry": 2650.5, "stop_loss": 2646.5, "tp1": 2656.5},
+                }
+                eng_scan = AutonomousTraderEngine.__new__(AutonomousTraderEngine)
+                eng_scan.orch = MagicMock()
+                eng_scan.orch.economic_calendar = None
+                eng_scan.orch.forex_feeds = None
+                eng_scan.orch.run_prediction.return_value = fake_pred
+                eng_scan._econ_manager = MagicMock()
+                eng_scan._econ_manager.check_blackout_status.return_value = {"is_blackout": False}
+                eng_scan.executor = MagicMock()
+                eng_scan.executor.get_symbol_info.return_value = {"spread": 15, "point": 0.01}
+                eng_scan._append_activity_log = MagicMock()
+                scan_state = {
+                    "open_batches": {},
+                    "closed_batches": [],
+                    "trade_history": [],
+                    "strategy_daily_sl_lockout": {
+                        "utc_day": day1,
+                        "streaks": {"BOOK_1M_PATS_H2L2_SCALPER": 3},
+                        "locked_strategies": ["BOOK_1M_PATS_H2L2_SCALPER"],
+                    },
+                }
+                scan_cfg = get_autonomous_default_settings()
+                scan_cfg["enabled"] = True
+                scan_cfg["active_sessions"] = ["24/7 (Any Session)"]
+                scan_cfg["news_filter_enabled"] = False
+                scan_cfg["htf_filter_enabled"] = False
+                scan_cfg["regime_filter_enabled"] = False
+                tom_eval_ret = {
+                    "strategy_key": "TOM_HOUGAARD",
+                    "strategy_name": "Tom Hougaard",
+                    "action": "BUY",
+                    "status": "CONFIRMED",
+                    "confidence": 85.0,
+                    "trade_setup": {"action": "BUY", "status": "CONFIRMED", "recommended_entry": 2650.5, "stop_loss": 2644.5, "tp1": 2662.5},
+                    "reasons": ["mock setup"],
+                }
+                with patch.object(eng_scan, "load_settings", return_value=scan_cfg), \
+                     patch.object(eng_scan, "load_state", return_value=scan_state), \
+                     patch.object(eng_scan, "save_state"), \
+                     patch.object(eng_scan, "load_journal", return_value={"lessons_learned": [], "optimal_adjustments": {}}), \
+                     patch("src.engine.autonomous_manager.datetime") as mock_scan_dt, \
+                     patch.object(eng_scan, "_is_strat_session_allowed", return_value=(True, "London/NY Open")), \
+                     patch.object(MICRO_SCALP_STRATEGY_MAP["BOOK_1M_PATS_H2L2_SCALPER"], "evaluate") as mock_pats_eval, \
+                     patch.object(MasterStreamerPlaybook.STRATEGY_MAP["TOM_HOUGAARD"], "evaluate", return_value=tom_eval_ret) as mock_tom_eval:
+                    mock_scan_dt.now.return_value = datetime(2026, 12, 16, 14, 0, tzinfo=timezone.utc)
+                    mock_scan_dt.fromisoformat.side_effect = datetime.fromisoformat
+                    found = eng_scan.scan_symbol_all_timeframes("XAU/USD", ["1m", "30m"], cycle=1)
+                self.assertFalse(mock_pats_eval.called)
+                self.assertTrue(mock_tom_eval.called)
+                self.assertIsNotNone(found)
+                self.assertEqual(found.get("strategy_used"), "TOM_HOUGAARD")
+
+    def test_direct_sl_only_tp1_hit_resets_even_on_runner_sl_or_negative_pnl(self):
+        from datetime import datetime, timedelta, timezone
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+
+        day1 = "2026-12-16"
+        # 1. Direct classify_batch_sl_lockout_outcome checks with tp1_hit=True
+        self.assertEqual(classify_batch_sl_lockout_outcome({
+            "tp1_hit": True, "pnl": 0.0, "exit_reason": "BREAKEVEN_SL",
+        }), "RESET")
+        self.assertEqual(classify_batch_sl_lockout_outcome({
+            "tp1_hit": True, "pnl": -2.50, "exit_reason": "FULL_SL",
+        }), "RESET")
+        self.assertEqual(classify_batch_sl_lockout_outcome({
+            "tp1_hit_count": 1, "pnl": -1.0, "exit_reason": "SL_HIT",
+        }), "RESET")
+
+        # 2. Live AutonomousTraderEngine multi-ticket batch:
+        #    Prior 2 direct SLs -> Batch #601 Ticket 1 hits TP1 (+4.0) while Tickets 2 & 3 stay open ->
+        #    later Tickets 2 & 3 hit Smart Breathing-Room SL (-3.0 each => net -2.0 <= 0).
+        #    Batch #601 must persist tp1_hit=True and RESET streak to 0 (never lock out!).
+        eng = AutonomousTraderEngine.__new__(AutonomousTraderEngine)
+        eng.orch = MagicMock()
+        eng.orch.economic_calendar = None
+        eng.executor = MagicMock()
+        eng.executor.MAGIC_NUMBER = 999888
+        eng.executor.check_and_apply_auto_breakeven.return_value = []
+
+        now_utc = datetime.now(timezone.utc)
+        today_utc = now_utc.strftime("%Y-%m-%d")
+        opened_ts = (now_utc - timedelta(minutes=10)).isoformat()
+
+        live_state = {
+            "open_batches": {
+                "601": {
+                    "batch_id": 601,
+                    "symbol": "XAU/USD",
+                    "broker_sym": "XAUUSDm",
+                    "timeframe": "30m",
+                    "action": "BUY",
+                    "entry_price": 2650.0,
+                    "sl_price": 2645.0,
+                    "tp1_price": 2652.0,
+                    "tp2_price": 2658.0,
+                    "tp3_price": 2664.0,
+                    "tickets": [8881, 8882, 8883],
+                    "executed_at": opened_ts,
+                    "strategy_used": "TOM_HOUGAARD",
+                    "tp1_hit": False,
+                }
+            },
+            "closed_batches": [
+                {"batch_id": "prior1", "strategy_used": "TOM_HOUGAARD", "closed_at": f"{today_utc}T01:00:00+00:00", "pnl": -10.0, "exit_reason": "FULL_SL", "tp1_hit": False},
+                {"batch_id": "prior2", "strategy_used": "TOM_HOUGAARD", "closed_at": f"{today_utc}T02:00:00+00:00", "pnl": -10.0, "exit_reason": "FULL_SL", "tp1_hit": False},
+            ],
+            "trade_history": [],
+            "strategy_daily_sl_lockout": {"utc_day": today_utc, "streaks": {"TOM_HOUGAARD": 2}, "locked_strategies": []},
+            "scan_activity_log": [],
+        }
+
+        cfg = get_autonomous_default_settings()
+        cfg["max_consecutive_sl_per_strategy_day"] = 3
+
+        # Cycle 1: Ticket 8881 closed at TP1 (+4.0), Tickets 8882 & 8883 still open
+        open_pos_c1 = [
+            SimpleNamespace(ticket=8882, symbol="XAUUSDm", magic=999888, type=0, price_open=2650.0, sl=2649.0, tp=2658.0, volume=0.01, profit=0.5, comment="QS_601_TOM_30m_TP2"),
+            SimpleNamespace(ticket=8883, symbol="XAUUSDm", magic=999888, type=0, price_open=2650.0, sl=2649.0, tp=2664.0, volume=0.01, profit=0.5, comment="QS_601_TOM_30m_TP3"),
+        ]
+        def _deals_c1(date_from=None, date_to=None, position=None, **kw):
+            if position == 8881:
+                return [SimpleNamespace(
+                    ticket=18881, position_id=8881, order=28881,
+                    entry=1, profit=4.0, swap=0.0, commission=0.0,
+                    price=2652.0, comment="[tp 2652.00]", symbol="XAUUSDm", magic=999888,
+                )]
+            return []
+        fake_mt5 = MagicMock()
+        fake_mt5.positions_get.return_value = open_pos_c1
+        fake_mt5.history_deals_get.side_effect = _deals_c1
+
+        with patch.object(eng, "load_state", return_value=live_state), \
+             patch.object(eng, "save_state"), \
+             patch.object(eng, "load_journal", return_value={"lessons_learned": [], "optimal_adjustments": {}}), \
+             patch.object(eng, "load_settings", return_value=cfg), \
+             patch.object(eng, "_append_activity_log"), \
+             patch.dict(sys.modules, {"MetaTrader5": fake_mt5}):
+            eng.audit_active_trades_and_learn()
+
+        self.assertIn("601", live_state["open_batches"])
+        self.assertTrue(live_state["open_batches"]["601"]["tp1_hit"])
+
+        # Cycle 2: Tickets 8882 & 8883 close at Smart Breathing-Room SL (-3.0 each => net -2.0 <= 0)
+        def _deals_c2(date_from=None, date_to=None, position=None, **kw):
+            if position == 8881:
+                return [SimpleNamespace(
+                    ticket=18881, position_id=8881, order=28881,
+                    entry=1, profit=4.0, swap=0.0, commission=0.0,
+                    price=2652.0, comment="[tp 2652.00]", symbol="XAUUSDm", magic=999888,
+                )]
+            if position in (8882, 8883):
+                return [SimpleNamespace(
+                    ticket=position + 10000, position_id=position, order=position + 20000,
+                    entry=1, profit=-3.0, swap=0.0, commission=0.0,
+                    price=2649.0, comment="[sl 2649.00]", symbol="XAUUSDm", magic=999888,
+                )]
+            return []
+        fake_mt5.positions_get.return_value = []
+        fake_mt5.history_deals_get.side_effect = _deals_c2
+
+        with patch.object(eng, "load_state", return_value=live_state), \
+             patch.object(eng, "save_state"), \
+             patch.object(eng, "load_journal", return_value={"lessons_learned": [], "optimal_adjustments": {}}), \
+             patch.object(eng, "load_settings", return_value=cfg), \
+             patch.object(eng, "_append_activity_log"), \
+             patch.dict(sys.modules, {"MetaTrader5": fake_mt5}):
+            eng.audit_active_trades_and_learn()
+
+        self.assertNotIn("601", live_state["open_batches"])
+        closed_601 = [b for b in live_state["closed_batches"] if str(b.get("batch_id")) == "601"][0]
+        self.assertTrue(closed_601["tp1_hit"])
+        self.assertLessEqual(float(closed_601.get("profit", closed_601.get("pnl", 0.0))), 0.0)
+        self.assertEqual(closed_601["exit_reason"], "TP1_RUNNER_SL")
+        lock_out = live_state["strategy_daily_sl_lockout"]
+        self.assertEqual((lock_out.get("streaks") or {}).get("TOM_HOUGAARD", 0), 0)
+        self.assertNotIn("TOM_HOUGAARD", lock_out.get("locked_strategies") or [])
+
+    def test_live_no_early_be_enforced_under_tight_be_and_news_shield(self):
+        """
+        BOOK_1M_PATS_H2L2_SCALPER & BOOK_1M_TURTLE_SOUP_SWEEP must never be moved to BE
+        by MT5TradeExecutor.check_and_apply_auto_breakeven or AutonomousTraderEngine Pre-News Shield,
+        even when smart_solution_enabled=False and breakeven_mode='tight'.
+        """
+        from datetime import datetime, timedelta, timezone
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+        from src.engine.mt5_executor import MT5TradeExecutor
+
+        ex = MT5TradeExecutor.__new__(MT5TradeExecutor)
+        ex.MAGIC_NUMBER = 999888
+        ex._ensure_connection = MagicMock(return_value=True)
+        ex.move_to_breakeven = MagicMock(return_value={"success": True})
+        fake_mt5 = MagicMock()
+        fake_mt5.positions_get.return_value = [
+            SimpleNamespace(ticket=9001, symbol="XAUUSDm", magic=999888, type=0, price_open=3960.0, sl=3956.0, tp=3963.0, volume=0.10, profit=15.0, comment="QS_701_BOOK1M_1m_TP1"),
+        ]
+        fake_mt5.history_deals_get.return_value = []
+        fake_mt5.symbol_info_tick.return_value = SimpleNamespace(bid=3961.5, ask=3961.7)
+        with patch.dict(sys.modules, {"MetaTrader5": fake_mt5}):
+            be_res = ex.check_and_apply_auto_breakeven(
+                batch_breakeven_sl_map={"701": 3960.0},
+                batch_info_map={"701": {
+                    "batch_id": 701, "symbol": "XAU/USD", "strategy_used": "BOOK_1M_PATS_H2L2_SCALPER",
+                    "entry_price": 3960.0, "sl_price": 3956.0, "tp1_price": 3963.0, "tickets": [9001],
+                }},
+                breakeven_mode="tight",
+            )
+        self.assertEqual(be_res, [])
+        self.assertFalse(ex.move_to_breakeven.called)
+
+        eng = AutonomousTraderEngine.__new__(AutonomousTraderEngine)
+        eng.orch = MagicMock()
+        eng.orch.economic_calendar = MagicMock()
+        eng.orch.economic_calendar.check_blackout_status.return_value = {
+            "is_blackout": True, "active_event": {"title": "US CPI", "minutes_away": 5.0},
+        }
+        eng.executor = ex
+        eng._append_activity_log = MagicMock()
+        cfg = get_autonomous_default_settings()
+        cfg["smart_solution_enabled"] = False
+        cfg["breakeven_mode"] = "tight"
+        state = {
+            "open_batches": {
+                "701": {
+                    "batch_id": 701, "symbol": "XAU/USD", "broker_sym": "XAUUSDm",
+                    "timeframe": "1m", "action": "BUY", "entry_price": 3960.0,
+                    "sl_price": 3956.0, "breakeven_sl": 3960.0, "tp1_price": 3963.0,
+                    "tickets": [9001], "executed_at": datetime.now(timezone.utc).isoformat(),
+                    "strategy_used": "BOOK_1M_PATS_H2L2_SCALPER", "breakeven_mode": "tight",
+                }
+            },
+            "closed_batches": [], "trade_history": [], "strategy_daily_sl_lockout": {}, "scan_activity_log": [],
+        }
+        with patch.object(eng, "load_state", return_value=state), \
+             patch.object(eng, "save_state"), \
+             patch.object(eng, "load_journal", return_value={"lessons_learned": [], "optimal_adjustments": {}}), \
+             patch.object(eng, "load_settings", return_value=cfg), \
+             patch.dict(sys.modules, {"MetaTrader5": fake_mt5}):
+            eng.audit_active_trades_and_learn()
+        self.assertEqual(state["open_batches"]["701"]["breakeven_mode"], "NO_EARLY_BE")
+        self.assertFalse(ex.move_to_breakeven.called)
+
+    def test_1h_vol_regime_merge_handles_second_resolution_timestamps(self):
+        """
+        Regression test for pandas datetime64[s, UTC] + timedelta(hours=1) -> datetime64[us, UTC]
+        MergeError that silently dropped htf_1h_atr14 / htf_1h_atr_sma50 in both live and backtest.
+        """
+        import pandas as pd
+        from datetime import datetime, timedelta, timezone
+
+        base_dt = datetime(2026, 11, 1, 0, 0, tzinfo=timezone.utc)
+        ts_1m = pd.Series([base_dt + timedelta(minutes=i) for i in range(240)]).astype("datetime64[s, UTC]")
+        ts_1h = pd.Series([base_dt + timedelta(hours=j) for j in range(20)]).astype("datetime64[s, UTC]")
+        df_1m = pd.DataFrame({
+            "timestamp": ts_1m,
+            "open": [3950.0] * 240, "high": [3951.0] * 240, "low": [3949.0] * 240, "close": [3950.5] * 240,
+            "volume": [100.0] * 240,
+        })
+        df_1h = pd.DataFrame({
+            "timestamp": ts_1h,
+            "open": [3950.0] * 20, "high": [3955.0] * 20, "low": [3945.0] * 20, "close": [3952.0] * 20,
+            "volume": [1000.0] * 20,
+        })
+        merged_live = AutonomousTraderEngine._attach_1h_vol_regime_live(df_1m, df_1h)
+        self.assertIn("htf_1h_atr14", merged_live.columns)
+        self.assertIn("htf_1h_atr_sma50", merged_live.columns)
+        self.assertTrue(merged_live["htf_1h_atr14"].notna().any())
+        self.assertTrue((merged_live["htf_1h_atr_sma50"].dropna() > 0).all())
+
+    def test_app_economic_calendar_html_compact_and_escaped(self):
+        with open(os.path.join(ROOT_DIR, "app.py"), "r", encoding="utf-8") as f:
+            src = f.read()
+        self.assertIn("render_html(html_table)", src)
+        self.assertNotIn("st.markdown(html_table, unsafe_allow_html=True)", src)
+        self.assertIn("html.escape(", src)
+        self.assertIn("max-height:420px;overflow-y:auto;", src)
 
 
 if __name__ == "__main__":

@@ -63,13 +63,13 @@
       ]
     }
   },
-  "date_from": "2026-10-22",
-  "date_to": "2026-12-16",
+  "date_from": "2026-10-23",
+  "date_to": "2026-12-17",
   "initial_balance": 1000.0,
   "target_trades_per_symbol": 0,
   "scan_delay_mins": 0.25,
   "use_dynamic_risk_sizing": false,
-  "batch_lot_size": 1.0,
+  "batch_lot_size": 0.03,
   "max_active_batches": 3,
   "max_micro_concurrent": 3,
   "max_open_per_symbol": 1,
@@ -100,6 +100,7 @@
   "tp3_booking_pct": 15.0,
   "max_daily_loss_pct": 3.0,
   "enforce_daily_cb_all_strategies": true,
+  "max_consecutive_sl_per_strategy_day": 3,
   "micro_risk_pct": 0.6,
   "risk_pct_by_strategy": {
     "BOOK_1M_PATS_H2L2_SCALPER": 0.6,
@@ -115,5 +116,6 @@
   "tom_allow_all_assets": true,
   "tom_allowed_tfs": [
     "30m"
-  ]
+  ],
+  "max_hold_bars": null
 }

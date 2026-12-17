@@ -1,5 +1,5 @@
 {
-  "enabled": false,
+  "enabled": true,
   "selected_symbols": [
     "XAU/USD",
     "BTC/USD"
@@ -25,13 +25,13 @@
     "TOM_HOUGAARD": 0.75
   },
   "scan_interval_sec": 15,
-  "target_trades_per_symbol": 0,
+  "target_trades_per_symbol": 1000,
   "max_active_batches": 3,
   "max_micro_concurrent": 3,
   "max_open_per_symbol": 1,
-  "max_dollar_risk": 200.0,
+  "max_dollar_risk": 100.0,
   "min_pillars_required": 5,
-  "batch_lot_size": 0.03,
+  "batch_lot_size": 2.0,
   "allow_same_tf_trades": false,
   "allow_diff_strat_same_tf": true,
   "breakeven_mode": "tight",
@@ -101,6 +101,7 @@
   "smart_solution_enabled": true,
   "max_daily_loss_pct": 3.0,
   "enforce_daily_cb_all_strategies": true,
+  "max_consecutive_sl_per_strategy_day": 3,
   "commission_per_lot": 0.0,
   "sl_atr_mult": 1.8,
   "tp1_atr_mult": 0.55,

@@ -1,0 +1,465 @@
+{
+  "generated_at_utc": "2026-12-17T05:20:34.883517+00:00",
+  "date_from": "2026-10-25",
+  "date_to": "2026-12-16",
+  "batch_lot_size": 1.0,
+  "max_dollar_risk": 200.0,
+  "worst_case_sl_first": true,
+  "daily_cb_days_in_default_before": [
+    "2026-10-26",
+    "2026-10-28",
+    "2026-11-03",
+    "2026-11-05",
+    "2026-11-11",
+    "2026-11-12",
+    "2026-11-13",
+    "2026-11-15",
+    "2026-11-16",
+    "2026-11-17",
+    "2026-11-18",
+    "2026-11-19",
+    "2026-11-22",
+    "2026-11-23",
+    "2026-11-24",
+    "2026-11-26",
+    "2026-12-01",
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-09",
+    "2026-12-11",
+    "2026-12-14",
+    "2026-12-15"
+  ],
+  "intraday_sl_streaks_ge2": {
+    "2026-11-05::BOOK_1M_PATS_H2L2_SCALPER": {
+      "max_streak": 2,
+      "seq": [
+        [
+          "RESET",
+          118.62,
+          "TP1_SCALP_WIN"
+        ],
+        [
+          "RESET",
+          107.7,
+          "TP1_SCALP_WIN"
+        ],
+        [
+          "NEUTRAL",
+          -50.4,
+          "TIME_STOP"
+        ],
+        [
+          "RESET",
+          106.73,
+          "TP1_SCALP_WIN"
+        ],
+        [
+          "NEUTRAL",
+          -118.28,
+          "TIME_STOP"
+        ],
+        [
+          "NEUTRAL",
+          -1.51,
+          "TIME_STOP"
+        ],
+        [
+          "RESET",
+          45.15,
+          "TIME_STOP"
+        ],
+        [
+          "SL",
+          -194.58,
+          "FULL_SL"
+        ],
+        [
+          "SL",
+          -198.21,
+          "FULL_SL"
+        ]
+      ]
+    },
+    "2026-11-19::BOOK_1M_PATS_H2L2_SCALPER": {
+      "max_streak": 2,
+      "seq": [
+        [
+          "RESET",
+          108.43,
+          "TP1_SCALP_WIN"
+        ],
+        [
+          "SL",
+          -197.06,
+          "FULL_SL"
+        ],
+        [
+          "SL",
+          -197.47,
+          "FULL_SL"
+        ]
+      ]
+    },
+    "2026-11-23::BOOK_1M_PATS_H2L2_SCALPER": {
+      "max_streak": 2,
+      "seq": [
+        [
+          "RESET",
+          107.03,
+          "TP1_SCALP_WIN"
+        ],
+        [
+          "RESET",
+          111.79,
+          "TP1_SCALP_WIN"
+        ],
+        [
+          "RESET",
+          120.25,
+          "TP1_SCALP_WIN"
+        ],
+        [
+          "RESET",
+          107.01,
+          "TP1_SCALP_WIN"
+        ],
+        [
+          "NEUTRAL",
+          -108.66,
+          "TIME_STOP"
+        ],
+        [
+          "NEUTRAL",
+          -0.08,
+          "TIME_STOP"
+        ],
+        [
+          "NEUTRAL",
+          -31.38,
+          "TIME_STOP"
+        ],
+        [
+          "RESET",
+          111.57,
+          "TP1_SCALP_WIN"
+        ],
+        [
+          "SL",
+          -195.46,
+          "FULL_SL"
+        ],
+        [
+          "SL",
+          -197.17,
+          "FULL_SL"
+        ],
+        [
+          "RESET",
+          109.95,
+          "TP1_SCALP_WIN"
+        ],
+        [
+          "NEUTRAL",
+          -135.32,
+          "TIME_STOP"
+        ],
+        [
+          "SL",
+          -189.1,
+          "FULL_SL"
+        ]
+      ]
+    },
+    "2026-12-04::BOOK_1M_PATS_H2L2_SCALPER": {
+      "max_streak": 2,
+      "seq": [
+        [
+          "RESET",
+          121.14,
+          "TP1_SCALP_WIN"
+        ],
+        [
+          "RESET",
+          120.98,
+          "TP1_SCALP_WIN"
+        ],
+        [
+          "SL",
+          -196.38,
+          "FULL_SL"
+        ],
+        [
+          "RESET",
+          111.59,
+          "TP1_SCALP_WIN"
+        ],
+        [
+          "SL",
+          -195.0,
+          "FULL_SL"
+        ],
+        [
+          "SL",
+          -193.71,
+          "FULL_SL"
+        ]
+      ]
+    },
+    "2026-12-15::BOOK_1M_PATS_H2L2_SCALPER": {
+      "max_streak": 2,
+      "seq": [
+        [
+          "RESET",
+          111.82,
+          "TP1_SCALP_WIN"
+        ],
+        [
+          "SL",
+          -199.34,
+          "FULL_SL"
+        ],
+        [
+          "SL",
+          -199.51,
+          "FULL_SL"
+        ]
+      ]
+    }
+  },
+  "before": {
+    "label": "BEFORE (Lockout Disabled = 0)",
+    "max_consecutive_sl_per_strategy_day": 0,
+    "is_synthetic_feed": false,
+    "data_warnings": [],
+    "trades": 248,
+    "wins": 146,
+    "losses": 100,
+    "breakevens": 2,
+    "win_rate_pct": 58.9,
+    "profit_factor": 1.13,
+    "net_pnl": 1778.95,
+    "roi_pct": 177.9,
+    "final_balance": 2778.95,
+    "max_drawdown_pct": 45.28,
+    "max_drawdown_usd": 1900.46,
+    "max_consec_losses": 6,
+    "total_lockouts_triggered": 0,
+    "total_signals_blocked": 0,
+    "per_strategy": {
+      "BOOK_1M_PATS_H2L2_SCALPER": {
+        "trades": 222,
+        "wins": 128,
+        "losses": 92,
+        "win_rate_pct": 58.18,
+        "profit_factor": 1.11,
+        "net_pnl": 1295.81,
+        "max_consec_losses": 5,
+        "lockouts_triggered": 0,
+        "lockout_days": [],
+        "signals_blocked": 0
+      },
+      "BOOK_1M_TURTLE_SOUP_SWEEP": {
+        "trades": 23,
+        "wins": 15,
+        "losses": 8,
+        "win_rate_pct": 65.22,
+        "profit_factor": 1.19,
+        "net_pnl": 206.46,
+        "max_consec_losses": 3,
+        "lockouts_triggered": 0,
+        "lockout_days": [],
+        "signals_blocked": 0
+      },
+      "TOM_HOUGAARD": {
+        "trades": 3,
+        "wins": 3,
+        "losses": 0,
+        "win_rate_pct": 100.0,
+        "profit_factor": 99.0,
+        "net_pnl": 276.67,
+        "max_consec_losses": 0,
+        "lockouts_triggered": 0,
+        "lockout_days": [],
+        "signals_blocked": 0
+      }
+    }
+  },
+  "after": {
+    "label": "AFTER (3-SL Daily Lockout = 3)",
+    "max_consecutive_sl_per_strategy_day": 3,
+    "is_synthetic_feed": false,
+    "data_warnings": [],
+    "trades": 248,
+    "wins": 146,
+    "losses": 100,
+    "breakevens": 2,
+    "win_rate_pct": 58.9,
+    "profit_factor": 1.13,
+    "net_pnl": 1778.95,
+    "roi_pct": 177.9,
+    "final_balance": 2778.95,
+    "max_drawdown_pct": 45.28,
+    "max_drawdown_usd": 1900.46,
+    "max_consec_losses": 6,
+    "total_lockouts_triggered": 0,
+    "total_signals_blocked": 0,
+    "per_strategy": {
+      "BOOK_1M_PATS_H2L2_SCALPER": {
+        "trades": 222,
+        "wins": 128,
+        "losses": 92,
+        "win_rate_pct": 58.18,
+        "profit_factor": 1.11,
+        "net_pnl": 1295.81,
+        "max_consec_losses": 5,
+        "lockouts_triggered": 0,
+        "lockout_days": [],
+        "signals_blocked": 0
+      },
+      "BOOK_1M_TURTLE_SOUP_SWEEP": {
+        "trades": 23,
+        "wins": 15,
+        "losses": 8,
+        "win_rate_pct": 65.22,
+        "profit_factor": 1.19,
+        "net_pnl": 206.46,
+        "max_consec_losses": 3,
+        "lockouts_triggered": 0,
+        "lockout_days": [],
+        "signals_blocked": 0
+      },
+      "TOM_HOUGAARD": {
+        "trades": 3,
+        "wins": 3,
+        "losses": 0,
+        "win_rate_pct": 100.0,
+        "profit_factor": 99.0,
+        "net_pnl": 276.67,
+        "max_consec_losses": 0,
+        "lockouts_triggered": 0,
+        "lockout_days": [],
+        "signals_blocked": 0
+      }
+    }
+  },
+  "isolated_no_daily_cb_before": {
+    "label": "ISOLATED BEFORE (Daily CB=Off, Lockout=0)",
+    "max_consecutive_sl_per_strategy_day": 0,
+    "is_synthetic_feed": false,
+    "data_warnings": [],
+    "trades": 407,
+    "wins": 255,
+    "losses": 150,
+    "breakevens": 2,
+    "win_rate_pct": 62.7,
+    "profit_factor": 1.33,
+    "net_pnl": 6542.17,
+    "roi_pct": 654.22,
+    "final_balance": 7542.17,
+    "max_drawdown_pct": 57.71,
+    "max_drawdown_usd": 1942.05,
+    "max_consec_losses": 6,
+    "total_lockouts_triggered": 0,
+    "total_signals_blocked": 0,
+    "per_strategy": {
+      "BOOK_1M_PATS_H2L2_SCALPER": {
+        "trades": 362,
+        "wins": 223,
+        "losses": 137,
+        "win_rate_pct": 61.94,
+        "profit_factor": 1.31,
+        "net_pnl": 5547.55,
+        "max_consec_losses": 5,
+        "lockouts_triggered": 0,
+        "lockout_days": [],
+        "signals_blocked": 0
+      },
+      "BOOK_1M_TURTLE_SOUP_SWEEP": {
+        "trades": 37,
+        "wins": 25,
+        "losses": 12,
+        "win_rate_pct": 67.57,
+        "profit_factor": 1.36,
+        "net_pnl": 608.16,
+        "max_consec_losses": 3,
+        "lockouts_triggered": 0,
+        "lockout_days": [],
+        "signals_blocked": 0
+      },
+      "TOM_HOUGAARD": {
+        "trades": 8,
+        "wins": 7,
+        "losses": 1,
+        "win_rate_pct": 87.5,
+        "profit_factor": 3.07,
+        "net_pnl": 386.44,
+        "max_consec_losses": 1,
+        "lockouts_triggered": 0,
+        "lockout_days": [],
+        "signals_blocked": 0
+      }
+    }
+  },
+  "isolated_no_daily_cb_after": {
+    "label": "ISOLATED AFTER  (Daily CB=Off, Lockout=3)",
+    "max_consecutive_sl_per_strategy_day": 3,
+    "is_synthetic_feed": false,
+    "data_warnings": [],
+    "trades": 398,
+    "wins": 248,
+    "losses": 148,
+    "breakevens": 2,
+    "win_rate_pct": 62.3,
+    "profit_factor": 1.31,
+    "net_pnl": 6093.55,
+    "roi_pct": 609.36,
+    "final_balance": 7093.55,
+    "max_drawdown_pct": 57.71,
+    "max_drawdown_usd": 1942.05,
+    "max_consec_losses": 6,
+    "total_lockouts_triggered": 1,
+    "total_signals_blocked": 36,
+    "per_strategy": {
+      "BOOK_1M_PATS_H2L2_SCALPER": {
+        "trades": 353,
+        "wins": 216,
+        "losses": 135,
+        "win_rate_pct": 61.54,
+        "profit_factor": 1.29,
+        "net_pnl": 5098.93,
+        "max_consec_losses": 5,
+        "lockouts_triggered": 1,
+        "lockout_days": [
+          "2026-12-04"
+        ],
+        "signals_blocked": 36
+      },
+      "BOOK_1M_TURTLE_SOUP_SWEEP": {
+        "trades": 37,
+        "wins": 25,
+        "losses": 12,
+        "win_rate_pct": 67.57,
+        "profit_factor": 1.36,
+        "net_pnl": 608.16,
+        "max_consec_losses": 3,
+        "lockouts_triggered": 0,
+        "lockout_days": [],
+        "signals_blocked": 0
+      },
+      "TOM_HOUGAARD": {
+        "trades": 8,
+        "wins": 7,
+        "losses": 1,
+        "win_rate_pct": 87.5,
+        "profit_factor": 3.07,
+        "net_pnl": 386.44,
+        "max_consec_losses": 1,
+        "lockouts_triggered": 0,
+        "lockout_days": [],
+        "signals_blocked": 0
+      }
+    }
+  }
+}

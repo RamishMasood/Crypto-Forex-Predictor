@@ -21,6 +21,7 @@ from src.engine.session_manager import SessionManager
 from src.engine.htf_confluence import HTFConfluenceChecker
 from src.engine.recommended_presets import RecommendedPresetsManager, RECOMMENDED_SYMBOL_PROFILES
 from src.config.preset_loader import get_autonomous_default_settings
+from src.engine.strategy_daily_lockout import compute_daily_strategy_sl_state
 from src.data.economic_calendar import EconomicCalendarManager
 from src.strategies.micro_scalp_strategies import (
     MICRO_SCALP_KEYS,
@@ -239,6 +240,36 @@ class AutonomousTraderEngine:
                 return dict(ov_map[cand])
         return {}
 
+    @classmethod
+    def get_strategy_daily_sl_status(
+        cls,
+        strategy_key: str,
+        settings: Optional[Dict[str, Any]],
+        state: Optional[Dict[str, Any]],
+        now_utc: Optional[datetime] = None,
+    ) -> Tuple[bool, int, int]:
+        """
+        Return ``(is_locked, current_streak, limit)`` for ``strategy_key`` on the current
+        UTC calendar day using ``max_consecutive_sl_per_strategy_day`` (default 3; 0 disables).
+        """
+        cfg = settings or {}
+        raw_lim = cfg.get('max_consecutive_sl_per_strategy_day', 3)
+        limit = int(raw_lim if raw_lim is not None else 3)
+        if limit <= 0:
+            return False, 0, 0
+        now_dt = now_utc or datetime.now(timezone.utc)
+        today_utc = now_dt.strftime("%Y-%m-%d")
+        st_dict = state or {}
+        comb_hist = list(st_dict.get('closed_batches', [])) + list(st_dict.get('trade_history', []))
+        streaks, locked = compute_daily_strategy_sl_state(
+            comb_hist,
+            today_utc,
+            max_consecutive_sl=limit,
+            persisted_lockout=st_dict.get('strategy_daily_sl_lockout'),
+        )
+        sk = str(strategy_key or 'DEFAULT').strip() or 'DEFAULT'
+        return (sk in locked), int(streaks.get(sk, 0)), limit
+
     def _fetch_live_ohlcv(self, symbol: str, timeframe: str, limit: int = 120) -> Optional[pd.DataFrame]:
         """Fetch live OHLCV bars cleanly from configured MT5 / Forex / Crypto feeds."""
         try:
@@ -263,12 +294,12 @@ class AutonomousTraderEngine:
             return df_1m
         try:
             df_out = df_1m.copy()
-            df_out['timestamp'] = pd.to_datetime(df_out['timestamp'], utc=True)
+            df_out['timestamp'] = pd.to_datetime(df_out['timestamp'], utc=True).dt.as_unit('ns')
             if df_1h is not None and len(df_1h) >= 16 and 'timestamp' in df_1h.columns:
                 df_1h_calc = df_1h.copy().sort_values('timestamp')
                 # Exclude potentially still-forming final 1H candle in live feed to guarantee strict closed-bar parity
                 df_1h_calc = df_1h_calc.iloc[:-1].copy()
-                df_1h_calc['timestamp'] = pd.to_datetime(df_1h_calc['timestamp'], utc=True) + timedelta(hours=1)
+                df_1h_calc['timestamp'] = (pd.to_datetime(df_1h_calc['timestamp'], utc=True) + timedelta(hours=1)).dt.as_unit('ns')
             else:
                 return df_1m
             if len(df_1h_calc) < 15:
@@ -359,7 +390,8 @@ class AutonomousTraderEngine:
             "current_scan": {},
             "scan_activity_log": [],
             "next_scan_time": None,
-            "reset_at": None
+            "reset_at": None,
+            "strategy_daily_sl_lockout": {}
         }
         with _STATE_LOCK:
             if os.path.exists(STATE_FILE):
@@ -1727,6 +1759,10 @@ class AutonomousTraderEngine:
                             binfo['soft_breakeven_sl'] = round(e_p - cushion, 5) if binfo.get('action') == 'BUY' else round(e_p + cushion, 5)
             else:
                 for bid, binfo in open_batches.items():
+                    raw_be_b = str(binfo.get('breakeven_mode') or '').upper()
+                    if binfo.get('strategy_used') in BOOK_1M_SCALPER_KEYS or raw_be_b == 'NO_EARLY_BE':
+                        binfo['breakeven_mode'] = 'NO_EARLY_BE'
+                        continue
                     binfo['smart_solution'] = False
                     binfo['breakeven_mode'] = be_mode
             be_map = {
@@ -1759,6 +1795,8 @@ class AutonomousTraderEngine:
             if open_pos and hasattr(self.orch, 'economic_calendar'):
                 try:
                     for bid, binfo in open_batches.items():
+                        if binfo.get('strategy_used') in BOOK_1M_SCALPER_KEYS or str(binfo.get('breakeven_mode') or '').upper() == 'NO_EARLY_BE':
+                            continue
                         b_sym = binfo.get('symbol', '')
                         b_asset = 'crypto' if any(c in b_sym for c in ['BTC', 'ETH']) else 'forex'
                         news_st = self.orch.economic_calendar.check_blackout_status(b_sym, b_asset, blackout_minutes=15)
@@ -1802,6 +1840,8 @@ class AutonomousTraderEngine:
                                 for tkt in binfo.get('tickets', []):
                                     if tkt in open_tickets:
                                         self.executor.close_position(tkt)
+                                        open_batches[bid]['closed_by_time_stop'] = True
+                                        state_changed = True
                                         ts_msg = f"TIME STOP ({m_hold}m): Closed stale ticket #{tkt} ({binfo.get('symbol')}) for {binfo.get('strategy_used')}"
                                         logger.info(ts_msg)
                                         self._append_activity_log({
@@ -1955,6 +1995,34 @@ class AutonomousTraderEngine:
                                 state_changed = True
 
             # Check open batches for completion
+            # First, persist batch-level tp1_hit if any closed sub-ticket already hit TP1 while runners stay open
+            for _bid_p, _tr_p in list(open_batches.items()):
+                if _tr_p.get('tp1_hit', False):
+                    continue
+                _tkts_p = _tr_p.get('tickets', []) or []
+                if not _tkts_p or not any(t in open_tickets for t in _tkts_p):
+                    continue
+                _closed_sub = [t for t in _tkts_p if t not in open_tickets]
+                for _ct in _closed_sub:
+                    _sub_deals = []
+                    try:
+                        _pd = mt5.history_deals_get(position=int(_ct))
+                        if _pd:
+                            _sub_deals = list(_pd)
+                    except Exception:
+                        _sub_deals = []
+                    if not _sub_deals and deals:
+                        _sub_deals = [d for d in deals if int(getattr(d, 'position_id', 0) or 0) == int(_ct) or int(getattr(d, 'order', 0) or 0) == int(_ct)]
+                    for _sd in _sub_deals:
+                        _sd_comm = str(getattr(_sd, 'comment', '')).lower()
+                        _sd_pnl = float(getattr(_sd, 'profit', 0.0) or 0.0) + float(getattr(_sd, 'swap', 0.0) or 0.0) + float(getattr(_sd, 'commission', 0.0) or 0.0)
+                        if ('[sl' not in _sd_comm) and (('[tp' in _sd_comm) or ('tp1' in _sd_comm) or (_sd_pnl > 0.05)):
+                            _tr_p['tp1_hit'] = True
+                            state_changed = True
+                            break
+                    if _tr_p.get('tp1_hit', False):
+                        break
+
             for batch_id, trade in list(open_batches.items()):
                 batch_tickets = set(trade.get('tickets', []))
                 active_in_batch = batch_tickets.intersection(open_tickets)
@@ -1963,6 +2031,8 @@ class AutonomousTraderEngine:
                     matched_deal_ids = set()
                     has_tp1_deal = False
                     has_tp2_deal = False
+                    has_sl_deal = False
+                    is_stale_orphan = False
                     broker_sym = str(trade.get('broker_sym', '')).lower()
                     batch_str_id = str(batch_id)
                     batch_tickets_list = trade.get('tickets', [])
@@ -1980,6 +2050,8 @@ class AutonomousTraderEngine:
                                             total_batch_profit += pnl_contrib
                                             matched_deal_ids.add(deal_id)
                                             d_comm = str(getattr(d, 'comment', '')).lower()
+                                            if '[sl' in d_comm:
+                                                has_sl_deal = True
                                             d_ord = int(getattr(d, 'order', 0) or 0)
                                             d_price = float(getattr(d, 'price', 0.0) or 0.0)
                                             is_tp_comm = ('[tp' in d_comm) and ('[sl' not in d_comm)
@@ -2027,6 +2099,8 @@ class AutonomousTraderEngine:
                                 total_batch_profit += pnl_contrib
                                 matched_deal_ids.add(deal_id)
                                 d_comm = deal_comment.lower()
+                                if '[sl' in d_comm:
+                                    has_sl_deal = True
                                 d_price = float(getattr(d, 'price', 0.0) or 0.0)
                                 is_tp_comm = ('[tp' in d_comm) and ('[sl' not in d_comm)
 
@@ -2063,6 +2137,7 @@ class AutonomousTraderEngine:
                             logger.warning(f"Reconciling stale orphaned batch #{batch_id} ({trade.get('symbol')}): tickets {batch_tickets} no longer exist in MT5. Marking closed.")
                             outcome = 'BREAKEVEN'
                             total_batch_profit = 0.0
+                            is_stale_orphan = True
                         else:
                             continue
 
@@ -2148,6 +2223,21 @@ class AutonomousTraderEngine:
                     else:
                         s_stat['losses'] = s_stat.get('losses', 0) + 1
 
+                    # Determine explicit exit_reason for unified SL lockout classification
+                    if trade.get('closed_by_time_stop'):
+                        resolved_exit_reason = 'TIME_STOP'
+                    elif is_stale_orphan:
+                        resolved_exit_reason = 'STALE_ORPHAN_BE'
+                    elif outcome == 'WIN':
+                        resolved_exit_reason = 'TP2_RUNNER_WIN' if has_tp2_deal else 'TP1_SCALP_WIN'
+                    elif outcome == 'BREAKEVEN':
+                        resolved_exit_reason = 'BREAKEVEN_SL'
+                    else:
+                        if has_tp1_deal or trade.get('tp1_hit', False):
+                            resolved_exit_reason = 'TP1_RUNNER_SL' if has_sl_deal else 'TP1_PARTIAL_LOSS'
+                        else:
+                            resolved_exit_reason = 'FULL_SL'
+
                     # Record in closed_batches ledger (Requirement 4)
                     closed_record = {
                         'batch_id': batch_id,
@@ -2171,6 +2261,7 @@ class AutonomousTraderEngine:
                         'profit': round(total_batch_profit, 2),
                         'risk_usd': round(self.compute_batch_risk(trade), 2),
                         'status': outcome,
+                        'exit_reason': resolved_exit_reason,
                         'p1_score': trade.get('p1_score'),
                         'p1_prob': trade.get('p1_prob'),
                         'strategy_used': trade.get('strategy_used', 'DEFAULT_CONFLUENCE'),
@@ -2180,6 +2271,37 @@ class AutonomousTraderEngine:
                         state['closed_batches'] = []
                     state['closed_batches'].insert(0, closed_record)
                     state['closed_batches'] = state['closed_batches'][:200]
+
+                    # Update Per-Strategy Daily Consecutive SL Lockout state (restart-safe)
+                    _lock_settings = self.load_settings()
+                    _raw_lim = _lock_settings.get('max_consecutive_sl_per_strategy_day', 3)
+                    _sl_lim = int(_raw_lim if _raw_lim is not None else 3)
+                    _today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                    _prev_lock_info = state.get('strategy_daily_sl_lockout') or {}
+                    _prev_locked = set(_prev_lock_info.get('locked_strategies', [])) if _prev_lock_info.get('utc_day') == _today_utc else set()
+                    _comb_hist = list(state.get('closed_batches', [])) + list(state.get('trade_history', []))
+                    _new_streaks, _new_locked = compute_daily_strategy_sl_state(
+                        _comb_hist, _today_utc, max_consecutive_sl=_sl_lim, persisted_lockout=_prev_lock_info
+                    )
+                    state['strategy_daily_sl_lockout'] = {
+                        'utc_day': _today_utc,
+                        'streaks': _new_streaks,
+                        'locked_strategies': sorted(_new_locked),
+                    }
+                    _c_sk = str(closed_record.get('strategy_used') or 'DEFAULT')
+                    if _sl_lim > 0 and (_c_sk in _new_locked) and (_c_sk not in _prev_locked):
+                        _lock_msg = f"🛑 [{_c_sk}] Daily SL Lockout active ({_sl_lim}/{_sl_lim} consecutive SLs) — paused until next UTC day"
+                        logger.warning(_lock_msg)
+                        self._append_activity_log({
+                            "timestamp": datetime.now(timezone.utc).strftime("%H:%M:%S UTC"),
+                            "cycle": state.get('cycle_count', 0),
+                            "symbol": sym,
+                            "timeframe": str(trade.get('timeframe', '-')),
+                            "action": "LOCKOUT",
+                            "pillars": "GUARD",
+                            "status": f"Daily {_sl_lim}-SL Lockout ({_c_sk})",
+                            "details": _lock_msg,
+                        })
 
                     del open_batches[batch_id]
                     state['open_batches'] = open_batches
@@ -2275,6 +2397,21 @@ class AutonomousTraderEngine:
                 state['wins'] = re_w
                 state['losses'] = re_l
                 state['breakevens'] = re_be
+                _re_settings = self.load_settings()
+                _re_raw_lim = _re_settings.get('max_consecutive_sl_per_strategy_day', 3)
+                _re_lim = int(_re_raw_lim if _re_raw_lim is not None else 3)
+                _re_day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+                _re_streaks, _re_locked = compute_daily_strategy_sl_state(
+                    list(closed_batches_list) + list(state.get('trade_history', [])),
+                    _re_day,
+                    max_consecutive_sl=_re_lim,
+                    persisted_lockout=state.get('strategy_daily_sl_lockout'),
+                )
+                state['strategy_daily_sl_lockout'] = {
+                    'utc_day': _re_day,
+                    'streaks': _re_streaks,
+                    'locked_strategies': sorted(_re_locked),
+                }
                 state_changed = True
 
             if state_changed:
@@ -2542,7 +2679,14 @@ class AutonomousTraderEngine:
                     elif 'SELL' in action and cur_p > ema50:
                         metal_trend_conflict = True
                 if 'DEFAULT' in active_strats and is_default_eligible and not is_gold and not is_crypto and not metal_trend_conflict:
-                    if is_default_session_ok:
+                    _def_locked, _def_strk, _def_lim = self.get_strategy_daily_sl_status(
+                        'DEFAULT', curr_settings, st_now, now_utc=datetime.now(timezone.utc)
+                    )
+                    if _def_locked:
+                        session_blocked_strategies.append(
+                            ('DEFAULT', f"🛑 [DEFAULT] Daily SL Lockout active ({_def_strk}/{_def_lim} consecutive SLs) — paused until next UTC day")
+                        )
+                    elif is_default_session_ok:
                         candidates.append({
                             'strategy_key': 'DEFAULT',
                             'strategy_name': 'Institutional Core (5-Pillars)',
@@ -2618,6 +2762,14 @@ class AutonomousTraderEngine:
 
                     if is_daily_cb_tripped and enforce_daily_cb_all:
                         micro_skip_reasons.append((f"Daily Circuit Breaker Triggered (-{max_daily_loss_pct:.1f}%)", f"Daily CB halted {strat_key} entries until 00:00 UTC next day"))
+                        continue
+
+                    _s_locked, _s_strk, _s_lim = self.get_strategy_daily_sl_status(
+                        strat_key, curr_settings, st_micro, now_utc=datetime.now(timezone.utc)
+                    )
+                    if _s_locked:
+                        _lock_detail = f"🛑 [{strat_key}] Daily SL Lockout active ({_s_strk}/{_s_lim} consecutive SLs) — paused until next UTC day"
+                        micro_skip_reasons.append((f"Skipped: Daily {_s_lim}-SL Lockout ({strat_key})", _lock_detail))
                         continue
 
                     # Direct Full-Parity Evaluation for Pinned Dual-Speed Strategies (1m PATS/Turtle + 30m Tom Hougaard)
@@ -3124,6 +3276,26 @@ class AutonomousTraderEngine:
             wl_allowed, wl_reason = self._is_strategy_pair_allowed(strategy_used, symbol, tf, settings)
             if not wl_allowed:
                 logger.warning(f"BLOCKED EXECUTION (PAIR WHITELIST): {wl_reason}. Aborting cross-combo leak.")
+                return False
+
+            # HARD GUARD 2C: Per-Strategy Daily Consecutive SL Lockout (3-SL default, restart-safe)
+            state_guard = self.load_state()
+            _sl_locked, _sl_streak, _sl_limit = self.get_strategy_daily_sl_status(
+                strategy_used, settings, state_guard, now_utc=datetime.now(timezone.utc)
+            )
+            if _sl_locked:
+                _guard_msg = f"🛑 [{strategy_used}] Daily SL Lockout active ({_sl_streak}/{_sl_limit} consecutive SLs) — paused until next UTC day"
+                logger.warning(f"BLOCKED EXECUTION (DAILY SL LOCKOUT): {_guard_msg} (symbol={symbol})")
+                self._append_activity_log({
+                    "timestamp": datetime.now(timezone.utc).strftime("%H:%M:%S UTC"),
+                    "cycle": cycle,
+                    "symbol": symbol,
+                    "timeframe": tf,
+                    "action": "SKIPPED",
+                    "pillars": "GUARD",
+                    "status": f"Blocked: Daily {_sl_limit}-SL Lockout ({strategy_used})",
+                    "details": _guard_msg,
+                })
                 return False
 
             # HARD GUARD 3: High-Impact Macroeconomic News Blackout (30m pre/post window)

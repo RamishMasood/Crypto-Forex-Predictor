@@ -922,7 +922,7 @@ class MT5TradeExecutor:
             batch_tp1_hit = (pos_batch is not None and str(pos_batch) in closed_tp1_batches)
 
             raw_batch_be = str(b_info.get('breakeven_mode') or '').lower().strip()
-            if raw_batch_be == 'no_early_be':
+            if raw_batch_be == 'no_early_be' or str(b_info.get('strategy_used') or '') in ('BOOK_1M_PATS_H2L2_SCALPER', 'BOOK_1M_TURTLE_SOUP_SWEEP'):
                 continue
 
             if is_smart_batch:

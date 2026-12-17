@@ -136,18 +136,23 @@ class TestStreamerStrategiesPlaybook(unittest.TestCase):
 
     def test_autonomous_manager_multi_select_settings(self):
         """AutonomousTraderEngine handles multi-select active_strategies in settings."""
-        engine = AutonomousTraderEngine()
-        settings = engine.load_settings()
-        self.assertIn('active_strategies', settings)
-        self.assertIsInstance(settings['active_strategies'], list)
+        import tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp_cfg = os.path.join(tmpdir, "auto_settings.json")
+            with patch("src.engine.autonomous_manager.SETTINGS_FILE", tmp_cfg):
+                engine = AutonomousTraderEngine()
+                settings = engine.load_settings()
+                self.assertIn('active_strategies', settings)
+                self.assertIsInstance(settings['active_strategies'], list)
 
-        # Test selecting multiple strategies
-        test_strats = ['DEFAULT', 'STEVEN_HART', 'RAYNER_TEO', 'ICT']
-        settings['active_strategies'] = test_strats
-        engine.save_settings(settings)
+                # Test selecting multiple strategies without mutating workspace settings file
+                test_strats = ['DEFAULT', 'STEVEN_HART', 'RAYNER_TEO', 'ICT']
+                settings['active_strategies'] = test_strats
+                engine.save_settings(settings)
 
-        reloaded = engine.load_settings()
-        self.assertEqual(reloaded['active_strategies'], test_strats)
+                reloaded = engine.load_settings()
+                self.assertEqual(reloaded['active_strategies'], test_strats)
 
     def test_mt5_executor_breakeven_decoupling(self):
         """MT5 executor check_and_apply_auto_breakeven respects strategy fixed_rr_target."""

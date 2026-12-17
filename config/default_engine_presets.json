@@ -110,6 +110,7 @@
       "max_micro_concurrent": 3,
       "max_daily_loss_pct": 3.0,
       "enforce_daily_cb_all_strategies": true,
+      "max_consecutive_sl_per_strategy_day": 3,
       "anti_revenge_enabled": true,
       "anti_revenge_consecutive_losses": 2,
       "anti_revenge_cooldown_minutes": 20,
@@ -224,6 +225,7 @@
       "max_micro_concurrent": 3,
       "max_daily_loss_pct": 3.0,
       "enforce_daily_cb_all_strategies": true,
+      "max_consecutive_sl_per_strategy_day": 3,
       "anti_revenge_consecutive_losses": 2,
       "anti_revenge_cooldown_minutes": 20
     },
