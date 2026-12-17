@@ -8,34 +8,9 @@
     "30m"
   ],
   "active_strategies": [
-    "BOOK_1M_PATS_H2L2_SCALPER",
-    "BOOK_1M_TURTLE_SOUP_SWEEP",
-    "TOM_HOUGAARD"
+    "BOOK_1M_PATS_H2L2_SCALPER"
   ],
-  "strategy_pair_whitelist": {
-    "BOOK_1M_PATS_H2L2_SCALPER": [
-      [
-        "XAU/USD",
-        "1m"
-      ]
-    ],
-    "BOOK_1M_TURTLE_SOUP_SWEEP": [
-      [
-        "BTC/USD",
-        "1m"
-      ]
-    ],
-    "TOM_HOUGAARD": [
-      [
-        "BTC/USD",
-        "30m"
-      ],
-      [
-        "XAU/USD",
-        "30m"
-      ]
-    ]
-  },
+  "strategy_pair_whitelist": {},
   "symbol_strategy_overrides": {
     "XAU/USD::BOOK_1M_PATS_H2L2_SCALPER": {
       "scalp_exit_mode": "PATS_HIGH_WR",
@@ -63,8 +38,8 @@
       ]
     }
   },
-  "date_from": "2026-10-23",
-  "date_to": "2026-12-17",
+  "date_from": "2026-06-01",
+  "date_to": "2026-09-30",
   "initial_balance": 1000.0,
   "target_trades_per_symbol": 0,
   "scan_delay_mins": 0.25,
