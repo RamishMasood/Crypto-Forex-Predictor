@@ -1,35 +1,29 @@
 {
-  "enabled": true,
+  "enabled": false,
   "selected_symbols": [
-    "XAU/USD",
     "BTC/USD"
   ],
   "manual_selected_symbols": [
-    "XAU/USD",
     "BTC/USD"
   ],
   "timeframes": [
-    "1m",
-    "30m"
+    "5m"
   ],
   "manual_timeframes": [
-    "1m",
-    "30m"
+    "5m"
   ],
   "use_dynamic_risk_sizing": false,
-  "risk_pct": 0.6,
-  "micro_risk_pct": 0.6,
+  "risk_pct": 0.5,
+  "micro_risk_pct": 0.5,
   "risk_pct_by_strategy": {
-    "BOOK_1M_PATS_H2L2_SCALPER": 0.6,
-    "BOOK_1M_TURTLE_SOUP_SWEEP": 0.6,
-    "TOM_HOUGAARD": 0.75
+    "M5_VWAP_PULLBACK_M1_LIMIT": 0.5
   },
   "scan_interval_sec": 15,
   "target_trades_per_symbol": 1000,
-  "max_active_batches": 3,
-  "max_micro_concurrent": 3,
+  "max_active_batches": 2,
+  "max_micro_concurrent": 2,
   "max_open_per_symbol": 1,
-  "max_dollar_risk": 100.0,
+  "max_dollar_risk": 50.0,
   "min_pillars_required": 5,
   "batch_lot_size": 2.0,
   "allow_same_tf_trades": false,
@@ -41,64 +35,31 @@
   ],
   "htf_filter_enabled": false,
   "recommended_mode": false,
-  "active_strategy_mode": "BOOK_1M_PATS_H2L2_SCALPER",
+  "active_strategy_mode": "M5_VWAP_PULLBACK_M1_LIMIT",
   "active_strategies": [
-    "BOOK_1M_PATS_H2L2_SCALPER",
-    "BOOK_1M_TURTLE_SOUP_SWEEP",
-    "TOM_HOUGAARD"
+    "M5_VWAP_PULLBACK_M1_LIMIT"
   ],
   "strategy_pair_whitelist": {
-    "BOOK_1M_PATS_H2L2_SCALPER": [
-      [
-        "XAU/USD",
-        "1m"
-      ]
-    ],
-    "BOOK_1M_TURTLE_SOUP_SWEEP": [
+    "M5_VWAP_PULLBACK_M1_LIMIT": [
       [
         "BTC/USD",
-        "1m"
-      ]
-    ],
-    "TOM_HOUGAARD": [
-      [
-        "BTC/USD",
-        "30m"
-      ],
-      [
-        "XAU/USD",
-        "30m"
+        "5m"
       ]
     ]
   },
   "symbol_strategy_overrides": {
-    "XAU/USD::BOOK_1M_PATS_H2L2_SCALPER": {
-      "scalp_exit_mode": "PATS_HIGH_WR",
-      "max_hold_bars": 30,
-      "tp_atr_mult": 2.2,
-      "pats_min_15m_adx": 20.0,
-      "pats_vol_regime_enabled": true,
-      "pats_vol_regime_mult": 0.9
-    },
-    "BTC/USD::BOOK_1M_TURTLE_SOUP_SWEEP": {
-      "scalp_exit_mode": "PATS_HIGH_WR",
-      "max_hold_bars": 25,
-      "tp_atr_mult": 2.2
-    },
-    "BTC/USD::TOM_HOUGAARD": {
-      "tom_allow_all_assets": true,
-      "tom_allowed_tfs": [
-        "30m"
-      ]
-    },
-    "XAU/USD::TOM_HOUGAARD": {
-      "tom_allow_all_assets": true,
-      "tom_allowed_tfs": [
-        "30m"
-      ]
+    "BTC/USD::M5_VWAP_PULLBACK_M1_LIMIT": {
+      "min_adx_15m": 22.0,
+      "vol_regime_mult": 1.0,
+      "wick_min_ratio": 0.45,
+      "limit_retrace": 0.6,
+      "tp1_rr_mult": 0.65,
+      "tp1_pct": 85.0
     }
   },
-  "smart_solution_enabled": true,
+  "smart_solution_enabled": false,
+  "news_filter_enabled": true,
+  "worst_case_sl_first": true,
   "max_daily_loss_pct": 3.0,
   "enforce_daily_cb_all_strategies": true,
   "max_consecutive_sl_per_strategy_day": 3,
@@ -116,8 +77,9 @@
   "pats_vol_regime_mult": 0.9,
   "pats_min_15m_adx": 20.0,
   "scalp_exit_mode": "PATS_HIGH_WR",
-  "tom_allow_all_assets": true,
+  "tom_allow_all_assets": false,
   "tom_allowed_tfs": [
     "30m"
-  ]
+  ],
+  "isolated_news_sniper_enabled": true
 }

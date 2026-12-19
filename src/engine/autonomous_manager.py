@@ -39,6 +39,7 @@ from src.strategies.micro_scalp_strategies import (
     Book1MPatsH2L2ScalperStrategy,
     Book1MTurtleSoupSweepStrategy,
 )
+from src.strategies.sniper_strategies import SNIPER_STRATEGY_KEYS
 
 class SafeStreamHandler(logging.StreamHandler):
     def emit(self, record):
@@ -123,10 +124,24 @@ AVAILABLE_STRATEGIES = StrategiesRegistry({
     "QUANT_1M_SQUEEZE_EXPLOSION": "💥 Quant 1m Squeeze Explosion (Exp)",
     # 2 Book-Synthesized 1m Price-Action Scalping Strategies:
     "BOOK_1M_PATS_H2L2_SCALPER": "📘 PATS 1m H2/L2 Second Entry (Exp)",
-    "BOOK_1M_TURTLE_SOUP_SWEEP": "🐢 Turtle Soup 1m Liquidity Sweep (Exp)"
+    "BOOK_1M_TURTLE_SOUP_SWEEP": "🐢 Turtle Soup 1m Liquidity Sweep (Exp)",
+    # 4 Research-Backed Limit-Order Micro-Scalping Architectures:
+    "M5_VWAP_PULLBACK_M1_LIMIT": "🎯 M5 VWAP Pullback Limit (1m/3m/5m)",
+    "SWEEP_RECLAIM_LIMIT_3M5M": "🪤 Liquidity Sweep Reclaim Limit (3m/5m)",
+    "CONNORS_MULTI_BAR_RSI2_5M": "📊 Connors Multi-Bar RSI(2) Limit (3m/5m)",
+    "ORB_BREAK_RETEST_LIMIT_5M": "⏰ ORB Break-Retest Limit (5m)",
+    "H1_M5_EMA_STOPLIMIT_1TO1": "⚡ H1 Stacked EMA + M5 Stop-Limit (1:1 / 1:1.5)",
+    "M5_BB_KC_SQUEEZE_INSIDE": "💥 M5 BB/KC Squeeze Inside-Bar (1:1 / 1:1.5)",
+    "M5_RANGE_BB_RSI2_SNAPBACK": "🔄 M5 Range BB+RSI(2) Snapback Limit (1:1)",
+    "ASIAN_NIGHT_REVERSION_5M": "🌙 Asian Night Reversion (5m FX Cross)",
+    "NEXT_CANDLE_MICRO_3M5M": "🕯️ Next-Candle Microstructure Limit (3m/5m)",
+    # 2 Isolated Institutional Sniper Strategies:
+    "SNIPER_LIQUIDITY_BOS_FVG": "🎯 Sniper Liquidity Sweep BOS+FVG Limit",
+    "NEWS_POST_T1M_PULLBACK_SNIPER": "⚡ Post-News Pullback Sniper (BTC 1m Isolated)",
 })
 
 MICRO_SCALP_STRATEGIES = list(MICRO_SCALP_KEYS)
+SNIPER_STRATEGIES = list(SNIPER_STRATEGY_KEYS)
 MICRO_SCALP_ELITE_STRATEGIES = list(MICRO_SCALP_ELITE_KEYS)
 DUAL_ENGINE_LIVE_STRATEGIES = list(DUAL_ENGINE_LIVE_KEYS)
 QUANT_1M_HIGH_WR_STRATEGIES = list(QUANT_1M_HIGH_WR_KEYS)
@@ -1117,9 +1132,7 @@ class AutonomousTraderEngine:
             sym = str(trade.get('symbol', '')).upper()
             if 'XAU' in sym or 'GOLD' in sym:
                 contract_size = 100.0
-            elif 'BTC' in sym:
-                contract_size = 1.0
-            elif 'ETH' in sym:
+            elif 'BTC' in sym or 'ETH' in sym or any(k in sym for k in ('USTEC', 'US30', 'US500', 'NAS100', 'US100', 'DJ30')):
                 contract_size = 1.0
             elif any(c in sym for c in ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'JPY', 'CAD', 'CHF']):
                 contract_size = 100000.0
@@ -2448,11 +2461,17 @@ class AutonomousTraderEngine:
         asset_type = 'crypto' if is_crypto else 'forex'
 
         # HARD GUARD: High-Impact Macroeconomic News Blackout (30m pre/post window)
+        # Strict isolation: exempt ONLY NEWS_POST_T1M_PULLBACK_SNIPER on BTC/USD (1m) when enabled.
+        _s_dict = getattr(self, 'settings', None) or self.load_settings()
+        _allow_isolated_news = bool(
+            _s_dict.get('isolated_news_sniper_enabled', False)
+            and normalize_micro_symbol(symbol) == 'BTCUSD'
+        )
         try:
             if not hasattr(self, '_econ_manager'):
                 self._econ_manager = EconomicCalendarManager()
             blackout_status = self._econ_manager.check_blackout_status(symbol=symbol, asset_type=asset_type, blackout_minutes=30)
-            if blackout_status.get('is_blackout'):
+            if blackout_status.get('is_blackout') and not _allow_isolated_news:
                 active_ev = blackout_status.get('active_event') or {}
                 title = active_ev.get('title', 'High-Impact News')
                 ccy = active_ev.get('country', 'MACRO')
@@ -2874,17 +2893,19 @@ class AutonomousTraderEngine:
                         continue
 
                     if st_act in ['BUY', 'SELL']:
-                        # Live 1H Volatility Regime Gate for SESSION_MICRO_ORB_BREAKOUT (0.90x SMA50)
+                        # Live 1H Volatility Regime Gate for SESSION_MICRO_ORB_BREAKOUT (1.00x SMA50)
                         if strat_key == 'SESSION_MICRO_ORB_BREAKOUT' and bool(curr_settings.get('orb_vol_regime_enabled', True)):
-                            orb_mult = float(curr_settings.get('orb_vol_regime_mult', 0.90) or 0.90)
+                            orb_mult = float(curr_settings.get('orb_vol_regime_mult', 1.00) or 1.00)
                             try:
                                 df_1h_live = None
                                 if hasattr(self.orch, 'forex_feeds') and self.orch.forex_feeds is not None:
                                     df_1h_live = self.orch.forex_feeds.fetch_ohlcv(symbol, '1h', limit=100)
-                                if df_1h_live is not None and len(df_1h_live) >= 15:
-                                    h1 = df_1h_live['high'].to_numpy(dtype=float)
-                                    l1 = df_1h_live['low'].to_numpy(dtype=float)
-                                    c1 = df_1h_live['close'].to_numpy(dtype=float)
+                                if df_1h_live is not None and len(df_1h_live) >= 16:
+                                    # Exclude still-forming final 1H bar to guarantee strict closed-bar parity
+                                    df_1h_closed = df_1h_live.sort_values('timestamp').iloc[:-1]
+                                    h1 = df_1h_closed['high'].to_numpy(dtype=float)
+                                    l1 = df_1h_closed['low'].to_numpy(dtype=float)
+                                    c1 = df_1h_closed['close'].to_numpy(dtype=float)
                                     tr1 = pd.concat([
                                         pd.Series(h1 - l1),
                                         pd.Series(abs(h1 - pd.Series(c1).shift(1).bfill().to_numpy())),
@@ -3304,8 +3325,13 @@ class AutonomousTraderEngine:
                 asset_type = 'crypto' if any(m in sym_norm for m in ['BTC', 'ETH']) else 'forex'
                 if not hasattr(self, '_econ_manager'):
                     self._econ_manager = EconomicCalendarManager()
-                blackout_mins = 10 if strategy_used in MICRO_SCALP_KEYS else 30
-                blackout_status = self._econ_manager.check_blackout_status(symbol=symbol, asset_type=asset_type, blackout_minutes=blackout_mins)
+                # Strict isolation: NEWS_POST_T1M_PULLBACK_SNIPER runs ONLY post-news T+1..T+3m
+                _s_exec = getattr(self, 'settings', None) or self.load_settings()
+                if strategy_used == 'NEWS_POST_T1M_PULLBACK_SNIPER' and bool(_s_exec.get('isolated_news_sniper_enabled', False)):
+                    blackout_status = {'is_blackout': False}
+                else:
+                    blackout_mins = 10 if strategy_used in MICRO_SCALP_KEYS else 30
+                    blackout_status = self._econ_manager.check_blackout_status(symbol=symbol, asset_type=asset_type, blackout_minutes=blackout_mins)
                 if blackout_status.get('is_blackout'):
                     active_ev = blackout_status.get('active_event') or {}
                     title = active_ev.get('title', 'High-Impact News')
@@ -3333,20 +3359,25 @@ class AutonomousTraderEngine:
             tp1_atr_mult = float(settings.get('tp1_atr_mult', 0.55) or 0.55)
             tp2_rr_mult = float(settings.get('tp2_rr_mult', 1.15) or 1.15)
             tp3_rr_mult = float(settings.get('tp3_rr_mult', 2.20) or 2.20)
-            tp1_bk = float(settings.get('tp1_booking_pct', 65.0) or 65.0)
-            tp2_bk = float(settings.get('tp2_booking_pct', 20.0) or 20.0)
-            tp3_bk = float(settings.get('tp3_booking_pct', 15.0) or 15.0)
-            if strategy_used in MICRO_SCALP_KEYS and isinstance(setup.get('booking_pcts'), (tuple, list)) and len(setup.get('booking_pcts')) == 3:
+            tp1_bk = float(settings['tp1_booking_pct']) if settings.get('tp1_booking_pct') is not None else 65.0
+            tp2_bk = float(settings['tp2_booking_pct']) if settings.get('tp2_booking_pct') is not None else 20.0
+            tp3_bk = float(settings['tp3_booking_pct']) if settings.get('tp3_booking_pct') is not None else 15.0
+            has_custom_booking = (
+                abs(tp1_bk - 65.0) > 0.1 or
+                abs(tp2_bk - 20.0) > 0.1 or
+                abs(tp3_bk - 15.0) > 0.1
+            )
+            if (not has_custom_booking) and strategy_used in MICRO_SCALP_KEYS and isinstance(setup.get('booking_pcts'), (tuple, list)) and len(setup.get('booking_pcts')) == 3:
                 tp1_bk, tp2_bk, tp3_bk = [float(x) for x in setup['booking_pcts']]
 
-            effective_atr = float(pred.get('market_data', {}).get('atr') or (abs(entry_price - sl_price) / 1.8) if sl_price > 0 else 0.0)
+            effective_atr = float(pred.get('market_data', {}).get('atr') or ((abs(entry_price - sl_price) / 1.8) if sl_price > 0 else 0.0))
             has_custom_geom = (
                 abs(sl_atr_mult - 1.80) > 0.01 or
                 abs(tp1_atr_mult - 0.55) > 0.01 or
                 abs(tp2_rr_mult - 1.15) > 0.01 or
                 abs(tp3_rr_mult - 2.20) > 0.01
             )
-            if has_custom_geom and (strategy_used not in MICRO_SCALP_KEYS) and effective_atr > 0 and entry_price > 0:
+            if has_custom_geom and effective_atr > 0 and entry_price > 0:
                 c_sl_dist = sl_atr_mult * effective_atr
                 c_tp1_dist = tp1_atr_mult * effective_atr
                 if action == 'BUY':
@@ -3526,7 +3557,13 @@ class AutonomousTraderEngine:
                 })
                 return False
 
-            logger.info(f"EXECUTING AUTONOMOUS TRADE ({strategy_name}): {action} {symbol} ({tf}) on {broker_sym} | Total Lots: {total_lots} {lot_split}")
+            _tf_mins_live = {'1m': 1, '3m': 3, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '4h': 240, '1d': 1440}.get(str(tf).lower().strip(), 5)
+            _live_entry_type = str(setup.get('entry_type', 'MARKET')).upper().strip()
+            _live_stop_price = float(setup.get('stop_price', 0.0) or 0.0) if _live_entry_type == 'STOP_LIMIT' else None
+            _live_limit_price = float(setup.get('limit_price', 0.0) or 0.0) if _live_entry_type in ('LIMIT', 'STOP_LIMIT') else None
+            _live_exp_bars = int(setup.get('limit_expiry_bars', 0) or 0)
+            _live_exp_mins = (_live_exp_bars * _tf_mins_live) if (_live_entry_type in ('LIMIT', 'STOP_LIMIT') and _live_exp_bars > 0) else None
+            logger.info(f"EXECUTING AUTONOMOUS TRADE ({strategy_name}): {action} {symbol} ({tf}) [{_live_entry_type}] on {broker_sym} | Total Lots: {total_lots} {lot_split}")
             exec_res = self.executor.execute_multi_target_trade(
                 broker_symbol=broker_sym,
                 action=action,
@@ -3536,7 +3573,11 @@ class AutonomousTraderEngine:
                 tp3_price=tp3_price,
                 lot_split=lot_split,
                 timeframe=tf,
-                strategy_tag=strategy_used
+                strategy_tag=strategy_used,
+                entry_type=_live_entry_type,
+                limit_price=_live_limit_price,
+                limit_expiry_minutes=_live_exp_mins,
+                stop_price=_live_stop_price,
             )
 
             if exec_res.get('success'):

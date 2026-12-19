@@ -158,16 +158,17 @@ class MT5TradeExecutor:
             is_gold = 'XAU' in upper_bsym or 'GOLD' in upper_bsym
             is_btc = 'BTC' in upper_bsym
             is_eth = 'ETH' in upper_bsym
+            is_idx = any(k in upper_bsym for k in ('USTEC', 'US30', 'US500', 'NAS100', 'US100', 'DJ30'))
             is_cent = broker_symbol.lower().endswith('c')
 
             if is_gold:
                 contract_size = 1.0 if is_cent else 100.0
                 point_val = 0.01
                 digits_val = 2
-            elif is_btc or is_eth:
+            elif is_btc or is_eth or is_idx:
                 contract_size = 1.0
-                point_val = 0.01
-                digits_val = 2
+                point_val = 0.1 if 'US30' in upper_bsym else 0.01
+                digits_val = 1 if 'US30' in upper_bsym else 2
             else:
                 contract_size = 1000.0 if is_cent else 100000.0
                 point_val = 0.0001
@@ -272,49 +273,76 @@ class MT5TradeExecutor:
             actual_risk_usd = total_lots * risk_per_one_lot
             actual_risk_pct = (actual_risk_usd / balance_usd * 100.0) if balance_usd > 0 else risk_pct
 
-            # Single-target 100% allocation mode (e.g. 1m Book Scalpers: no split into runner tickets)
-            if tp1_pct >= 99.9 and tp2_pct <= 0.1 and tp3_pct <= 0.1:
-                lot1 = round(total_lots, 4)
-                lot2 = 0.0
-                lot3 = 0.0
-            # Mandatory 65% TP1 Allocation:
-            # - TP1 receives ~65% of the total position volume to secure high-probability profit.
-            # - Remainder (~35%) is split across runners (TP2 and TP3).
-            # - Clamped to broker minimum lot (vol_min) and step (vol_step).
-            elif abs(total_lots - round(3 * vol_min, 4)) < 1e-5:
-                # 0.03 lots: TP1 gets 0.02 lots (66.7% ~ 65%), TP2 gets 0.01 lot (33.3%)
-                lot1 = round(2 * vol_min, 4)
-                lot2 = round(vol_min, 4)
-                lot3 = 0.0
-            elif abs(total_lots - round(2 * vol_min, 4)) < 1e-5:
-                lot1 = round(vol_min, 4)
-                lot2 = round(vol_min, 4)
-                lot3 = 0.0
-            elif abs(total_lots - round(vol_min, 4)) < 1e-5 or total_lots < round(2 * vol_min, 4):
-                lot1 = round(total_lots, 4)
-                lot2 = 0.0
-                lot3 = 0.0
-            elif total_lots > round(3 * vol_min, 4):
-                # Customizable target volume allocation (default 65% TP1, 20% TP2, 15% TP3)
-                norm_sum = (tp1_pct + tp2_pct + tp3_pct) if (tp1_pct + tp2_pct + tp3_pct) > 0 else 100.0
-                p1_ratio = tp1_pct / norm_sum
-                p2_ratio = tp2_pct / norm_sum
-                p3_ratio = tp3_pct / norm_sum
+            # Target volume allocation across TP1 / TP2 / TP3 (matching BacktestEngine parity)
+            norm_sum = (tp1_pct + tp2_pct + tp3_pct) if (tp1_pct + tp2_pct + tp3_pct) > 0 else 100.0
+            p1_ratio = max(0.0, tp1_pct) / norm_sum
+            p2_ratio = max(0.0, tp2_pct) / norm_sum
+            p3_ratio = max(0.0, tp3_pct) / norm_sum
 
-                max_lot1 = round(total_lots - 2 * vol_min, 4) if p3_ratio > 0.05 else round(total_lots - vol_min, 4)
-                raw_lot1 = round(total_lots * p1_ratio, 4)
-                steps1 = max(1, min(int(round(max_lot1 / vol_step)), int(round(raw_lot1 / vol_step))))
-                lot1 = round(steps1 * vol_step, 4)
+            if p1_ratio >= 0.999 and p2_ratio <= 0.001 and p3_ratio <= 0.001:
+                lot1, lot2, lot3 = round(total_lots, 4), 0.0, 0.0
+            elif p2_ratio >= 0.999 and p1_ratio <= 0.001 and p3_ratio <= 0.001:
+                lot1, lot2, lot3 = 0.0, round(total_lots, 4), 0.0
+            elif p3_ratio >= 0.999 and p1_ratio <= 0.001 and p2_ratio <= 0.001:
+                lot1, lot2, lot3 = 0.0, 0.0, round(total_lots, 4)
+            elif abs(total_lots - round(vol_min, 4)) < 1e-5 or total_lots < round(2 * vol_min, 4):
+                if p1_ratio >= p2_ratio and p1_ratio >= p3_ratio:
+                    lot1, lot2, lot3 = round(total_lots, 4), 0.0, 0.0
+                elif p2_ratio >= p3_ratio:
+                    lot1, lot2, lot3 = 0.0, round(total_lots, 4), 0.0
+                else:
+                    lot1, lot2, lot3 = 0.0, 0.0, round(total_lots, 4)
+            elif abs(total_lots - round(2 * vol_min, 4)) < 1e-5:
+                if p1_ratio <= 0.001:
+                    lot1, lot2, lot3 = 0.0, round(vol_min, 4), round(vol_min, 4)
+                elif p2_ratio <= 0.001:
+                    lot1, lot2, lot3 = round(vol_min, 4), 0.0, round(vol_min, 4)
+                else:
+                    lot1, lot2, lot3 = round(vol_min, 4), round(vol_min, 4), 0.0
+            elif abs(total_lots - round(3 * vol_min, 4)) < 1e-5:
+                if p1_ratio <= 0.001:
+                    if p2_ratio >= 0.55:
+                        lot1, lot2, lot3 = 0.0, round(2 * vol_min, 4), round(vol_min, 4)
+                    else:
+                        lot1, lot2, lot3 = 0.0, round(vol_min, 4), round(2 * vol_min, 4)
+                elif p2_ratio <= 0.001:
+                    if p1_ratio >= 0.55:
+                        lot1, lot2, lot3 = round(2 * vol_min, 4), 0.0, round(vol_min, 4)
+                    else:
+                        lot1, lot2, lot3 = round(vol_min, 4), 0.0, round(2 * vol_min, 4)
+                elif p3_ratio < 0.15:
+                    if p2_ratio >= 0.55:
+                        lot1, lot2, lot3 = round(vol_min, 4), round(2 * vol_min, 4), 0.0
+                    else:
+                        lot1, lot2, lot3 = round(2 * vol_min, 4), round(vol_min, 4), 0.0
+                else:
+                    lot1, lot2, lot3 = round(vol_min, 4), round(vol_min, 4), round(vol_min, 4)
+            elif total_lots > round(3 * vol_min, 4):
+                total_steps = int(round(total_lots / vol_step))
+                min_step = max(1, int(round(vol_min / vol_step)))
+
+                if p1_ratio <= 0.001:
+                    lot1 = 0.0
+                else:
+                    other_active = (1 if p2_ratio > 0.001 else 0) + (1 if p3_ratio > 0.001 else 0)
+                    max_steps1 = max(min_step, total_steps - other_active * min_step)
+                    raw_steps1 = int(round(total_steps * p1_ratio))
+                    steps1 = max(min_step, min(max_steps1, raw_steps1))
+                    lot1 = round(steps1 * vol_step, 4)
 
                 remaining = round(total_lots - lot1, 4)
-                if p3_ratio <= 0.01:
-                    lot2 = remaining
-                    lot3 = 0.0
+                rem_steps = max(0, int(round(remaining / vol_step)))
+                if rem_steps == 0:
+                    lot2, lot3 = 0.0, 0.0
+                elif p3_ratio <= 0.001:
+                    lot2, lot3 = remaining, 0.0
+                elif p2_ratio <= 0.001:
+                    lot2, lot3 = 0.0, remaining
                 else:
                     p2_of_rem = p2_ratio / (p2_ratio + p3_ratio) if (p2_ratio + p3_ratio) > 0 else 0.60
-                    max_lot2 = round(remaining - vol_min, 4)
-                    raw_lot2 = round(remaining * p2_of_rem, 4)
-                    steps2 = max(1, min(int(round(max_lot2 / vol_step)), int(round(raw_lot2 / vol_step))))
+                    max_steps2 = max(min_step, rem_steps - min_step)
+                    raw_steps2 = int(round(rem_steps * p2_of_rem))
+                    steps2 = max(min_step, min(max_steps2, raw_steps2))
                     lot2 = round(steps2 * vol_step, 4)
                     lot3 = round(remaining - lot2, 4)
             else:
@@ -389,7 +417,11 @@ class MT5TradeExecutor:
         timeframe: str = '15m',
         strategy_tag: str = 'DEFAULT',
         custom_magic: Optional[int] = None,
-        custom_comment_prefix: Optional[str] = None
+        custom_comment_prefix: Optional[str] = None,
+        entry_type: str = 'MARKET',
+        limit_price: Optional[float] = None,
+        limit_expiry_minutes: Optional[int] = None,
+        stop_price: Optional[float] = None
     ) -> Dict[str, Any]:
         """
         Executes multi-target orders on Exness MT5:
@@ -496,25 +528,81 @@ class MT5TradeExecutor:
                     continue
 
                 fresh_tick = mt5.symbol_info_tick(broker_symbol) or tick
-                entry_p = fresh_tick.ask if is_buy else fresh_tick.bid
+                _etype_u = str(entry_type or 'MARKET').upper().strip()
+                is_pending_limit = (_etype_u == 'LIMIT' and limit_price is not None and float(limit_price) > 0)
+                is_pending_stop_limit = (_etype_u == 'STOP_LIMIT' and stop_price is not None and float(stop_price) > 0 and limit_price is not None and float(limit_price) > 0)
+                if is_pending_limit:
+                    pending_p = round(float(limit_price), digits)
+                    if is_buy and pending_p >= float(fresh_tick.ask):
+                        errors.append(f"{label} BUY_LIMIT {pending_p} >= ask {fresh_tick.ask}")
+                        continue
+                    if (not is_buy) and pending_p <= float(fresh_tick.bid):
+                        errors.append(f"{label} SELL_LIMIT {pending_p} <= bid {fresh_tick.bid}")
+                        continue
+                    clean_tag = str(strategy_tag or 'DEF').replace('_', '').replace(' ', '')[:6].upper()
+                    comment_text = f"{custom_comment_prefix if custom_comment_prefix else 'QS'}_{batch_id}_{clean_tag}_{str(timeframe).lower()[:4]}_{label}"
+                    request = {
+                        'action': mt5.TRADE_ACTION_PENDING,
+                        'symbol': broker_symbol,
+                        'volume': float(volume),
+                        'type': mt5.ORDER_TYPE_BUY_LIMIT if is_buy else mt5.ORDER_TYPE_SELL_LIMIT,
+                        'price': pending_p,
+                        'sl': sl,
+                        'tp': tp_target,
+                        'magic': custom_magic if custom_magic is not None else self.MAGIC_NUMBER,
+                        'comment': comment_text,
+                        'type_time': mt5.ORDER_TIME_SPECIFIED if (limit_expiry_minutes and limit_expiry_minutes > 0) else mt5.ORDER_TIME_GTC,
+                        'type_filling': type_filling,
+                    }
+                    if limit_expiry_minutes and limit_expiry_minutes > 0:
+                        request['expiration'] = int(time.time()) + int(limit_expiry_minutes * 60)
+                elif is_pending_stop_limit:
+                    pend_stop = round(float(stop_price), digits)
+                    pend_lim = round(float(limit_price), digits)
+                    if is_buy and pend_stop <= float(fresh_tick.ask):
+                        errors.append(f"{label} BUY_STOP_LIMIT stop {pend_stop} <= ask {fresh_tick.ask}")
+                        continue
+                    if (not is_buy) and pend_stop >= float(fresh_tick.bid):
+                        errors.append(f"{label} SELL_STOP_LIMIT stop {pend_stop} >= bid {fresh_tick.bid}")
+                        continue
+                    clean_tag = str(strategy_tag or 'DEF').replace('_', '').replace(' ', '')[:6].upper()
+                    comment_text = f"{custom_comment_prefix if custom_comment_prefix else 'QS'}_{batch_id}_{clean_tag}_{str(timeframe).lower()[:4]}_{label}"
+                    request = {
+                        'action': mt5.TRADE_ACTION_PENDING,
+                        'symbol': broker_symbol,
+                        'volume': float(volume),
+                        'type': mt5.ORDER_TYPE_BUY_STOP_LIMIT if is_buy else mt5.ORDER_TYPE_SELL_STOP_LIMIT,
+                        'price': pend_stop,
+                        'stoplimit': pend_lim,
+                        'sl': sl,
+                        'tp': tp_target,
+                        'magic': custom_magic if custom_magic is not None else self.MAGIC_NUMBER,
+                        'comment': comment_text,
+                        'type_time': mt5.ORDER_TIME_SPECIFIED if (limit_expiry_minutes and limit_expiry_minutes > 0) else mt5.ORDER_TIME_GTC,
+                        'type_filling': type_filling,
+                    }
+                    if limit_expiry_minutes and limit_expiry_minutes > 0:
+                        request['expiration'] = int(time.time()) + int(limit_expiry_minutes * 60)
+                else:
+                    entry_p = fresh_tick.ask if is_buy else fresh_tick.bid
 
-                clean_tag = str(strategy_tag or 'DEF').replace('_', '').replace(' ', '')[:6].upper()
-                comment_text = f"{custom_comment_prefix if custom_comment_prefix else 'QS'}_{batch_id}_{clean_tag}_{str(timeframe).lower()[:4]}_{label}"
+                    clean_tag = str(strategy_tag or 'DEF').replace('_', '').replace(' ', '')[:6].upper()
+                    comment_text = f"{custom_comment_prefix if custom_comment_prefix else 'QS'}_{batch_id}_{clean_tag}_{str(timeframe).lower()[:4]}_{label}"
 
-                request = {
-                    'action': mt5.TRADE_ACTION_DEAL,
-                    'symbol': broker_symbol,
-                    'volume': float(volume),
-                    'type': order_type,
-                    'price': round(float(entry_p), digits),
-                    'sl': sl,
-                    'tp': tp_target,
-                    'deviation': deviation_points,
-                    'magic': custom_magic if custom_magic is not None else self.MAGIC_NUMBER,
-                    'comment': comment_text,
-                    'type_time': mt5.ORDER_TIME_GTC,
-                    'type_filling': type_filling,
-                }
+                    request = {
+                        'action': mt5.TRADE_ACTION_DEAL,
+                        'symbol': broker_symbol,
+                        'volume': float(volume),
+                        'type': order_type,
+                        'price': round(float(entry_p), digits),
+                        'sl': sl,
+                        'tp': tp_target,
+                        'deviation': deviation_points,
+                        'magic': custom_magic if custom_magic is not None else self.MAGIC_NUMBER,
+                        'comment': comment_text,
+                        'type_time': mt5.ORDER_TIME_GTC,
+                        'type_filling': type_filling,
+                    }
 
                 result = mt5.order_send(request)
                 if result is None or result.retcode != mt5.TRADE_RETCODE_DONE:

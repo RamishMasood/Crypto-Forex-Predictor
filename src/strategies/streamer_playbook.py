@@ -26,6 +26,7 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 from .micro_scalp_strategies import MICRO_SCALP_STRATEGY_MAP, MICRO_SCALP_METADATA
+from .sniper_strategies import SNIPER_STRATEGY_MAP
 
 
 def compute_playbook_safe_atr(df: pd.DataFrame, atr: float, current_price: float, symbol: Optional[str] = None) -> float:
@@ -5591,7 +5592,8 @@ class MasterStreamerPlaybook:
         'NICOLAS_DARVAS': NicolasDarvasStrategy,
         'TOBY_CRABEL': TobyCrabelStrategy,
         'LINDA_RASCHKE': LindaRaschkeStrategy,
-        **MICRO_SCALP_STRATEGY_MAP
+        **MICRO_SCALP_STRATEGY_MAP,
+        **SNIPER_STRATEGY_MAP
     })
 
     @classmethod

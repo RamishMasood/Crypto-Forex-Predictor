@@ -1,0 +1,1371 @@
+{
+  "stage": "Stage 2 - 1m Optimization",
+  "total_elapsed_sec": 2016.6,
+  "results": [
+    {
+      "id": "PATS_XAU_Iter1_P3_85_15",
+      "strategy": "BOOK_1M_PATS_H2L2_SCALPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 943.6,
+      "cfg": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true,
+        "pats_vol_regime_mult": 0.9,
+        "pats_min_15m_adx": 20.0,
+        "max_hold_bars": 30
+      },
+      "gate": {
+        "max_sp_atr": 0.25
+      },
+      "passed": false,
+      "overall": {
+        "trades": 1944,
+        "wins": 1296,
+        "losses": 647,
+        "wr_pct": 66.7,
+        "pf": 1.0,
+        "net_pnl": 303.9,
+        "max_dd_pct": 20.36,
+        "biggest_sl": -99.99,
+        "engine_net_profit": 303.93,
+        "engine_max_dd_pct": 20.51
+      },
+      "in_sample": {
+        "trades": 1289,
+        "wins": 866,
+        "losses": 422,
+        "wr_pct": 67.2,
+        "pf": 1.02,
+        "net_pnl": 903.45,
+        "max_dd_pct": 15.56,
+        "biggest_sl": -99.99
+      },
+      "out_of_sample": {
+        "trades": 655,
+        "wins": 430,
+        "losses": 225,
+        "wr_pct": 65.6,
+        "pf": 0.97,
+        "net_pnl": -599.55,
+        "max_dd_pct": 18.93,
+        "biggest_sl": -99.87
+      }
+    },
+    {
+      "id": "PATS_XAU_Iter2_Strict_85_15",
+      "strategy": "BOOK_1M_PATS_H2L2_SCALPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 986.7,
+      "cfg": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.7,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true,
+        "pats_vol_regime_mult": 1.0,
+        "pats_min_15m_adx": 22.0,
+        "max_hold_bars": 35
+      },
+      "gate": {
+        "max_sp_atr": 0.22
+      },
+      "passed": false,
+      "overall": {
+        "trades": 1155,
+        "wins": 787,
+        "losses": 368,
+        "wr_pct": 68.1,
+        "pf": 1.01,
+        "net_pnl": 507.81,
+        "max_dd_pct": 17.08,
+        "biggest_sl": -100.0,
+        "engine_net_profit": 507.86,
+        "engine_max_dd_pct": 17.08
+      },
+      "in_sample": {
+        "trades": 820,
+        "wins": 568,
+        "losses": 252,
+        "wr_pct": 69.3,
+        "pf": 1.07,
+        "net_pnl": 1624.84,
+        "max_dd_pct": 16.11,
+        "biggest_sl": -99.99
+      },
+      "out_of_sample": {
+        "trades": 335,
+        "wins": 219,
+        "losses": 116,
+        "wr_pct": 65.4,
+        "pf": 0.9,
+        "net_pnl": -1117.03,
+        "max_dd_pct": 13.46,
+        "biggest_sl": -100.0
+      }
+    },
+    {
+      "id": "PATS_XAU_Iter2_Scalp_100_0",
+      "strategy": "BOOK_1M_PATS_H2L2_SCALPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 999.5,
+      "cfg": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true,
+        "pats_vol_regime_mult": 1.0,
+        "pats_min_15m_adx": 22.0,
+        "max_hold_bars": 35
+      },
+      "gate": {
+        "max_sp_atr": 0.22
+      },
+      "passed": false,
+      "overall": {
+        "trades": 1267,
+        "wins": 870,
+        "losses": 397,
+        "wr_pct": 68.7,
+        "pf": 0.97,
+        "net_pnl": -1060.28,
+        "max_dd_pct": 28.94,
+        "biggest_sl": -99.98,
+        "engine_net_profit": -1060.13,
+        "engine_max_dd_pct": 28.97
+      },
+      "in_sample": {
+        "trades": 897,
+        "wins": 612,
+        "losses": 285,
+        "wr_pct": 68.2,
+        "pf": 0.95,
+        "net_pnl": -1266.08,
+        "max_dd_pct": 24.11,
+        "biggest_sl": -99.98
+      },
+      "out_of_sample": {
+        "trades": 370,
+        "wins": 258,
+        "losses": 112,
+        "wr_pct": 69.7,
+        "pf": 1.02,
+        "net_pnl": 205.8,
+        "max_dd_pct": 17.16,
+        "biggest_sl": -94.92
+      }
+    },
+    {
+      "id": "TURTLE_XAU_Iter1_85_15",
+      "strategy": "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 723.7,
+      "cfg": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true,
+        "pats_vol_regime_mult": 0.9,
+        "max_hold_bars": 35
+      },
+      "gate": {
+        "min_15m_adx": 20.0,
+        "max_sp_atr": 0.25
+      },
+      "passed": false,
+      "overall": {
+        "trades": 153,
+        "wins": 91,
+        "losses": 62,
+        "wr_pct": 59.5,
+        "pf": 0.71,
+        "net_pnl": -1551.65,
+        "max_dd_pct": 18.33,
+        "biggest_sl": -98.68,
+        "engine_net_profit": -1551.67,
+        "engine_max_dd_pct": 18.5
+      },
+      "in_sample": {
+        "trades": 114,
+        "wins": 66,
+        "losses": 48,
+        "wr_pct": 57.9,
+        "pf": 0.67,
+        "net_pnl": -1394.63,
+        "max_dd_pct": 15.59,
+        "biggest_sl": -98.68
+      },
+      "out_of_sample": {
+        "trades": 39,
+        "wins": 25,
+        "losses": 14,
+        "wr_pct": 64.1,
+        "pf": 0.86,
+        "net_pnl": -157.02,
+        "max_dd_pct": 6.77,
+        "biggest_sl": -86.29
+      }
+    },
+    {
+      "id": "TURTLE_XAU_Iter2_Strict_100_0",
+      "strategy": "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 718.6,
+      "cfg": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true,
+        "pats_vol_regime_mult": 1.0,
+        "max_hold_bars": 45
+      },
+      "gate": {
+        "min_15m_adx": 22.0,
+        "max_sp_atr": 0.22
+      },
+      "passed": false,
+      "overall": {
+        "trades": 133,
+        "wins": 87,
+        "losses": 46,
+        "wr_pct": 65.4,
+        "pf": 0.83,
+        "net_pnl": -738.79,
+        "max_dd_pct": 10.26,
+        "biggest_sl": -98.68,
+        "engine_net_profit": -738.77,
+        "engine_max_dd_pct": 10.79
+      },
+      "in_sample": {
+        "trades": 97,
+        "wins": 62,
+        "losses": 35,
+        "wr_pct": 63.9,
+        "pf": 0.77,
+        "net_pnl": -735.83,
+        "max_dd_pct": 10.26,
+        "biggest_sl": -98.68
+      },
+      "out_of_sample": {
+        "trades": 36,
+        "wins": 25,
+        "losses": 11,
+        "wr_pct": 69.4,
+        "pf": 1.0,
+        "net_pnl": -2.96,
+        "max_dd_pct": 5.25,
+        "biggest_sl": -93.1
+      }
+    },
+    {
+      "id": "TURTLE_BTC_Iter1_85_15",
+      "strategy": "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "symbol": "BTC/USD",
+      "elapsed_sec": 802.3,
+      "cfg": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true,
+        "pats_vol_regime_mult": 0.9,
+        "max_hold_bars": 35
+      },
+      "gate": {
+        "min_15m_adx": 20.0,
+        "max_sp_atr": 0.25
+      },
+      "passed": false,
+      "overall": {
+        "trades": 133,
+        "wins": 79,
+        "losses": 54,
+        "wr_pct": 59.4,
+        "pf": 0.75,
+        "net_pnl": -1270.97,
+        "max_dd_pct": 16.15,
+        "biggest_sl": -99.64,
+        "engine_net_profit": -1270.95,
+        "engine_max_dd_pct": 16.18
+      },
+      "in_sample": {
+        "trades": 88,
+        "wins": 52,
+        "losses": 36,
+        "wr_pct": 59.1,
+        "pf": 0.76,
+        "net_pnl": -827.81,
+        "max_dd_pct": 12.1,
+        "biggest_sl": -99.64
+      },
+      "out_of_sample": {
+        "trades": 45,
+        "wins": 27,
+        "losses": 18,
+        "wr_pct": 60.0,
+        "pf": 0.73,
+        "net_pnl": -443.16,
+        "max_dd_pct": 6.83,
+        "biggest_sl": -92.93
+      }
+    },
+    {
+      "id": "TURTLE_BTC_Iter2_Strict_100_0",
+      "strategy": "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "symbol": "BTC/USD",
+      "elapsed_sec": 779.4,
+      "cfg": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.85,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true,
+        "pats_vol_regime_mult": 1.0,
+        "max_hold_bars": 45
+      },
+      "gate": {
+        "min_15m_adx": 22.0,
+        "max_sp_atr": 0.22
+      },
+      "passed": false,
+      "overall": {
+        "trades": 102,
+        "wins": 65,
+        "losses": 37,
+        "wr_pct": 63.7,
+        "pf": 0.82,
+        "net_pnl": -637.06,
+        "max_dd_pct": 7.41,
+        "biggest_sl": -99.92,
+        "engine_net_profit": -637.05,
+        "engine_max_dd_pct": 7.67
+      },
+      "in_sample": {
+        "trades": 62,
+        "wins": 39,
+        "losses": 23,
+        "wr_pct": 62.9,
+        "pf": 0.79,
+        "net_pnl": -462.17,
+        "max_dd_pct": 6.12,
+        "biggest_sl": -99.92
+      },
+      "out_of_sample": {
+        "trades": 40,
+        "wins": 26,
+        "losses": 14,
+        "wr_pct": 65.0,
+        "pf": 0.87,
+        "net_pnl": -174.89,
+        "max_dd_pct": 4.49,
+        "biggest_sl": -97.75
+      }
+    },
+    {
+      "id": "CONNORS_XAU_Iter1_85_15",
+      "strategy": "CONNORS_1M_MICRO_DIP_SNIPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 3254.0,
+      "cfg": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 20.0,
+        "min_1h_vol_mult": 0.9,
+        "max_sp_atr": 0.25,
+        "utc_hours": [
+          7,
+          20
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 1717,
+        "wins": 1183,
+        "losses": 531,
+        "wr_pct": 68.9,
+        "pf": 1.21,
+        "net_pnl": 10021.01,
+        "max_dd_pct": 11.49,
+        "biggest_sl": -99.99,
+        "engine_net_profit": 10021.01,
+        "engine_max_dd_pct": 11.77
+      },
+      "in_sample": {
+        "trades": 1071,
+        "wins": 734,
+        "losses": 334,
+        "wr_pct": 68.5,
+        "pf": 1.2,
+        "net_pnl": 6029.03,
+        "max_dd_pct": 11.49,
+        "biggest_sl": -99.99
+      },
+      "out_of_sample": {
+        "trades": 646,
+        "wins": 449,
+        "losses": 197,
+        "wr_pct": 69.5,
+        "pf": 1.22,
+        "net_pnl": 3991.98,
+        "max_dd_pct": 6.01,
+        "biggest_sl": -99.99
+      }
+    },
+    {
+      "id": "CONNORS_XAU_Iter2_Strict_100_0",
+      "strategy": "CONNORS_1M_MICRO_DIP_SNIPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 2204.9,
+      "cfg": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 22.0,
+        "min_1h_vol_mult": 1.0,
+        "max_sp_atr": 0.22,
+        "utc_hours": [
+          8,
+          19
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 1028,
+        "wins": 732,
+        "losses": 294,
+        "wr_pct": 71.2,
+        "pf": 1.26,
+        "net_pnl": 6377.71,
+        "max_dd_pct": 5.86,
+        "biggest_sl": -99.97,
+        "engine_net_profit": 6377.73,
+        "engine_max_dd_pct": 6.38
+      },
+      "in_sample": {
+        "trades": 649,
+        "wins": 467,
+        "losses": 180,
+        "wr_pct": 72.0,
+        "pf": 1.35,
+        "net_pnl": 5068.85,
+        "max_dd_pct": 5.86,
+        "biggest_sl": -99.97
+      },
+      "out_of_sample": {
+        "trades": 379,
+        "wins": 265,
+        "losses": 114,
+        "wr_pct": 69.9,
+        "pf": 1.13,
+        "net_pnl": 1308.86,
+        "max_dd_pct": 4.59,
+        "biggest_sl": -99.95
+      }
+    },
+    {
+      "id": "CONNORS_XAU_Iter2_80_20_TP090",
+      "strategy": "CONNORS_1M_MICRO_DIP_SNIPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 2187.0,
+      "cfg": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.9,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 80.0,
+        "tp2_booking_pct": 20.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 22.0,
+        "min_1h_vol_mult": 1.0,
+        "max_sp_atr": 0.22,
+        "utc_hours": [
+          8,
+          19
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 1016,
+        "wins": 697,
+        "losses": 317,
+        "wr_pct": 68.6,
+        "pf": 1.27,
+        "net_pnl": 7077.93,
+        "max_dd_pct": 5.67,
+        "biggest_sl": -99.97,
+        "engine_net_profit": 7078.07,
+        "engine_max_dd_pct": 6.21
+      },
+      "in_sample": {
+        "trades": 643,
+        "wins": 444,
+        "losses": 197,
+        "wr_pct": 69.1,
+        "pf": 1.34,
+        "net_pnl": 5443.21,
+        "max_dd_pct": 5.67,
+        "biggest_sl": -99.97
+      },
+      "out_of_sample": {
+        "trades": 373,
+        "wins": 253,
+        "losses": 120,
+        "wr_pct": 67.8,
+        "pf": 1.16,
+        "net_pnl": 1634.72,
+        "max_dd_pct": 5.07,
+        "biggest_sl": -99.95
+      }
+    },
+    {
+      "id": "VWAP_XAU_Iter1_85_15",
+      "strategy": "QUANT_1M_VWAP_ZSCORE_SNAPBACK",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 2552.9,
+      "cfg": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 20.0,
+        "min_1h_vol_mult": 0.9,
+        "max_sp_atr": 0.25,
+        "utc_hours": [
+          7,
+          20
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 1195,
+        "wins": 757,
+        "losses": 438,
+        "wr_pct": 63.3,
+        "pf": 0.89,
+        "net_pnl": -4145.23,
+        "max_dd_pct": 52.99,
+        "biggest_sl": -99.97,
+        "engine_net_profit": -4145.28,
+        "engine_max_dd_pct": 53.28
+      },
+      "in_sample": {
+        "trades": 694,
+        "wins": 453,
+        "losses": 241,
+        "wr_pct": 65.3,
+        "pf": 0.95,
+        "net_pnl": -1048.63,
+        "max_dd_pct": 27.7,
+        "biggest_sl": -99.97
+      },
+      "out_of_sample": {
+        "trades": 501,
+        "wins": 304,
+        "losses": 197,
+        "wr_pct": 60.7,
+        "pf": 0.79,
+        "net_pnl": -3096.6,
+        "max_dd_pct": 37.24,
+        "biggest_sl": -91.78
+      }
+    },
+    {
+      "id": "VWAP_XAU_Iter2_Strict_100_0",
+      "strategy": "QUANT_1M_VWAP_ZSCORE_SNAPBACK",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 1957.1,
+      "cfg": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 22.0,
+        "min_1h_vol_mult": 1.0,
+        "max_sp_atr": 0.22,
+        "utc_hours": [
+          8,
+          19
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 649,
+        "wins": 434,
+        "losses": 215,
+        "wr_pct": 66.9,
+        "pf": 0.92,
+        "net_pnl": -1637.06,
+        "max_dd_pct": 28.87,
+        "biggest_sl": -99.96,
+        "engine_net_profit": -1637.07,
+        "engine_max_dd_pct": 28.91
+      },
+      "in_sample": {
+        "trades": 360,
+        "wins": 250,
+        "losses": 110,
+        "wr_pct": 69.4,
+        "pf": 1.02,
+        "net_pnl": 228.98,
+        "max_dd_pct": 11.52,
+        "biggest_sl": -99.96
+      },
+      "out_of_sample": {
+        "trades": 289,
+        "wins": 184,
+        "losses": 105,
+        "wr_pct": 63.7,
+        "pf": 0.8,
+        "net_pnl": -1866.04,
+        "max_dd_pct": 23.57,
+        "biggest_sl": -99.93
+      }
+    },
+    {
+      "id": "IMPULSE_XAU_Iter1_85_15",
+      "strategy": "GOLD_1M_IMPULSE_PULLBACK_SNIPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 727.0,
+      "cfg": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 22.0,
+        "min_1h_vol_mult": 1.0,
+        "max_sp_atr": 0.22,
+        "utc_hours": [
+          8,
+          19
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 237,
+        "wins": 155,
+        "losses": 82,
+        "wr_pct": 65.4,
+        "pf": 0.88,
+        "net_pnl": -855.13,
+        "max_dd_pct": 19.0,
+        "biggest_sl": -98.69,
+        "engine_net_profit": -855.18,
+        "engine_max_dd_pct": 19.08
+      },
+      "in_sample": {
+        "trades": 158,
+        "wins": 97,
+        "losses": 61,
+        "wr_pct": 61.4,
+        "pf": 0.72,
+        "net_pnl": -1458.68,
+        "max_dd_pct": 19.0,
+        "biggest_sl": -98.69
+      },
+      "out_of_sample": {
+        "trades": 79,
+        "wins": 58,
+        "losses": 21,
+        "wr_pct": 73.4,
+        "pf": 1.34,
+        "net_pnl": 603.55,
+        "max_dd_pct": 4.81,
+        "biggest_sl": -89.46
+      }
+    },
+    {
+      "id": "IMPULSE_XAU_Iter2_100_0",
+      "strategy": "GOLD_1M_IMPULSE_PULLBACK_SNIPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 667.8,
+      "cfg": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.9,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 24.0,
+        "min_1h_vol_mult": 1.05,
+        "max_sp_atr": 0.2,
+        "utc_hours": [
+          8,
+          19
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 179,
+        "wins": 120,
+        "losses": 59,
+        "wr_pct": 67.0,
+        "pf": 0.97,
+        "net_pnl": -137.39,
+        "max_dd_pct": 11.77,
+        "biggest_sl": -99.02,
+        "engine_net_profit": -137.41,
+        "engine_max_dd_pct": 11.99
+      },
+      "in_sample": {
+        "trades": 129,
+        "wins": 84,
+        "losses": 45,
+        "wr_pct": 65.1,
+        "pf": 0.88,
+        "net_pnl": -475.54,
+        "max_dd_pct": 11.77,
+        "biggest_sl": -99.02
+      },
+      "out_of_sample": {
+        "trades": 50,
+        "wins": 36,
+        "losses": 14,
+        "wr_pct": 72.0,
+        "pf": 1.26,
+        "net_pnl": 338.15,
+        "max_dd_pct": 4.78,
+        "biggest_sl": -95.71
+      }
+    },
+    {
+      "id": "SQUEEZE_BTC_Iter1_85_15",
+      "strategy": "QUANT_1M_SQUEEZE_EXPLOSION",
+      "symbol": "BTC/USD",
+      "elapsed_sec": 1029.9,
+      "cfg": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 22.0,
+        "min_1h_vol_mult": 1.0,
+        "max_sp_atr": 0.22,
+        "utc_hours": [
+          12,
+          20
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 113,
+        "wins": 63,
+        "losses": 50,
+        "wr_pct": 55.8,
+        "pf": 0.58,
+        "net_pnl": -1919.84,
+        "max_dd_pct": 20.22,
+        "biggest_sl": -99.88,
+        "engine_net_profit": -1919.83,
+        "engine_max_dd_pct": 20.33
+      },
+      "in_sample": {
+        "trades": 71,
+        "wins": 40,
+        "losses": 31,
+        "wr_pct": 56.3,
+        "pf": 0.63,
+        "net_pnl": -1093.33,
+        "max_dd_pct": 12.42,
+        "biggest_sl": -99.88
+      },
+      "out_of_sample": {
+        "trades": 42,
+        "wins": 23,
+        "losses": 19,
+        "wr_pct": 54.8,
+        "pf": 0.49,
+        "net_pnl": -826.51,
+        "max_dd_pct": 10.09,
+        "biggest_sl": -89.52
+      }
+    },
+    {
+      "id": "SQUEEZE_BTC_Iter2_100_0",
+      "strategy": "QUANT_1M_SQUEEZE_EXPLOSION",
+      "symbol": "BTC/USD",
+      "elapsed_sec": 1008.3,
+      "cfg": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.9,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 24.0,
+        "min_1h_vol_mult": 1.05,
+        "max_sp_atr": 0.2,
+        "utc_hours": [
+          12,
+          20
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 78,
+        "wins": 47,
+        "losses": 31,
+        "wr_pct": 60.3,
+        "pf": 0.73,
+        "net_pnl": -809.7,
+        "max_dd_pct": 9.07,
+        "biggest_sl": -99.59,
+        "engine_net_profit": -809.7,
+        "engine_max_dd_pct": 9.29
+      },
+      "in_sample": {
+        "trades": 50,
+        "wins": 30,
+        "losses": 20,
+        "wr_pct": 60.0,
+        "pf": 0.72,
+        "net_pnl": -533.05,
+        "max_dd_pct": 6.33,
+        "biggest_sl": -99.59
+      },
+      "out_of_sample": {
+        "trades": 28,
+        "wins": 17,
+        "losses": 11,
+        "wr_pct": 60.7,
+        "pf": 0.73,
+        "net_pnl": -276.65,
+        "max_dd_pct": 5.26,
+        "biggest_sl": -95.6
+      }
+    },
+    {
+      "id": "CONNORS_Iter3_SL1.5_TP0.90_80_20",
+      "strategy": "CONNORS_1M_MICRO_DIP_SNIPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 2002.8,
+      "cfg": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.9,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 80.0,
+        "tp2_booking_pct": 20.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 22.0,
+        "min_1h_vol_mult": 1.0,
+        "max_sp_atr": 0.22,
+        "utc_hours": [
+          8,
+          19
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 1018,
+        "wins": 666,
+        "losses": 350,
+        "wr_pct": 65.4,
+        "pf": 1.23,
+        "net_pnl": 7245.1,
+        "max_dd_pct": 8.49,
+        "biggest_sl": -99.99,
+        "engine_net_profit": 7245.08,
+        "engine_max_dd_pct": 8.88
+      },
+      "in_sample": {
+        "trades": 640,
+        "wins": 421,
+        "losses": 217,
+        "wr_pct": 65.8,
+        "pf": 1.27,
+        "net_pnl": 5269.63,
+        "max_dd_pct": 7.44,
+        "biggest_sl": -99.98
+      },
+      "out_of_sample": {
+        "trades": 378,
+        "wins": 245,
+        "losses": 133,
+        "wr_pct": 64.8,
+        "pf": 1.16,
+        "net_pnl": 1975.47,
+        "max_dd_pct": 8.49,
+        "biggest_sl": -99.99
+      }
+    },
+    {
+      "id": "CONNORS_Iter3_SL1.5_TP0.85_85_15_Strict",
+      "strategy": "CONNORS_1M_MICRO_DIP_SNIPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 1714.2,
+      "cfg": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.85,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 24.0,
+        "min_1h_vol_mult": 1.05,
+        "max_sp_atr": 0.18,
+        "utc_hours": [
+          8,
+          18
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 705,
+        "wins": 477,
+        "losses": 226,
+        "wr_pct": 67.7,
+        "pf": 1.29,
+        "net_pnl": 5944.54,
+        "max_dd_pct": 6.27,
+        "biggest_sl": -99.99,
+        "engine_net_profit": 5944.53,
+        "engine_max_dd_pct": 6.44
+      },
+      "in_sample": {
+        "trades": 455,
+        "wins": 309,
+        "losses": 144,
+        "wr_pct": 67.9,
+        "pf": 1.33,
+        "net_pnl": 4307.23,
+        "max_dd_pct": 4.84,
+        "biggest_sl": -99.98
+      },
+      "out_of_sample": {
+        "trades": 250,
+        "wins": 168,
+        "losses": 82,
+        "wr_pct": 67.2,
+        "pf": 1.22,
+        "net_pnl": 1637.31,
+        "max_dd_pct": 6.27,
+        "biggest_sl": -99.99
+      }
+    },
+    {
+      "id": "CONNORS_Iter3_SL1.8_TP1.00_75_25",
+      "strategy": "CONNORS_1M_MICRO_DIP_SNIPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 1982.4,
+      "cfg": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 1.0,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 75.0,
+        "tp2_booking_pct": 25.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 22.0,
+        "min_1h_vol_mult": 1.0,
+        "max_sp_atr": 0.2,
+        "utc_hours": [
+          8,
+          19
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 988,
+        "wins": 660,
+        "losses": 327,
+        "wr_pct": 66.8,
+        "pf": 1.29,
+        "net_pnl": 7706.13,
+        "max_dd_pct": 5.71,
+        "biggest_sl": -99.97,
+        "engine_net_profit": 7706.17,
+        "engine_max_dd_pct": 6.26
+      },
+      "in_sample": {
+        "trades": 624,
+        "wins": 422,
+        "losses": 201,
+        "wr_pct": 67.6,
+        "pf": 1.37,
+        "net_pnl": 6012.73,
+        "max_dd_pct": 5.71,
+        "biggest_sl": -99.97
+      },
+      "out_of_sample": {
+        "trades": 364,
+        "wins": 238,
+        "losses": 126,
+        "wr_pct": 65.4,
+        "pf": 1.16,
+        "net_pnl": 1693.4,
+        "max_dd_pct": 4.44,
+        "biggest_sl": -99.95
+      }
+    },
+    {
+      "id": "CONNORS_Iter3_SL1.6_TP0.85_85_15_NY",
+      "strategy": "CONNORS_1M_MICRO_DIP_SNIPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 1752.9,
+      "cfg": {
+        "sl_atr_mult": 1.6,
+        "tp1_atr_mult": 0.85,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 22.0,
+        "min_1h_vol_mult": 1.0,
+        "max_sp_atr": 0.2,
+        "utc_hours": [
+          12,
+          19
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 835,
+        "wins": 559,
+        "losses": 275,
+        "wr_pct": 66.9,
+        "pf": 1.17,
+        "net_pnl": 4140.01,
+        "max_dd_pct": 8.72,
+        "biggest_sl": -99.98,
+        "engine_net_profit": 4140.01,
+        "engine_max_dd_pct": 9.15
+      },
+      "in_sample": {
+        "trades": 506,
+        "wins": 338,
+        "losses": 167,
+        "wr_pct": 66.8,
+        "pf": 1.18,
+        "net_pnl": 2691.86,
+        "max_dd_pct": 6.92,
+        "biggest_sl": -99.95
+      },
+      "out_of_sample": {
+        "trades": 329,
+        "wins": 221,
+        "losses": 108,
+        "wr_pct": 67.2,
+        "pf": 1.15,
+        "net_pnl": 1448.15,
+        "max_dd_pct": 8.72,
+        "biggest_sl": -99.98
+      }
+    },
+    {
+      "id": "PATS_Iter3_SL1.5_TP0.85_80_20",
+      "strategy": "BOOK_1M_PATS_H2L2_SCALPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 1123.3,
+      "cfg": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.85,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 80.0,
+        "tp2_booking_pct": 20.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true,
+        "pats_vol_regime_mult": 1.05,
+        "pats_min_15m_adx": 24.0,
+        "max_hold_bars": 35
+      },
+      "gate": {
+        "max_sp_atr": 0.18
+      },
+      "passed": false,
+      "overall": {
+        "trades": 785,
+        "wins": 503,
+        "losses": 282,
+        "wr_pct": 64.1,
+        "pf": 1.01,
+        "net_pnl": 275.8,
+        "max_dd_pct": 18.52,
+        "biggest_sl": -100.0,
+        "engine_net_profit": 275.93,
+        "engine_max_dd_pct": 18.88
+      },
+      "in_sample": {
+        "trades": 589,
+        "wins": 380,
+        "losses": 209,
+        "wr_pct": 64.5,
+        "pf": 1.02,
+        "net_pnl": 490.94,
+        "max_dd_pct": 17.28,
+        "biggest_sl": -99.99
+      },
+      "out_of_sample": {
+        "trades": 196,
+        "wins": 123,
+        "losses": 73,
+        "wr_pct": 62.8,
+        "pf": 0.97,
+        "net_pnl": -215.14,
+        "max_dd_pct": 10.73,
+        "biggest_sl": -100.0
+      }
+    },
+    {
+      "id": "PATS_Iter3_SL1.8_TP0.95_75_25",
+      "strategy": "BOOK_1M_PATS_H2L2_SCALPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 1119.3,
+      "cfg": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.95,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 75.0,
+        "tp2_booking_pct": 25.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true,
+        "pats_vol_regime_mult": 1.05,
+        "pats_min_15m_adx": 24.0,
+        "max_hold_bars": 40
+      },
+      "gate": {
+        "max_sp_atr": 0.18
+      },
+      "passed": false,
+      "overall": {
+        "trades": 701,
+        "wins": 449,
+        "losses": 252,
+        "wr_pct": 64.1,
+        "pf": 0.95,
+        "net_pnl": -1035.61,
+        "max_dd_pct": 22.29,
+        "biggest_sl": -99.9,
+        "engine_net_profit": -1035.66,
+        "engine_max_dd_pct": 22.8
+      },
+      "in_sample": {
+        "trades": 519,
+        "wins": 330,
+        "losses": 189,
+        "wr_pct": 63.6,
+        "pf": 0.93,
+        "net_pnl": -1081.61,
+        "max_dd_pct": 22.29,
+        "biggest_sl": -99.9
+      },
+      "out_of_sample": {
+        "trades": 182,
+        "wins": 119,
+        "losses": 63,
+        "wr_pct": 65.4,
+        "pf": 1.01,
+        "net_pnl": 46.0,
+        "max_dd_pct": 9.82,
+        "biggest_sl": -91.04
+      }
+    },
+    {
+      "id": "IMPULSE_Iter3_SL1.5_TP0.85_80_20",
+      "strategy": "GOLD_1M_IMPULSE_PULLBACK_SNIPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 776.9,
+      "cfg": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.85,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 80.0,
+        "tp2_booking_pct": 20.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 24.0,
+        "min_1h_vol_mult": 1.05,
+        "max_sp_atr": 0.18,
+        "utc_hours": [
+          12,
+          19
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 127,
+        "wins": 84,
+        "losses": 43,
+        "wr_pct": 66.1,
+        "pf": 1.05,
+        "net_pnl": 203.7,
+        "max_dd_pct": 10.44,
+        "biggest_sl": -98.94,
+        "engine_net_profit": 203.67,
+        "engine_max_dd_pct": 10.55
+      },
+      "in_sample": {
+        "trades": 87,
+        "wins": 54,
+        "losses": 33,
+        "wr_pct": 62.1,
+        "pf": 0.87,
+        "net_pnl": -394.15,
+        "max_dd_pct": 10.44,
+        "biggest_sl": -98.6
+      },
+      "out_of_sample": {
+        "trades": 40,
+        "wins": 30,
+        "losses": 10,
+        "wr_pct": 75.0,
+        "pf": 1.63,
+        "net_pnl": 597.85,
+        "max_dd_pct": 2.22,
+        "biggest_sl": -98.94
+      }
+    },
+    {
+      "id": "IMPULSE_Iter3_SL1.8_TP1.00_75_25",
+      "strategy": "GOLD_1M_IMPULSE_PULLBACK_SNIPER",
+      "symbol": "XAU/USD",
+      "elapsed_sec": 885.9,
+      "cfg": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 1.0,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 75.0,
+        "tp2_booking_pct": 25.0,
+        "tp3_booking_pct": 0.0,
+        "pats_vol_regime_enabled": true
+      },
+      "gate": {
+        "min_15m_adx": 24.0,
+        "min_1h_vol_mult": 1.05,
+        "max_sp_atr": 0.18,
+        "utc_hours": [
+          8,
+          19
+        ]
+      },
+      "passed": false,
+      "overall": {
+        "trades": 177,
+        "wins": 117,
+        "losses": 60,
+        "wr_pct": 66.1,
+        "pf": 1.05,
+        "net_pnl": 251.6,
+        "max_dd_pct": 12.68,
+        "biggest_sl": -99.33,
+        "engine_net_profit": 251.6,
+        "engine_max_dd_pct": 12.77
+      },
+      "in_sample": {
+        "trades": 127,
+        "wins": 81,
+        "losses": 46,
+        "wr_pct": 63.8,
+        "pf": 0.92,
+        "net_pnl": -312.19,
+        "max_dd_pct": 12.68,
+        "biggest_sl": -99.02
+      },
+      "out_of_sample": {
+        "trades": 50,
+        "wins": 36,
+        "losses": 14,
+        "wr_pct": 72.0,
+        "pf": 1.43,
+        "net_pnl": 563.79,
+        "max_dd_pct": 4.34,
+        "biggest_sl": -99.33
+      }
+    }
+  ]
+}

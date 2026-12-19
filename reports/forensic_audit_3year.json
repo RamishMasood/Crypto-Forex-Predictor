@@ -1,0 +1,797 @@
+{
+  "ORB_5M_XAU::S2_STD_FRICTION": {
+    "slices": {
+      "Year 1": {
+        "trades": 29,
+        "wr_pct": 65.5,
+        "pf": 0.58,
+        "avg_usd": -14.29,
+        "net_pnl": -414.53,
+        "max_dd_pct": 4.87,
+        "green_months": 5,
+        "total_months": 12,
+        "worst_month": -196.69,
+        "max_losing_month_streak": 4
+      },
+      "Year 2": {
+        "trades": 63,
+        "wr_pct": 69.8,
+        "pf": 0.76,
+        "avg_usd": -6.47,
+        "net_pnl": -407.74,
+        "max_dd_pct": 6.85,
+        "green_months": 6,
+        "total_months": 12,
+        "worst_month": -311.38,
+        "max_losing_month_streak": 3
+      },
+      "Year 3": {
+        "trades": 46,
+        "wr_pct": 82.6,
+        "pf": 2.1,
+        "avg_usd": 15.13,
+        "net_pnl": 695.99,
+        "max_dd_pct": 1.8,
+        "green_months": 11,
+        "total_months": 13,
+        "worst_month": -153.16,
+        "max_losing_month_streak": 1
+      },
+      "Combined 3Y": {
+        "trades": 138,
+        "wr_pct": 73.2,
+        "pf": 0.96,
+        "avg_usd": -0.92,
+        "net_pnl": -126.28,
+        "max_dd_pct": 10.05,
+        "green_months": 22,
+        "total_months": 36,
+        "worst_month": -351.23,
+        "max_losing_month_streak": 4
+      }
+    },
+    "engine_dd_pct": 10.25
+  },
+  "ORB_5M_XAU::S1_BASELINE": {
+    "slices": {
+      "Year 1": {
+        "trades": 32,
+        "wr_pct": 62.5,
+        "pf": 0.72,
+        "avg_usd": -10.4,
+        "net_pnl": -332.89,
+        "max_dd_pct": 3.67,
+        "green_months": 5,
+        "total_months": 13,
+        "worst_month": -197.53,
+        "max_losing_month_streak": 3
+      },
+      "Year 2": {
+        "trades": 63,
+        "wr_pct": 69.8,
+        "pf": 1.13,
+        "avg_usd": 3.69,
+        "net_pnl": 232.26,
+        "max_dd_pct": 5.35,
+        "green_months": 7,
+        "total_months": 12,
+        "worst_month": -249.36,
+        "max_losing_month_streak": 3
+      },
+      "Year 3": {
+        "trades": 50,
+        "wr_pct": 82.0,
+        "pf": 2.29,
+        "avg_usd": 19.25,
+        "net_pnl": 962.58,
+        "max_dd_pct": 1.88,
+        "green_months": 12,
+        "total_months": 13,
+        "worst_month": -146.7,
+        "max_losing_month_streak": 1
+      },
+      "Combined 3Y": {
+        "trades": 145,
+        "wr_pct": 72.4,
+        "pf": 1.24,
+        "avg_usd": 5.94,
+        "net_pnl": 861.95,
+        "max_dd_pct": 5.53,
+        "green_months": 24,
+        "total_months": 37,
+        "worst_month": -298.16,
+        "max_losing_month_streak": 3
+      }
+    },
+    "engine_dd_pct": 5.58
+  },
+  "TOM_HOUGAARD_30M::S1_BASELINE": {
+    "slices": {
+      "Year 1": {
+        "trades": 53,
+        "wr_pct": 81.1,
+        "pf": 1.3,
+        "avg_usd": 5.49,
+        "net_pnl": 291.08,
+        "max_dd_pct": 3.64,
+        "green_months": 9,
+        "total_months": 13,
+        "worst_month": -178.74,
+        "max_losing_month_streak": 2
+      },
+      "Year 2": {
+        "trades": 48,
+        "wr_pct": 77.1,
+        "pf": 1.3,
+        "avg_usd": 5.9,
+        "net_pnl": 283.0,
+        "max_dd_pct": 2.28,
+        "green_months": 7,
+        "total_months": 13,
+        "worst_month": -98.27,
+        "max_losing_month_streak": 3
+      },
+      "Year 3": {
+        "trades": 68,
+        "wr_pct": 80.9,
+        "pf": 1.64,
+        "avg_usd": 11.53,
+        "net_pnl": 783.89,
+        "max_dd_pct": 2.7,
+        "green_months": 9,
+        "total_months": 13,
+        "worst_month": -135.96,
+        "max_losing_month_streak": 2
+      },
+      "Combined 3Y": {
+        "trades": 169,
+        "wr_pct": 79.9,
+        "pf": 1.43,
+        "avg_usd": 8.04,
+        "net_pnl": 1357.97,
+        "max_dd_pct": 3.85,
+        "green_months": 24,
+        "total_months": 37,
+        "worst_month": -178.74,
+        "max_losing_month_streak": 3
+      }
+    },
+    "engine_dd_pct": 3.94
+  },
+  "TOM_HOUGAARD_30M::S2_STD_FRICTION": {
+    "slices": {
+      "Year 1": {
+        "trades": 53,
+        "wr_pct": 79.2,
+        "pf": 0.95,
+        "avg_usd": -1.09,
+        "net_pnl": -57.52,
+        "max_dd_pct": 3.9,
+        "green_months": 7,
+        "total_months": 13,
+        "worst_month": -182.75,
+        "max_losing_month_streak": 3
+      },
+      "Year 2": {
+        "trades": 48,
+        "wr_pct": 75.0,
+        "pf": 0.96,
+        "avg_usd": -0.87,
+        "net_pnl": -41.64,
+        "max_dd_pct": 3.59,
+        "green_months": 7,
+        "total_months": 13,
+        "worst_month": -164.2,
+        "max_losing_month_streak": 3
+      },
+      "Year 3": {
+        "trades": 68,
+        "wr_pct": 80.9,
+        "pf": 1.49,
+        "avg_usd": 8.67,
+        "net_pnl": 589.42,
+        "max_dd_pct": 3.13,
+        "green_months": 8,
+        "total_months": 13,
+        "worst_month": -146.46,
+        "max_losing_month_streak": 2
+      },
+      "Combined 3Y": {
+        "trades": 169,
+        "wr_pct": 78.7,
+        "pf": 1.15,
+        "avg_usd": 2.9,
+        "net_pnl": 490.26,
+        "max_dd_pct": 5.61,
+        "green_months": 21,
+        "total_months": 37,
+        "worst_month": -182.75,
+        "max_losing_month_streak": 4
+      }
+    },
+    "engine_dd_pct": 5.79
+  },
+  "ORB_5M_XAU::S3_RAW_FRICTION": {
+    "slices": {
+      "Year 1": {
+        "trades": 33,
+        "wr_pct": 63.6,
+        "pf": 0.56,
+        "avg_usd": -15.82,
+        "net_pnl": -522.0,
+        "max_dd_pct": 5.48,
+        "green_months": 4,
+        "total_months": 13,
+        "worst_month": -202.32,
+        "max_losing_month_streak": 3
+      },
+      "Year 2": {
+        "trades": 63,
+        "wr_pct": 69.8,
+        "pf": 0.85,
+        "avg_usd": -4.18,
+        "net_pnl": -263.24,
+        "max_dd_pct": 6.38,
+        "green_months": 6,
+        "total_months": 12,
+        "worst_month": -303.03,
+        "max_losing_month_streak": 3
+      },
+      "Year 3": {
+        "trades": 50,
+        "wr_pct": 82.0,
+        "pf": 2.03,
+        "avg_usd": 15.46,
+        "net_pnl": 773.01,
+        "max_dd_pct": 1.97,
+        "green_months": 11,
+        "total_months": 13,
+        "worst_month": -151.97,
+        "max_losing_month_streak": 1
+      },
+      "Combined 3Y": {
+        "trades": 146,
+        "wr_pct": 72.6,
+        "pf": 1.0,
+        "avg_usd": -0.08,
+        "net_pnl": -12.23,
+        "max_dd_pct": 9.31,
+        "green_months": 21,
+        "total_months": 37,
+        "worst_month": -341.57,
+        "max_losing_month_streak": 4
+      }
+    },
+    "engine_dd_pct": 9.45
+  },
+  "TOM_HOUGAARD_30M::S3_RAW_FRICTION": {
+    "slices": {
+      "Year 1": {
+        "trades": 53,
+        "wr_pct": 81.1,
+        "pf": 1.13,
+        "avg_usd": 2.46,
+        "net_pnl": 130.26,
+        "max_dd_pct": 3.87,
+        "green_months": 9,
+        "total_months": 13,
+        "worst_month": -182.59,
+        "max_losing_month_streak": 2
+      },
+      "Year 2": {
+        "trades": 48,
+        "wr_pct": 77.1,
+        "pf": 1.13,
+        "avg_usd": 2.54,
+        "net_pnl": 121.81,
+        "max_dd_pct": 2.39,
+        "green_months": 7,
+        "total_months": 13,
+        "worst_month": -110.77,
+        "max_losing_month_streak": 3
+      },
+      "Year 3": {
+        "trades": 68,
+        "wr_pct": 80.9,
+        "pf": 1.43,
+        "avg_usd": 7.75,
+        "net_pnl": 526.95,
+        "max_dd_pct": 3.15,
+        "green_months": 8,
+        "total_months": 13,
+        "worst_month": -141.75,
+        "max_losing_month_streak": 2
+      },
+      "Combined 3Y": {
+        "trades": 169,
+        "wr_pct": 79.9,
+        "pf": 1.25,
+        "avg_usd": 4.61,
+        "net_pnl": 779.02,
+        "max_dd_pct": 4.38,
+        "green_months": 23,
+        "total_months": 37,
+        "worst_month": -182.59,
+        "max_losing_month_streak": 4
+      }
+    },
+    "engine_dd_pct": 4.54
+  },
+  "CONNORS_1M_XAU::S1_BASELINE": {
+    "slices": {
+      "Year 1": {
+        "trades": 570,
+        "wr_pct": 60.0,
+        "pf": 0.81,
+        "avg_usd": -6.94,
+        "net_pnl": -3956.58,
+        "max_dd_pct": 41.82,
+        "green_months": 4,
+        "total_months": 13,
+        "worst_month": -851.12,
+        "max_losing_month_streak": 4
+      },
+      "Year 2": {
+        "trades": 683,
+        "wr_pct": 58.0,
+        "pf": 0.77,
+        "avg_usd": -8.5,
+        "net_pnl": -5807.53,
+        "max_dd_pct": 61.41,
+        "green_months": 2,
+        "total_months": 13,
+        "worst_month": -992.23,
+        "max_losing_month_streak": 6
+      },
+      "Year 3": {
+        "trades": 781,
+        "wr_pct": 62.5,
+        "pf": 0.98,
+        "avg_usd": -0.67,
+        "net_pnl": -526.84,
+        "max_dd_pct": 22.24,
+        "green_months": 6,
+        "total_months": 13,
+        "worst_month": -877.24,
+        "max_losing_month_streak": 3
+      },
+      "Combined 3Y": {
+        "trades": 2034,
+        "wr_pct": 60.3,
+        "pf": 0.85,
+        "avg_usd": -5.06,
+        "net_pnl": -10290.95,
+        "max_dd_pct": 117.39,
+        "green_months": 12,
+        "total_months": 37,
+        "worst_month": -992.23,
+        "max_losing_month_streak": 7
+      }
+    },
+    "engine_dd_pct": 117.47
+  },
+  "PORT_CONNORS_ORB_TOM::S1_BASELINE": {
+    "slices": {
+      "Year 1": {
+        "trades": 625,
+        "wr_pct": 61.0,
+        "pf": 0.77,
+        "avg_usd": -8.15,
+        "net_pnl": -5095.59,
+        "max_dd_pct": 52.4,
+        "green_months": 3,
+        "total_months": 13,
+        "worst_month": -948.19,
+        "max_losing_month_streak": 6
+      },
+      "Year 2": {
+        "trades": 730,
+        "wr_pct": 61.5,
+        "pf": 0.82,
+        "avg_usd": -6.25,
+        "net_pnl": -4558.92,
+        "max_dd_pct": 53.89,
+        "green_months": 3,
+        "total_months": 13,
+        "worst_month": -960.47,
+        "max_losing_month_streak": 6
+      },
+      "Year 3": {
+        "trades": 614,
+        "wr_pct": 66.4,
+        "pf": 1.01,
+        "avg_usd": 0.42,
+        "net_pnl": 258.29,
+        "max_dd_pct": 14.0,
+        "green_months": 7,
+        "total_months": 13,
+        "worst_month": -564.98,
+        "max_losing_month_streak": 3
+      },
+      "Combined 3Y": {
+        "trades": 1969,
+        "wr_pct": 62.9,
+        "pf": 0.86,
+        "avg_usd": -4.77,
+        "net_pnl": -9396.22,
+        "max_dd_pct": 104.21,
+        "green_months": 12,
+        "total_months": 37,
+        "worst_month": -960.47,
+        "max_losing_month_streak": 9
+      }
+    },
+    "engine_dd_pct": 104.84
+  },
+  "CONNORS_1M_XAU::S2_STD_FRICTION": {
+    "slices": {
+      "Year 1": {
+        "trades": 317,
+        "wr_pct": 56.2,
+        "pf": 0.54,
+        "avg_usd": -17.48,
+        "net_pnl": -5540.57,
+        "max_dd_pct": 55.66,
+        "green_months": 2,
+        "total_months": 13,
+        "worst_month": -817.2,
+        "max_losing_month_streak": 10
+      },
+      "Year 2": {
+        "trades": 633,
+        "wr_pct": 59.1,
+        "pf": 0.61,
+        "avg_usd": -13.57,
+        "net_pnl": -8587.67,
+        "max_dd_pct": 91.74,
+        "green_months": 2,
+        "total_months": 13,
+        "worst_month": -1756.88,
+        "max_losing_month_streak": 11
+      },
+      "Year 3": {
+        "trades": 483,
+        "wr_pct": 61.5,
+        "pf": 0.82,
+        "avg_usd": -5.65,
+        "net_pnl": -2730.72,
+        "max_dd_pct": 31.9,
+        "green_months": 3,
+        "total_months": 11,
+        "worst_month": -1172.97,
+        "max_losing_month_streak": 6
+      },
+      "Combined 3Y": {
+        "trades": 1433,
+        "wr_pct": 59.2,
+        "pf": 0.66,
+        "avg_usd": -11.76,
+        "net_pnl": -16858.96,
+        "max_dd_pct": 171.5,
+        "green_months": 6,
+        "total_months": 35,
+        "worst_month": -1756.88,
+        "max_losing_month_streak": 20
+      }
+    },
+    "engine_dd_pct": 171.84
+  },
+  "PORT_CONNORS_TOM::S1_BASELINE": {
+    "slices": {
+      "Year 1": {
+        "trades": 597,
+        "wr_pct": 59.6,
+        "pf": 0.75,
+        "avg_usd": -9.43,
+        "net_pnl": -5629.81,
+        "max_dd_pct": 57.02,
+        "green_months": 2,
+        "total_months": 13,
+        "worst_month": -1108.19,
+        "max_losing_month_streak": 6
+      },
+      "Year 2": {
+        "trades": 820,
+        "wr_pct": 57.4,
+        "pf": 0.71,
+        "avg_usd": -10.95,
+        "net_pnl": -8981.33,
+        "max_dd_pct": 95.89,
+        "green_months": 2,
+        "total_months": 13,
+        "worst_month": -1407.53,
+        "max_losing_month_streak": 10
+      },
+      "Year 3": {
+        "trades": 912,
+        "wr_pct": 62.4,
+        "pf": 0.88,
+        "avg_usd": -3.99,
+        "net_pnl": -3641.67,
+        "max_dd_pct": 42.13,
+        "green_months": 6,
+        "total_months": 13,
+        "worst_month": -1300.31,
+        "max_losing_month_streak": 3
+      },
+      "Combined 3Y": {
+        "trades": 2329,
+        "wr_pct": 59.9,
+        "pf": 0.78,
+        "avg_usd": -7.84,
+        "net_pnl": -18252.81,
+        "max_dd_pct": 185.82,
+        "green_months": 8,
+        "total_months": 37,
+        "worst_month": -1407.53,
+        "max_losing_month_streak": 16
+      }
+    },
+    "engine_dd_pct": 185.96
+  },
+  "CONNORS_1M_XAU::S3_RAW_FRICTION": {
+    "slices": {
+      "Year 1": {
+        "trades": 702,
+        "wr_pct": 57.5,
+        "pf": 0.49,
+        "avg_usd": -19.89,
+        "net_pnl": -13961.51,
+        "max_dd_pct": 139.54,
+        "green_months": 0,
+        "total_months": 13,
+        "worst_month": -1897.02,
+        "max_losing_month_streak": 13
+      },
+      "Year 2": {
+        "trades": 1126,
+        "wr_pct": 61.0,
+        "pf": 0.64,
+        "avg_usd": -12.35,
+        "net_pnl": -13910.61,
+        "max_dd_pct": 143.67,
+        "green_months": 2,
+        "total_months": 13,
+        "worst_month": -2017.05,
+        "max_losing_month_streak": 11
+      },
+      "Year 3": {
+        "trades": 932,
+        "wr_pct": 63.3,
+        "pf": 0.91,
+        "avg_usd": -2.77,
+        "net_pnl": -2583.39,
+        "max_dd_pct": 32.22,
+        "green_months": 5,
+        "total_months": 13,
+        "worst_month": -1160.23,
+        "max_losing_month_streak": 4
+      },
+      "Combined 3Y": {
+        "trades": 2760,
+        "wr_pct": 60.9,
+        "pf": 0.68,
+        "avg_usd": -11.03,
+        "net_pnl": -30455.51,
+        "max_dd_pct": 308.87,
+        "green_months": 6,
+        "total_months": 37,
+        "worst_month": -2017.05,
+        "max_losing_month_streak": 23
+      }
+    },
+    "engine_dd_pct": 309.1
+  },
+  "PORT_CONNORS_TOM::S2_STD_FRICTION": {
+    "slices": {
+      "Year 1": {
+        "trades": 355,
+        "wr_pct": 59.2,
+        "pf": 0.55,
+        "avg_usd": -15.94,
+        "net_pnl": -5657.99,
+        "max_dd_pct": 57.01,
+        "green_months": 2,
+        "total_months": 13,
+        "worst_month": -792.79,
+        "max_losing_month_streak": 10
+      },
+      "Year 2": {
+        "trades": 668,
+        "wr_pct": 60.8,
+        "pf": 0.64,
+        "avg_usd": -12.02,
+        "net_pnl": -8031.27,
+        "max_dd_pct": 84.94,
+        "green_months": 2,
+        "total_months": 13,
+        "worst_month": -1549.99,
+        "max_losing_month_streak": 10
+      },
+      "Year 3": {
+        "trades": 523,
+        "wr_pct": 64.8,
+        "pf": 0.89,
+        "avg_usd": -3.14,
+        "net_pnl": -1639.84,
+        "max_dd_pct": 24.53,
+        "green_months": 6,
+        "total_months": 13,
+        "worst_month": -1266.87,
+        "max_losing_month_streak": 6
+      },
+      "Combined 3Y": {
+        "trades": 1546,
+        "wr_pct": 61.8,
+        "pf": 0.69,
+        "avg_usd": -9.92,
+        "net_pnl": -15329.1,
+        "max_dd_pct": 157.22,
+        "green_months": 8,
+        "total_months": 37,
+        "worst_month": -1549.99,
+        "max_losing_month_streak": 20
+      }
+    },
+    "engine_dd_pct": 156.95
+  },
+  "PORT_CONNORS_ORB_TOM::S2_STD_FRICTION": {
+    "slices": {
+      "Year 1": {
+        "trades": 376,
+        "wr_pct": 59.8,
+        "pf": 0.54,
+        "avg_usd": -16.73,
+        "net_pnl": -6290.97,
+        "max_dd_pct": 63.52,
+        "green_months": 2,
+        "total_months": 13,
+        "worst_month": -978.43,
+        "max_losing_month_streak": 10
+      },
+      "Year 2": {
+        "trades": 738,
+        "wr_pct": 60.4,
+        "pf": 0.61,
+        "avg_usd": -13.22,
+        "net_pnl": -9759.62,
+        "max_dd_pct": 102.09,
+        "green_months": 1,
+        "total_months": 13,
+        "worst_month": -1848.99,
+        "max_losing_month_streak": 11
+      },
+      "Year 3": {
+        "trades": 565,
+        "wr_pct": 66.5,
+        "pf": 0.88,
+        "avg_usd": -3.35,
+        "net_pnl": -1890.48,
+        "max_dd_pct": 25.44,
+        "green_months": 4,
+        "total_months": 13,
+        "worst_month": -1131.1,
+        "max_losing_month_streak": 7
+      },
+      "Combined 3Y": {
+        "trades": 1679,
+        "wr_pct": 62.4,
+        "pf": 0.67,
+        "avg_usd": -10.69,
+        "net_pnl": -17941.07,
+        "max_dd_pct": 181.39,
+        "green_months": 6,
+        "total_months": 37,
+        "worst_month": -1848.99,
+        "max_losing_month_streak": 20
+      }
+    },
+    "engine_dd_pct": 181.55
+  },
+  "PORT_CONNORS_TOM::S3_RAW_FRICTION": {
+    "slices": {
+      "Year 1": {
+        "trades": 745,
+        "wr_pct": 58.7,
+        "pf": 0.5,
+        "avg_usd": -19.09,
+        "net_pnl": -14224.94,
+        "max_dd_pct": 142.32,
+        "green_months": 0,
+        "total_months": 13,
+        "worst_month": -1882.51,
+        "max_losing_month_streak": 13
+      },
+      "Year 2": {
+        "trades": 1157,
+        "wr_pct": 61.6,
+        "pf": 0.66,
+        "avg_usd": -11.64,
+        "net_pnl": -13472.38,
+        "max_dd_pct": 137.81,
+        "green_months": 2,
+        "total_months": 13,
+        "worst_month": -1801.41,
+        "max_losing_month_streak": 11
+      },
+      "Year 3": {
+        "trades": 949,
+        "wr_pct": 64.4,
+        "pf": 0.91,
+        "avg_usd": -2.55,
+        "net_pnl": -2417.42,
+        "max_dd_pct": 34.2,
+        "green_months": 5,
+        "total_months": 13,
+        "worst_month": -1295.14,
+        "max_losing_month_streak": 6
+      },
+      "Combined 3Y": {
+        "trades": 2851,
+        "wr_pct": 61.8,
+        "pf": 0.69,
+        "avg_usd": -10.56,
+        "net_pnl": -30114.74,
+        "max_dd_pct": 306.71,
+        "green_months": 6,
+        "total_months": 37,
+        "worst_month": -1882.51,
+        "max_losing_month_streak": 23
+      }
+    },
+    "engine_dd_pct": 306.63
+  },
+  "PORT_CONNORS_ORB_TOM::S3_RAW_FRICTION": {
+    "slices": {
+      "Year 1": {
+        "trades": 772,
+        "wr_pct": 56.7,
+        "pf": 0.46,
+        "avg_usd": -22.27,
+        "net_pnl": -17194.8,
+        "max_dd_pct": 171.82,
+        "green_months": 0,
+        "total_months": 13,
+        "worst_month": -2025.64,
+        "max_losing_month_streak": 13
+      },
+      "Year 2": {
+        "trades": 1219,
+        "wr_pct": 59.0,
+        "pf": 0.56,
+        "avg_usd": -17.02,
+        "net_pnl": -20748.55,
+        "max_dd_pct": 207.82,
+        "green_months": 0,
+        "total_months": 13,
+        "worst_month": -2681.24,
+        "max_losing_month_streak": 13
+      },
+      "Year 3": {
+        "trades": 1008,
+        "wr_pct": 63.1,
+        "pf": 0.79,
+        "avg_usd": -6.95,
+        "net_pnl": -7003.2,
+        "max_dd_pct": 72.81,
+        "green_months": 2,
+        "total_months": 13,
+        "worst_month": -1526.59,
+        "max_losing_month_streak": 8
+      },
+      "Combined 3Y": {
+        "trades": 2999,
+        "wr_pct": 59.8,
+        "pf": 0.6,
+        "avg_usd": -14.99,
+        "net_pnl": -44946.55,
+        "max_dd_pct": 451.61,
+        "green_months": 2,
+        "total_months": 37,
+        "worst_month": -2681.24,
+        "max_losing_month_streak": 27
+      }
+    },
+    "engine_dd_pct": 451.67
+  }
+}

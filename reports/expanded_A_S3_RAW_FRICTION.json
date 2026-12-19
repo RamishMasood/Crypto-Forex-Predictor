@@ -1,0 +1,673 @@
+[
+  {
+    "label": "ASIAN_EUR/GBP",
+    "symbol": "EUR/GBP",
+    "tf": "5m",
+    "strategy": "ASIAN_NIGHT_REVERSION_5M",
+    "ov": {
+      "tp1_rr_mult": 0.6,
+      "sl_atr_mult": 1.8,
+      "max_adx_1h": 25.0,
+      "rsi7_extreme": 28.0
+    },
+    "scenario": "S3_RAW_FRICTION",
+    "y1": {
+      "t": 5,
+      "t_d": 0.06,
+      "wr": 60.0,
+      "pf": 0.75,
+      "net": -53.29,
+      "dd": 2.15,
+      "gm": 2,
+      "tm": 4,
+      "gw": 2,
+      "tw": 4
+    },
+    "y2": {
+      "t": 7,
+      "t_d": 0.16,
+      "wr": 57.1,
+      "pf": 0.53,
+      "net": -184.19,
+      "dd": 3.36,
+      "gm": 1,
+      "tm": 2,
+      "gw": 2,
+      "tw": 4
+    },
+    "y3": {
+      "t": 0,
+      "t_d": 0.0,
+      "wr": 0.0,
+      "pf": 0.0,
+      "net": 0.0,
+      "dd": 0.0,
+      "gm": 0,
+      "tm": 0,
+      "gw": 0,
+      "tw": 0
+    },
+    "all": {
+      "t": 12,
+      "t_d": 0.09,
+      "wr": 58.3,
+      "pf": 0.61,
+      "net": -237.48,
+      "dd": 3.38,
+      "gm": 3,
+      "tm": 6,
+      "gw": 4,
+      "tw": 8
+    }
+  },
+  {
+    "label": "ASIAN_EUR/CHF",
+    "symbol": "EUR/CHF",
+    "tf": "5m",
+    "strategy": "ASIAN_NIGHT_REVERSION_5M",
+    "ov": {
+      "tp1_rr_mult": 0.6,
+      "sl_atr_mult": 1.8,
+      "max_adx_1h": 25.0,
+      "rsi7_extreme": 28.0
+    },
+    "scenario": "S3_RAW_FRICTION",
+    "y1": {
+      "t": 12,
+      "t_d": 0.11,
+      "wr": 50.0,
+      "pf": 0.36,
+      "net": -540.73,
+      "dd": 5.9,
+      "gm": 1,
+      "tm": 5,
+      "gw": 2,
+      "tw": 6
+    },
+    "y2": {
+      "t": 15,
+      "t_d": 0.17,
+      "wr": 73.3,
+      "pf": 0.88,
+      "net": -73.07,
+      "dd": 3.0,
+      "gm": 3,
+      "tm": 4,
+      "gw": 6,
+      "tw": 9
+    },
+    "y3": {
+      "t": 0,
+      "t_d": 0.0,
+      "wr": 0.0,
+      "pf": 0.0,
+      "net": 0.0,
+      "dd": 0.0,
+      "gm": 0,
+      "tm": 0,
+      "gw": 0,
+      "tw": 0
+    },
+    "all": {
+      "t": 27,
+      "t_d": 0.14,
+      "wr": 63.0,
+      "pf": 0.58,
+      "net": -613.8,
+      "dd": 8.75,
+      "gm": 4,
+      "tm": 9,
+      "gw": 8,
+      "tw": 15
+    }
+  },
+  {
+    "label": "ASIAN_AUD/CAD",
+    "symbol": "AUD/CAD",
+    "tf": "5m",
+    "strategy": "ASIAN_NIGHT_REVERSION_5M",
+    "ov": {
+      "tp1_rr_mult": 0.6,
+      "sl_atr_mult": 1.8,
+      "max_adx_1h": 25.0,
+      "rsi7_extreme": 28.0
+    },
+    "scenario": "S3_RAW_FRICTION",
+    "y1": {
+      "t": 26,
+      "t_d": 0.11,
+      "wr": 50.0,
+      "pf": 0.43,
+      "net": -861.12,
+      "dd": 11.3,
+      "gm": 7,
+      "tm": 11,
+      "gw": 10,
+      "tw": 15
+    },
+    "y2": {
+      "t": 33,
+      "t_d": 0.15,
+      "wr": 39.4,
+      "pf": 0.25,
+      "net": -1892.81,
+      "dd": 19.42,
+      "gm": 1,
+      "tm": 10,
+      "gw": 6,
+      "tw": 22
+    },
+    "y3": {
+      "t": 0,
+      "t_d": 0.0,
+      "wr": 0.0,
+      "pf": 0.0,
+      "net": 0.0,
+      "dd": 0.0,
+      "gm": 0,
+      "tm": 0,
+      "gw": 0,
+      "tw": 0
+    },
+    "all": {
+      "t": 59,
+      "t_d": 0.13,
+      "wr": 44.1,
+      "pf": 0.32,
+      "net": -2753.93,
+      "dd": 30.15,
+      "gm": 8,
+      "tm": 21,
+      "gw": 16,
+      "tw": 37
+    }
+  },
+  {
+    "label": "ASIAN_USD/CHF",
+    "symbol": "USD/CHF",
+    "tf": "5m",
+    "strategy": "ASIAN_NIGHT_REVERSION_5M",
+    "ov": {
+      "tp1_rr_mult": 0.6,
+      "sl_atr_mult": 1.8,
+      "max_adx_1h": 25.0,
+      "rsi7_extreme": 28.0
+    },
+    "scenario": "S3_RAW_FRICTION",
+    "y1": {
+      "t": 53,
+      "t_d": 0.22,
+      "wr": 69.8,
+      "pf": 0.75,
+      "net": -543.14,
+      "dd": 7.49,
+      "gm": 7,
+      "tm": 11,
+      "gw": 15,
+      "tw": 24
+    },
+    "y2": {
+      "t": 102,
+      "t_d": 0.36,
+      "wr": 52.0,
+      "pf": 0.37,
+      "net": -4417.71,
+      "dd": 46.23,
+      "gm": 4,
+      "tm": 13,
+      "gw": 13,
+      "tw": 35
+    },
+    "y3": {
+      "t": 0,
+      "t_d": 0.0,
+      "wr": 0.0,
+      "pf": 0.0,
+      "net": 0.0,
+      "dd": 0.0,
+      "gm": 0,
+      "tm": 0,
+      "gw": 0,
+      "tw": 0
+    },
+    "all": {
+      "t": 155,
+      "t_d": 0.31,
+      "wr": 58.1,
+      "pf": 0.46,
+      "net": -4960.85,
+      "dd": 51.59,
+      "gm": 10,
+      "tm": 23,
+      "gw": 28,
+      "tw": 59
+    }
+  },
+  {
+    "label": "ASIAN_AUD/NZD",
+    "symbol": "AUD/NZD",
+    "tf": "5m",
+    "strategy": "ASIAN_NIGHT_REVERSION_5M",
+    "ov": {
+      "tp1_rr_mult": 0.6,
+      "sl_atr_mult": 1.8,
+      "max_adx_1h": 25.0,
+      "rsi7_extreme": 28.0
+    },
+    "scenario": "S3_RAW_FRICTION",
+    "y1": {
+      "t": 4,
+      "t_d": 0.05,
+      "wr": 75.0,
+      "pf": 1.19,
+      "net": 24.66,
+      "dd": 1.29,
+      "gm": 3,
+      "tm": 4,
+      "gw": 3,
+      "tw": 4
+    },
+    "y2": {
+      "t": 14,
+      "t_d": 0.09,
+      "wr": 57.1,
+      "pf": 0.63,
+      "net": -236.88,
+      "dd": 3.47,
+      "gm": 2,
+      "tm": 7,
+      "gw": 4,
+      "tw": 10
+    },
+    "y3": {
+      "t": 0,
+      "t_d": 0.0,
+      "wr": 0.0,
+      "pf": 0.0,
+      "net": 0.0,
+      "dd": 0.0,
+      "gm": 0,
+      "tm": 0,
+      "gw": 0,
+      "tw": 0
+    },
+    "all": {
+      "t": 18,
+      "t_d": 0.07,
+      "wr": 61.1,
+      "pf": 0.72,
+      "net": -212.22,
+      "dd": 3.46,
+      "gm": 5,
+      "tm": 11,
+      "gw": 7,
+      "tw": 14
+    }
+  },
+  {
+    "label": "ASIAN_USD/CAD",
+    "symbol": "USD/CAD",
+    "tf": "5m",
+    "strategy": "ASIAN_NIGHT_REVERSION_5M",
+    "ov": {
+      "tp1_rr_mult": 0.6,
+      "sl_atr_mult": 1.8,
+      "max_adx_1h": 25.0,
+      "rsi7_extreme": 28.0
+    },
+    "scenario": "S3_RAW_FRICTION",
+    "y1": {
+      "t": 53,
+      "t_d": 0.2,
+      "wr": 58.5,
+      "pf": 0.45,
+      "net": -1466.8,
+      "dd": 14.67,
+      "gm": 4,
+      "tm": 12,
+      "gw": 14,
+      "tw": 29
+    },
+    "y2": {
+      "t": 91,
+      "t_d": 0.34,
+      "wr": 53.8,
+      "pf": 0.35,
+      "net": -3368.84,
+      "dd": 34.92,
+      "gm": 4,
+      "tm": 12,
+      "gw": 13,
+      "tw": 33
+    },
+    "y3": {
+      "t": 0,
+      "t_d": 0.0,
+      "wr": 0.0,
+      "pf": 0.0,
+      "net": 0.0,
+      "dd": 0.0,
+      "gm": 0,
+      "tm": 0,
+      "gw": 0,
+      "tw": 0
+    },
+    "all": {
+      "t": 144,
+      "t_d": 0.28,
+      "wr": 55.6,
+      "pf": 0.39,
+      "net": -4835.64,
+      "dd": 48.92,
+      "gm": 7,
+      "tm": 23,
+      "gw": 26,
+      "tw": 61
+    }
+  },
+  {
+    "label": "ASIAN_EUR/CAD",
+    "symbol": "EUR/CAD",
+    "tf": "5m",
+    "strategy": "ASIAN_NIGHT_REVERSION_5M",
+    "ov": {
+      "tp1_rr_mult": 0.6,
+      "sl_atr_mult": 1.8,
+      "max_adx_1h": 25.0,
+      "rsi7_extreme": 28.0
+    },
+    "scenario": "S3_RAW_FRICTION",
+    "y1": {
+      "t": 7,
+      "t_d": 0.16,
+      "wr": 42.9,
+      "pf": 0.32,
+      "net": -316.79,
+      "dd": 4.16,
+      "gm": 0,
+      "tm": 2,
+      "gw": 2,
+      "tw": 4
+    },
+    "y2": {
+      "t": 44,
+      "t_d": 0.29,
+      "wr": 59.1,
+      "pf": 0.61,
+      "net": -845.27,
+      "dd": 10.81,
+      "gm": 3,
+      "tm": 7,
+      "gw": 8,
+      "tw": 16
+    },
+    "y3": {
+      "t": 0,
+      "t_d": 0.0,
+      "wr": 0.0,
+      "pf": 0.0,
+      "net": 0.0,
+      "dd": 0.0,
+      "gm": 0,
+      "tm": 0,
+      "gw": 0,
+      "tw": 0
+    },
+    "all": {
+      "t": 51,
+      "t_d": 0.26,
+      "wr": 56.9,
+      "pf": 0.56,
+      "net": -1162.06,
+      "dd": 12.61,
+      "gm": 3,
+      "tm": 9,
+      "gw": 10,
+      "tw": 20
+    }
+  },
+  {
+    "label": "ASIAN_GBP/CAD",
+    "symbol": "GBP/CAD",
+    "tf": "5m",
+    "strategy": "ASIAN_NIGHT_REVERSION_5M",
+    "ov": {
+      "tp1_rr_mult": 0.6,
+      "sl_atr_mult": 1.8,
+      "max_adx_1h": 25.0,
+      "rsi7_extreme": 28.0
+    },
+    "scenario": "S3_RAW_FRICTION",
+    "y1": {
+      "t": 5,
+      "t_d": 0.06,
+      "wr": 40.0,
+      "pf": 0.41,
+      "net": -151.09,
+      "dd": 2.38,
+      "gm": 2,
+      "tm": 4,
+      "gw": 2,
+      "tw": 5
+    },
+    "y2": {
+      "t": 13,
+      "t_d": 0.08,
+      "wr": 76.9,
+      "pf": 1.35,
+      "net": 129.4,
+      "dd": 2.12,
+      "gm": 5,
+      "tm": 7,
+      "gw": 5,
+      "tw": 8
+    },
+    "y3": {
+      "t": 0,
+      "t_d": 0.0,
+      "wr": 0.0,
+      "pf": 0.0,
+      "net": 0.0,
+      "dd": 0.0,
+      "gm": 0,
+      "tm": 0,
+      "gw": 0,
+      "tw": 0
+    },
+    "all": {
+      "t": 18,
+      "t_d": 0.07,
+      "wr": 66.7,
+      "pf": 0.97,
+      "net": -21.69,
+      "dd": 4.48,
+      "gm": 7,
+      "tm": 11,
+      "gw": 7,
+      "tw": 13
+    }
+  },
+  {
+    "label": "ASIAN_EUR/AUD",
+    "symbol": "EUR/AUD",
+    "tf": "5m",
+    "strategy": "ASIAN_NIGHT_REVERSION_5M",
+    "ov": {
+      "tp1_rr_mult": 0.6,
+      "sl_atr_mult": 1.8,
+      "max_adx_1h": 25.0,
+      "rsi7_extreme": 28.0
+    },
+    "scenario": "S3_RAW_FRICTION",
+    "y1": {
+      "t": 141,
+      "t_d": 0.49,
+      "wr": 59.6,
+      "pf": 0.61,
+      "net": -2650.13,
+      "dd": 27.25,
+      "gm": 3,
+      "tm": 13,
+      "gw": 22,
+      "tw": 47
+    },
+    "y2": {
+      "t": 183,
+      "t_d": 0.64,
+      "wr": 57.4,
+      "pf": 0.56,
+      "net": -4282.86,
+      "dd": 42.83,
+      "gm": 2,
+      "tm": 13,
+      "gw": 17,
+      "tw": 48
+    },
+    "y3": {
+      "t": 0,
+      "t_d": 0.0,
+      "wr": 0.0,
+      "pf": 0.0,
+      "net": 0.0,
+      "dd": 0.0,
+      "gm": 0,
+      "tm": 0,
+      "gw": 0,
+      "tw": 0
+    },
+    "all": {
+      "t": 324,
+      "t_d": 0.59,
+      "wr": 58.3,
+      "pf": 0.58,
+      "net": -6932.99,
+      "dd": 69.64,
+      "gm": 5,
+      "tm": 25,
+      "gw": 39,
+      "tw": 94
+    }
+  },
+  {
+    "label": "ASIAN_GBP/USD",
+    "symbol": "GBP/USD",
+    "tf": "5m",
+    "strategy": "ASIAN_NIGHT_REVERSION_5M",
+    "ov": {
+      "tp1_rr_mult": 0.6,
+      "sl_atr_mult": 1.8,
+      "max_adx_1h": 25.0,
+      "rsi7_extreme": 28.0
+    },
+    "scenario": "S3_RAW_FRICTION",
+    "y1": {
+      "t": 177,
+      "t_d": 0.62,
+      "wr": 55.9,
+      "pf": 0.4,
+      "net": -6267.46,
+      "dd": 63.34,
+      "gm": 2,
+      "tm": 13,
+      "gw": 11,
+      "tw": 41
+    },
+    "y2": {
+      "t": 239,
+      "t_d": 0.84,
+      "wr": 58.6,
+      "pf": 0.45,
+      "net": -7767.43,
+      "dd": 77.87,
+      "gm": 0,
+      "tm": 13,
+      "gw": 12,
+      "tw": 52
+    },
+    "y3": {
+      "t": 0,
+      "t_d": 0.0,
+      "wr": 0.0,
+      "pf": 0.0,
+      "net": 0.0,
+      "dd": 0.0,
+      "gm": 0,
+      "tm": 0,
+      "gw": 0,
+      "tw": 0
+    },
+    "all": {
+      "t": 416,
+      "t_d": 0.76,
+      "wr": 57.5,
+      "pf": 0.43,
+      "net": -14034.89,
+      "dd": 140.35,
+      "gm": 2,
+      "tm": 25,
+      "gw": 23,
+      "tw": 93
+    }
+  },
+  {
+    "label": "ASIAN_EUR/USD",
+    "symbol": "EUR/USD",
+    "tf": "5m",
+    "strategy": "ASIAN_NIGHT_REVERSION_5M",
+    "ov": {
+      "tp1_rr_mult": 0.6,
+      "sl_atr_mult": 1.8,
+      "max_adx_1h": 25.0,
+      "rsi7_extreme": 28.0
+    },
+    "scenario": "S3_RAW_FRICTION",
+    "y1": {
+      "t": 250,
+      "t_d": 0.87,
+      "wr": 57.6,
+      "pf": 0.27,
+      "net": -9597.0,
+      "dd": 95.98,
+      "gm": 0,
+      "tm": 13,
+      "gw": 7,
+      "tw": 52
+    },
+    "y2": {
+      "t": 307,
+      "t_d": 1.07,
+      "wr": 58.3,
+      "pf": 0.42,
+      "net": -9906.11,
+      "dd": 99.06,
+      "gm": 0,
+      "tm": 13,
+      "gw": 9,
+      "tw": 52
+    },
+    "y3": {
+      "t": 0,
+      "t_d": 0.0,
+      "wr": 0.0,
+      "pf": 0.0,
+      "net": 0.0,
+      "dd": 0.0,
+      "gm": 0,
+      "tm": 0,
+      "gw": 0,
+      "tw": 0
+    },
+    "all": {
+      "t": 557,
+      "t_d": 1.01,
+      "wr": 58.0,
+      "pf": 0.36,
+      "net": -19503.11,
+      "dd": 194.78,
+      "gm": 0,
+      "tm": 25,
+      "gw": 16,
+      "tw": 103
+    }
+  }
+]

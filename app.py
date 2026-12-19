@@ -1935,6 +1935,12 @@ def render_mt5_autonomous_engine_view(live_exec):
                 key=f"auto_cfg_smart_solution_{_auto_nonce}",
                 help="Breathing-Room Breakeven (0.25 ATR cushion): Validated on 167 MT5 trades to preserve 79.5% win rate and let runners breathe to TP2 without premature choking."
             )
+            isolated_news_sniper_cfg = st.toggle(
+                "⚡ Isolated BTC 1m Post-News Sniper (NEWS_POST_T1M_PULLBACK_SNIPER)",
+                value=bool(settings.get('isolated_news_sniper_enabled', False)),
+                key=f"auto_cfg_isolated_news_sniper_{_auto_nonce}",
+                help="Runs ONLY on BTC/USD (1m) at T+1m..T+3m after High-Impact news (3/3 positive years: 2024-2026). All other scalpers keep the 30-min news blackout."
+            )
 
         if smart_solution_cfg:
             st.caption("🧠 **Smart Breathing-Room Breakeven Active**: Precision TP1 Scalp Bank locked, runners protected by 0.25 ATR breathing cushion to capture 1:1+ TP2 expansions.")
@@ -2064,6 +2070,7 @@ def render_mt5_autonomous_engine_view(live_exec):
             or sorted(chosen_sessions) != _saved_sess_cmp
             or bool(htf_confluence_cfg) != bool(settings.get('htf_filter_enabled', True))
             or bool(smart_solution_cfg) != bool(settings.get('smart_solution_enabled', True))
+            or bool(isolated_news_sniper_cfg) != bool(settings.get('isolated_news_sniper_enabled', False))
             or bool(rec_toggle) != bool(settings.get('recommended_mode', False))
             or sorted(chosen_strats) != _saved_strats_cmp
         )
@@ -2096,6 +2103,7 @@ def render_mt5_autonomous_engine_view(live_exec):
             settings['active_sessions'] = chosen_sessions
             settings['htf_filter_enabled'] = htf_confluence_cfg
             settings['smart_solution_enabled'] = smart_solution_cfg
+            settings['isolated_news_sniper_enabled'] = isolated_news_sniper_cfg
             settings['recommended_mode'] = rec_toggle
             settings['active_strategies'] = chosen_strats
             settings['active_strategy_mode'] = chosen_strats[0] if chosen_strats else 'DEFAULT'
@@ -3265,7 +3273,7 @@ def render_mt5_backtest_engine_view():
                               'use_dynamic_risk_sizing', 'batch_lot_size', 'max_dollar_risk', 'max_active_batches', 'min_pillars_required', 'allow_same_tf_trades',
                               'allow_diff_strat_same_tf', 'breakeven_mode', 'active_sessions', 'htf_filter_enabled', 'smart_solution_enabled',
                               'worst_case_sl_first', 'max_daily_loss_pct', 'enforce_daily_cb_all_strategies',
-                              'max_consecutive_sl_per_strategy_day',
+                              'max_consecutive_sl_per_strategy_day', 'isolated_news_sniper_enabled',
                               'scalp_exit_mode', 'max_hold_bars', 'pats_min_15m_adx', 'pats_vol_regime_enabled', 'pats_vol_regime_mult',
                               'sl_atr_mult', 'tp1_atr_mult', 'tp2_rr_mult', 'tp3_rr_mult',
                               'tp1_booking_pct', 'tp2_booking_pct', 'tp3_booking_pct']:
@@ -3681,6 +3689,12 @@ def render_mt5_backtest_engine_view():
         sel_smart_sol = st.toggle("🧠 Smart Solution", value=bool(bt_settings.get('smart_solution_enabled', True)), key=f"bt_smart_solution_toggle_{_bt_nonce}", help="0.25 ATR breathing cushion on TP1 lock to allow runners to reach TP2")
     with tog6:
         sel_news_guard = st.toggle("🚨 Economic News Guard", value=bool(bt_settings.get('news_filter_enabled', True)), key=f"bt_news_guard_toggle_{_bt_nonce}", help="Filter out trades during high-impact macroeconomic releases (FOMC, CPI, NFP)")
+    sel_isolated_news_sniper = st.toggle(
+        "⚡ Isolated BTC 1m Post-News Sniper (NEWS_POST_T1M_PULLBACK_SNIPER)",
+        value=bool(bt_settings.get('isolated_news_sniper_enabled', False)),
+        key=f"bt_isolated_news_sniper_toggle_{_bt_nonce}",
+        help="Runs ONLY on BTC/USD (1m) at T+1m..T+3m after High-Impact news (3/3 positive years: 2024-2026). All other scalpers keep the 30-min news blackout."
+    )
 
     st.markdown("##### 🎯 Dynamic Target & Stop Geometry (ATR & R:R Multipliers):")
     bt_geom1, bt_geom2, bt_geom3, bt_geom4 = st.columns(4)
@@ -3862,6 +3876,7 @@ def render_mt5_backtest_engine_view():
             bt_settings['htf_filter_enabled'] = sel_htf
             bt_settings['smart_solution_enabled'] = sel_smart_sol
             bt_settings['news_filter_enabled'] = sel_news_guard
+            bt_settings['isolated_news_sniper_enabled'] = sel_isolated_news_sniper
             bt_settings['sl_atr_mult'] = round(sel_sl_mult, 2)
             bt_settings['tp1_atr_mult'] = round(sel_tp1_mult, 2)
             bt_settings['tp2_rr_mult'] = round(sel_tp2_mult, 2)

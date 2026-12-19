@@ -1,0 +1,2616 @@
+{
+  "stage": "Stage 2 - Iterative Optimization Loop (3m/5m)",
+  "generated_at_utc": "2026-12-18T09:44:20.836436+00:00",
+  "total_cases": 40,
+  "winners_count": 4,
+  "winners": [
+    {
+      "iteration": "Iter2_Geom100_0_SL1.5_TP0.80",
+      "label": "SESSION_MICRO_ORB_BREAKOUT|XAU/USD|5m|Geom100_0_SL1.5_TP0.80",
+      "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 20,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 191.27,
+      "passed_target": true,
+      "full_year": {
+        "trades": 83,
+        "wins": 64,
+        "losses": 19,
+        "breakevens": 0,
+        "win_rate_pct": 77.1,
+        "profit_factor": 1.85,
+        "net_pnl_usd": 1110.94,
+        "max_dd_pct": 2.35,
+        "max_dd_usd": 236.48,
+        "biggest_sl_usd": 80.49
+      },
+      "in_sample": {
+        "trades": 63,
+        "wins": 48,
+        "losses": 15,
+        "breakevens": 0,
+        "win_rate_pct": 76.2,
+        "profit_factor": 1.67,
+        "net_pnl_usd": 716.15,
+        "max_dd_pct": 2.35,
+        "max_dd_usd": 236.48,
+        "biggest_sl_usd": 78.62
+      },
+      "out_of_sample": {
+        "trades": 20,
+        "wins": 16,
+        "losses": 4,
+        "breakevens": 0,
+        "win_rate_pct": 80.0,
+        "profit_factor": 2.68,
+        "net_pnl_usd": 394.79,
+        "max_dd_pct": 1.42,
+        "max_dd_usd": 154.49,
+        "biggest_sl_usd": 80.49
+      }
+    },
+    {
+      "iteration": "Iter2_Geom70_30_SL1.8_TP0.80",
+      "label": "SESSION_MICRO_ORB_BREAKOUT|XAU/USD|5m|Geom70_30_SL1.8_TP0.80",
+      "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 20,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 70.0,
+        "tp2_booking_pct": 30.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 177.87,
+      "passed_target": true,
+      "full_year": {
+        "trades": 83,
+        "wins": 65,
+        "losses": 18,
+        "breakevens": 0,
+        "win_rate_pct": 78.3,
+        "profit_factor": 1.75,
+        "net_pnl_usd": 911.46,
+        "max_dd_pct": 2.21,
+        "max_dd_usd": 221.62,
+        "biggest_sl_usd": 80.09
+      },
+      "in_sample": {
+        "trades": 63,
+        "wins": 49,
+        "losses": 14,
+        "breakevens": 0,
+        "win_rate_pct": 77.8,
+        "profit_factor": 1.57,
+        "net_pnl_usd": 563.7,
+        "max_dd_pct": 2.21,
+        "max_dd_usd": 221.62,
+        "biggest_sl_usd": 78.5
+      },
+      "out_of_sample": {
+        "trades": 20,
+        "wins": 16,
+        "losses": 4,
+        "breakevens": 0,
+        "win_rate_pct": 80.0,
+        "profit_factor": 2.54,
+        "net_pnl_usd": 347.76,
+        "max_dd_pct": 1.41,
+        "max_dd_usd": 151.37,
+        "biggest_sl_usd": 80.09
+      }
+    },
+    {
+      "iteration": "Iter2_Geom80_20_SL1.5_TP0.75",
+      "label": "SESSION_MICRO_ORB_BREAKOUT|XAU/USD|5m|Geom80_20_SL1.5_TP0.75",
+      "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 20,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 80.0,
+        "tp2_booking_pct": 20.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 236.09,
+      "passed_target": true,
+      "full_year": {
+        "trades": 83,
+        "wins": 64,
+        "losses": 19,
+        "breakevens": 0,
+        "win_rate_pct": 77.1,
+        "profit_factor": 1.78,
+        "net_pnl_usd": 1013.67,
+        "max_dd_pct": 2.13,
+        "max_dd_usd": 213.46,
+        "biggest_sl_usd": 80.49
+      },
+      "in_sample": {
+        "trades": 63,
+        "wins": 48,
+        "losses": 15,
+        "breakevens": 0,
+        "win_rate_pct": 76.2,
+        "profit_factor": 1.59,
+        "net_pnl_usd": 626.6,
+        "max_dd_pct": 2.13,
+        "max_dd_usd": 213.46,
+        "biggest_sl_usd": 78.62
+      },
+      "out_of_sample": {
+        "trades": 20,
+        "wins": 16,
+        "losses": 4,
+        "breakevens": 0,
+        "win_rate_pct": 80.0,
+        "profit_factor": 2.65,
+        "net_pnl_usd": 387.07,
+        "max_dd_pct": 1.43,
+        "max_dd_usd": 154.49,
+        "biggest_sl_usd": 80.49
+      }
+    },
+    {
+      "iteration": "Iter3_StrictRegime_85_15",
+      "label": "SESSION_MICRO_ORB_BREAKOUT|XAU/USD|5m|Strict85_15",
+      "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 1.0,
+        "max_spread_atr": 0.22,
+        "min_body_ratio": 0.35
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.7,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 123.89,
+      "passed_target": true,
+      "full_year": {
+        "trades": 44,
+        "wins": 37,
+        "losses": 7,
+        "breakevens": 0,
+        "win_rate_pct": 84.1,
+        "profit_factor": 2.82,
+        "net_pnl_usd": 777.94,
+        "max_dd_pct": 1.44,
+        "max_dd_usd": 154.49,
+        "biggest_sl_usd": 80.15
+      },
+      "in_sample": {
+        "trades": 31,
+        "wins": 27,
+        "losses": 4,
+        "breakevens": 0,
+        "win_rate_pct": 87.1,
+        "profit_factor": 3.14,
+        "net_pnl_usd": 580.51,
+        "max_dd_pct": 0.74,
+        "max_dd_usd": 74.37,
+        "biggest_sl_usd": 74.37
+      },
+      "out_of_sample": {
+        "trades": 13,
+        "wins": 10,
+        "losses": 3,
+        "breakevens": 0,
+        "win_rate_pct": 76.9,
+        "profit_factor": 2.28,
+        "net_pnl_usd": 197.43,
+        "max_dd_pct": 1.44,
+        "max_dd_usd": 154.49,
+        "biggest_sl_usd": 80.15
+      }
+    }
+  ],
+  "all_cases": [
+    {
+      "iteration": "Iter1_StructuralGates",
+      "label": "APEX_VWAP_MICRO_PULLBACK|EUR/USD|5m|Gates",
+      "strategy": "APEX_VWAP_MICRO_PULLBACK",
+      "symbol": "EUR/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.22
+      },
+      "geometry": {},
+      "elapsed_sec": 305.24,
+      "passed_target": false,
+      "full_year": {
+        "trades": 142,
+        "wins": 57,
+        "losses": 85,
+        "breakevens": 0,
+        "win_rate_pct": 40.1,
+        "profit_factor": 0.7,
+        "net_pnl_usd": -1802.29,
+        "max_dd_pct": 19.88,
+        "max_dd_usd": 1987.92,
+        "biggest_sl_usd": 79.68
+      },
+      "in_sample": {
+        "trades": 100,
+        "wins": 38,
+        "losses": 62,
+        "breakevens": 0,
+        "win_rate_pct": 38.0,
+        "profit_factor": 0.67,
+        "net_pnl_usd": -1478.26,
+        "max_dd_pct": 15.44,
+        "max_dd_usd": 1544.15,
+        "biggest_sl_usd": 79.68
+      },
+      "out_of_sample": {
+        "trades": 42,
+        "wins": 19,
+        "losses": 23,
+        "breakevens": 0,
+        "win_rate_pct": 45.2,
+        "profit_factor": 0.78,
+        "net_pnl_usd": -324.03,
+        "max_dd_pct": 7.88,
+        "max_dd_usd": 685.39,
+        "biggest_sl_usd": 70.47
+      }
+    },
+    {
+      "iteration": "Iter1_StructuralGates",
+      "label": "APEX_VWAP_MICRO_PULLBACK|XAU/USD|5m|Gates",
+      "strategy": "APEX_VWAP_MICRO_PULLBACK",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.22
+      },
+      "geometry": {},
+      "elapsed_sec": 377.96,
+      "passed_target": false,
+      "full_year": {
+        "trades": 165,
+        "wins": 67,
+        "losses": 98,
+        "breakevens": 0,
+        "win_rate_pct": 40.6,
+        "profit_factor": 1.05,
+        "net_pnl_usd": 369.82,
+        "max_dd_pct": 9.21,
+        "max_dd_usd": 989.41,
+        "biggest_sl_usd": 79.18
+      },
+      "in_sample": {
+        "trades": 113,
+        "wins": 46,
+        "losses": 67,
+        "breakevens": 0,
+        "win_rate_pct": 40.7,
+        "profit_factor": 1.05,
+        "net_pnl_usd": 241.88,
+        "max_dd_pct": 4.61,
+        "max_dd_usd": 491.1,
+        "biggest_sl_usd": 79.18
+      },
+      "out_of_sample": {
+        "trades": 52,
+        "wins": 21,
+        "losses": 31,
+        "breakevens": 0,
+        "win_rate_pct": 40.4,
+        "profit_factor": 1.06,
+        "net_pnl_usd": 127.94,
+        "max_dd_pct": 9.21,
+        "max_dd_usd": 989.41,
+        "biggest_sl_usd": 78.8
+      }
+    },
+    {
+      "iteration": "Iter1_StructuralGates",
+      "label": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION|BTC/USD|5m|Gates",
+      "strategy": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION",
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 20,
+        "min_1h_atr_ratio": 0.95,
+        "max_spread_atr": 0.2
+      },
+      "geometry": {},
+      "elapsed_sec": 411.16,
+      "passed_target": false,
+      "full_year": {
+        "trades": 71,
+        "wins": 30,
+        "losses": 41,
+        "breakevens": 0,
+        "win_rate_pct": 42.3,
+        "profit_factor": 0.92,
+        "net_pnl_usd": -240.6,
+        "max_dd_pct": 8.1,
+        "max_dd_usd": 824.97,
+        "biggest_sl_usd": 79.05
+      },
+      "in_sample": {
+        "trades": 52,
+        "wins": 22,
+        "losses": 30,
+        "breakevens": 0,
+        "win_rate_pct": 42.3,
+        "profit_factor": 0.86,
+        "net_pnl_usd": -318.09,
+        "max_dd_pct": 5.91,
+        "max_dd_usd": 602.35,
+        "biggest_sl_usd": 79.05
+      },
+      "out_of_sample": {
+        "trades": 19,
+        "wins": 8,
+        "losses": 11,
+        "breakevens": 0,
+        "win_rate_pct": 42.1,
+        "profit_factor": 1.11,
+        "net_pnl_usd": 77.49,
+        "max_dd_pct": 3.68,
+        "max_dd_usd": 357.11,
+        "biggest_sl_usd": 74.37
+      }
+    },
+    {
+      "iteration": "Iter1_StructuralGates",
+      "label": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION|ETH/USD|5m|Gates",
+      "strategy": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION",
+      "symbol": "ETH/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 0.95,
+        "max_spread_atr": 0.2
+      },
+      "geometry": {},
+      "elapsed_sec": 300.64,
+      "passed_target": false,
+      "full_year": {
+        "trades": 44,
+        "wins": 18,
+        "losses": 26,
+        "breakevens": 0,
+        "win_rate_pct": 40.9,
+        "profit_factor": 0.37,
+        "net_pnl_usd": -1602.89,
+        "max_dd_pct": 17.89,
+        "max_dd_usd": 1788.93,
+        "biggest_sl_usd": 115.62
+      },
+      "in_sample": {
+        "trades": 21,
+        "wins": 5,
+        "losses": 16,
+        "breakevens": 0,
+        "win_rate_pct": 23.8,
+        "profit_factor": 0.17,
+        "net_pnl_usd": -1335.11,
+        "max_dd_pct": 13.35,
+        "max_dd_usd": 1335.11,
+        "biggest_sl_usd": 115.62
+      },
+      "out_of_sample": {
+        "trades": 23,
+        "wins": 13,
+        "losses": 10,
+        "breakevens": 0,
+        "win_rate_pct": 56.5,
+        "profit_factor": 0.71,
+        "net_pnl_usd": -267.78,
+        "max_dd_pct": 5.24,
+        "max_dd_usd": 453.82,
+        "biggest_sl_usd": 102.86
+      }
+    },
+    {
+      "iteration": "Iter1_StructuralGates",
+      "label": "FOREX_MEANREVERSION_BANDSNAP|EUR/USD|3m|Gates",
+      "strategy": "FOREX_MEANREVERSION_BANDSNAP",
+      "symbol": "EUR/USD",
+      "timeframe": "3m",
+      "filters": {
+        "max_15m_adx": 22,
+        "min_1h_atr_ratio": 0.75,
+        "max_spread_atr": 0.2
+      },
+      "geometry": {},
+      "elapsed_sec": 410.61,
+      "passed_target": false,
+      "full_year": {
+        "trades": 2,
+        "wins": 1,
+        "losses": 1,
+        "breakevens": 0,
+        "win_rate_pct": 50.0,
+        "profit_factor": 0.6,
+        "net_pnl_usd": -31.98,
+        "max_dd_pct": 0.8,
+        "max_dd_usd": 79.98,
+        "biggest_sl_usd": 79.98
+      },
+      "in_sample": {
+        "trades": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakevens": 0,
+        "win_rate_pct": 0.0,
+        "profit_factor": 0.0,
+        "net_pnl_usd": 0.0,
+        "max_dd_pct": 0.0,
+        "max_dd_usd": 0.0,
+        "biggest_sl_usd": 0.0
+      },
+      "out_of_sample": {
+        "trades": 2,
+        "wins": 1,
+        "losses": 1,
+        "breakevens": 0,
+        "win_rate_pct": 50.0,
+        "profit_factor": 0.6,
+        "net_pnl_usd": -31.98,
+        "max_dd_pct": 0.8,
+        "max_dd_usd": 79.98,
+        "biggest_sl_usd": 79.98
+      }
+    },
+    {
+      "iteration": "Iter1_StructuralGates",
+      "label": "FOREX_MEANREVERSION_BANDSNAP|USD/JPY|3m|Gates",
+      "strategy": "FOREX_MEANREVERSION_BANDSNAP",
+      "symbol": "USD/JPY",
+      "timeframe": "3m",
+      "filters": {
+        "max_15m_adx": 22,
+        "min_1h_atr_ratio": 0.75,
+        "max_spread_atr": 0.2
+      },
+      "geometry": {},
+      "elapsed_sec": 522.53,
+      "passed_target": false,
+      "full_year": {
+        "trades": 6,
+        "wins": 4,
+        "losses": 2,
+        "breakevens": 0,
+        "win_rate_pct": 66.7,
+        "profit_factor": 1.36,
+        "net_pnl_usd": 57.01,
+        "max_dd_pct": 1.59,
+        "max_dd_usd": 160.24,
+        "biggest_sl_usd": 81.04
+      },
+      "in_sample": {
+        "trades": 4,
+        "wins": 2,
+        "losses": 2,
+        "breakevens": 0,
+        "win_rate_pct": 50.0,
+        "profit_factor": 0.47,
+        "net_pnl_usd": -84.19,
+        "max_dd_pct": 1.59,
+        "max_dd_usd": 160.24,
+        "biggest_sl_usd": 81.04
+      },
+      "out_of_sample": {
+        "trades": 2,
+        "wins": 2,
+        "losses": 0,
+        "breakevens": 0,
+        "win_rate_pct": 100.0,
+        "profit_factor": 99.9,
+        "net_pnl_usd": 141.2,
+        "max_dd_pct": 0.0,
+        "max_dd_usd": 0.0,
+        "biggest_sl_usd": 0.0
+      }
+    },
+    {
+      "iteration": "Iter1_StructuralGates",
+      "label": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER|XAU/USD|3m|Gates",
+      "strategy": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER",
+      "symbol": "XAU/USD",
+      "timeframe": "3m",
+      "filters": {
+        "min_15m_adx": 18,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {},
+      "elapsed_sec": 252.61,
+      "passed_target": false,
+      "full_year": {
+        "trades": 148,
+        "wins": 51,
+        "losses": 97,
+        "breakevens": 0,
+        "win_rate_pct": 34.5,
+        "profit_factor": 0.74,
+        "net_pnl_usd": -1506.84,
+        "max_dd_pct": 17.98,
+        "max_dd_usd": 1833.28,
+        "biggest_sl_usd": 75.26
+      },
+      "in_sample": {
+        "trades": 101,
+        "wins": 32,
+        "losses": 69,
+        "breakevens": 0,
+        "win_rate_pct": 31.7,
+        "profit_factor": 0.68,
+        "net_pnl_usd": -1363.93,
+        "max_dd_pct": 15.29,
+        "max_dd_usd": 1559.13,
+        "biggest_sl_usd": 75.26
+      },
+      "out_of_sample": {
+        "trades": 47,
+        "wins": 19,
+        "losses": 28,
+        "breakevens": 0,
+        "win_rate_pct": 40.4,
+        "profit_factor": 0.91,
+        "net_pnl_usd": -142.91,
+        "max_dd_pct": 6.24,
+        "max_dd_usd": 556.65,
+        "biggest_sl_usd": 65.16
+      }
+    },
+    {
+      "iteration": "Iter1_StructuralGates",
+      "label": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER|XAU/USD|5m|Gates",
+      "strategy": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 18,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {},
+      "elapsed_sec": 133.7,
+      "passed_target": false,
+      "full_year": {
+        "trades": 75,
+        "wins": 26,
+        "losses": 49,
+        "breakevens": 0,
+        "win_rate_pct": 34.7,
+        "profit_factor": 0.74,
+        "net_pnl_usd": -811.38,
+        "max_dd_pct": 11.32,
+        "max_dd_usd": 1141.95,
+        "biggest_sl_usd": 76.4
+      },
+      "in_sample": {
+        "trades": 48,
+        "wins": 16,
+        "losses": 32,
+        "breakevens": 0,
+        "win_rate_pct": 33.3,
+        "profit_factor": 0.72,
+        "net_pnl_usd": -589.12,
+        "max_dd_pct": 7.19,
+        "max_dd_usd": 725.72,
+        "biggest_sl_usd": 76.4
+      },
+      "out_of_sample": {
+        "trades": 27,
+        "wins": 10,
+        "losses": 17,
+        "breakevens": 0,
+        "win_rate_pct": 37.0,
+        "profit_factor": 0.78,
+        "net_pnl_usd": -222.26,
+        "max_dd_pct": 4.94,
+        "max_dd_usd": 465.36,
+        "biggest_sl_usd": 68.91
+      }
+    },
+    {
+      "iteration": "Iter1_StructuralGates",
+      "label": "SESSION_MICRO_ORB_BREAKOUT|XAU/USD|5m|Gates",
+      "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 20,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {},
+      "elapsed_sec": 204.67,
+      "passed_target": false,
+      "full_year": {
+        "trades": 83,
+        "wins": 40,
+        "losses": 43,
+        "breakevens": 0,
+        "win_rate_pct": 48.2,
+        "profit_factor": 1.41,
+        "net_pnl_usd": 1185.84,
+        "max_dd_pct": 4.9,
+        "max_dd_usd": 521.9,
+        "biggest_sl_usd": 79.93
+      },
+      "in_sample": {
+        "trades": 63,
+        "wins": 29,
+        "losses": 34,
+        "breakevens": 0,
+        "win_rate_pct": 46.0,
+        "profit_factor": 1.22,
+        "net_pnl_usd": 515.89,
+        "max_dd_pct": 4.9,
+        "max_dd_usd": 521.9,
+        "biggest_sl_usd": 79.93
+      },
+      "out_of_sample": {
+        "trades": 20,
+        "wins": 11,
+        "losses": 9,
+        "breakevens": 0,
+        "win_rate_pct": 55.0,
+        "profit_factor": 2.29,
+        "net_pnl_usd": 669.95,
+        "max_dd_pct": 2.34,
+        "max_dd_usd": 251.42,
+        "biggest_sl_usd": 79.5
+      }
+    },
+    {
+      "iteration": "Iter1_StructuralGates",
+      "label": "VELOCITY_EMA_RIBBON_SCALPER|GBP/USD|5m|Gates",
+      "strategy": "VELOCITY_EMA_RIBBON_SCALPER",
+      "symbol": "GBP/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.22
+      },
+      "geometry": {},
+      "elapsed_sec": 249.28,
+      "passed_target": false,
+      "full_year": {
+        "trades": 53,
+        "wins": 17,
+        "losses": 36,
+        "breakevens": 0,
+        "win_rate_pct": 32.1,
+        "profit_factor": 0.56,
+        "net_pnl_usd": -1142.62,
+        "max_dd_pct": 13.76,
+        "max_dd_usd": 1406.97,
+        "biggest_sl_usd": 78.24
+      },
+      "in_sample": {
+        "trades": 31,
+        "wins": 10,
+        "losses": 21,
+        "breakevens": 0,
+        "win_rate_pct": 32.3,
+        "profit_factor": 0.53,
+        "net_pnl_usd": -743.52,
+        "max_dd_pct": 9.48,
+        "max_dd_usd": 969.56,
+        "biggest_sl_usd": 78.24
+      },
+      "out_of_sample": {
+        "trades": 22,
+        "wins": 7,
+        "losses": 15,
+        "breakevens": 0,
+        "win_rate_pct": 31.8,
+        "profit_factor": 0.62,
+        "net_pnl_usd": -399.1,
+        "max_dd_pct": 4.73,
+        "max_dd_usd": 437.41,
+        "biggest_sl_usd": 73.7
+      }
+    },
+    {
+      "iteration": "Iter1_StructuralGates",
+      "label": "VELOCITY_EMA_RIBBON_SCALPER|XAU/USD|5m|Gates",
+      "strategy": "VELOCITY_EMA_RIBBON_SCALPER",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.22
+      },
+      "geometry": {},
+      "elapsed_sec": 287.55,
+      "passed_target": false,
+      "full_year": {
+        "trades": 84,
+        "wins": 32,
+        "losses": 52,
+        "breakevens": 0,
+        "win_rate_pct": 38.1,
+        "profit_factor": 0.95,
+        "net_pnl_usd": -163.24,
+        "max_dd_pct": 8.24,
+        "max_dd_usd": 867.12,
+        "biggest_sl_usd": 88.95
+      },
+      "in_sample": {
+        "trades": 56,
+        "wins": 22,
+        "losses": 34,
+        "breakevens": 0,
+        "win_rate_pct": 39.3,
+        "profit_factor": 1.03,
+        "net_pnl_usd": 73.38,
+        "max_dd_pct": 5.34,
+        "max_dd_usd": 561.48,
+        "biggest_sl_usd": 88.95
+      },
+      "out_of_sample": {
+        "trades": 28,
+        "wins": 10,
+        "losses": 18,
+        "breakevens": 0,
+        "win_rate_pct": 35.7,
+        "profit_factor": 0.8,
+        "net_pnl_usd": -236.62,
+        "max_dd_pct": 5.24,
+        "max_dd_usd": 533.76,
+        "biggest_sl_usd": 74.63
+      }
+    },
+    {
+      "iteration": "Iter2_Geom100_0_SL1.5_TP0.80",
+      "label": "APEX_VWAP_MICRO_PULLBACK|XAU/USD|5m|Geom100_0_SL1.5_TP0.80",
+      "strategy": "APEX_VWAP_MICRO_PULLBACK",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.22
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 345.16,
+      "passed_target": false,
+      "full_year": {
+        "trades": 202,
+        "wins": 132,
+        "losses": 70,
+        "breakevens": 0,
+        "win_rate_pct": 65.3,
+        "profit_factor": 1.0,
+        "net_pnl_usd": -7.52,
+        "max_dd_pct": 9.95,
+        "max_dd_usd": 1045.91,
+        "biggest_sl_usd": 78.17
+      },
+      "in_sample": {
+        "trades": 140,
+        "wins": 91,
+        "losses": 49,
+        "breakevens": 0,
+        "win_rate_pct": 65.0,
+        "profit_factor": 0.98,
+        "net_pnl_usd": -56.1,
+        "max_dd_pct": 5.43,
+        "max_dd_usd": 571.23,
+        "biggest_sl_usd": 78.17
+      },
+      "out_of_sample": {
+        "trades": 62,
+        "wins": 41,
+        "losses": 21,
+        "breakevens": 0,
+        "win_rate_pct": 66.1,
+        "profit_factor": 1.03,
+        "net_pnl_usd": 48.58,
+        "max_dd_pct": 7.22,
+        "max_dd_usd": 737.35,
+        "biggest_sl_usd": 76.48
+      }
+    },
+    {
+      "iteration": "Iter2_Geom100_0_SL1.5_TP0.80",
+      "label": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION|BTC/USD|5m|Geom100_0_SL1.5_TP0.80",
+      "strategy": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION",
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 20,
+        "min_1h_atr_ratio": 0.95,
+        "max_spread_atr": 0.2
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 352.63,
+      "passed_target": false,
+      "full_year": {
+        "trades": 77,
+        "wins": 48,
+        "losses": 29,
+        "breakevens": 0,
+        "win_rate_pct": 62.3,
+        "profit_factor": 0.81,
+        "net_pnl_usd": -419.63,
+        "max_dd_pct": 5.89,
+        "max_dd_usd": 591.01,
+        "biggest_sl_usd": 77.51
+      },
+      "in_sample": {
+        "trades": 56,
+        "wins": 35,
+        "losses": 21,
+        "breakevens": 0,
+        "win_rate_pct": 62.5,
+        "profit_factor": 0.81,
+        "net_pnl_usd": -300.43,
+        "max_dd_pct": 4.02,
+        "max_dd_usd": 403.57,
+        "biggest_sl_usd": 77.51
+      },
+      "out_of_sample": {
+        "trades": 21,
+        "wins": 13,
+        "losses": 8,
+        "breakevens": 0,
+        "win_rate_pct": 61.9,
+        "profit_factor": 0.8,
+        "net_pnl_usd": -119.2,
+        "max_dd_pct": 2.67,
+        "max_dd_usd": 258.82,
+        "biggest_sl_usd": 74.55
+      }
+    },
+    {
+      "iteration": "Iter2_Geom100_0_SL1.5_TP0.80",
+      "label": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER|XAU/USD|3m|Geom100_0_SL1.5_TP0.80",
+      "strategy": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER",
+      "symbol": "XAU/USD",
+      "timeframe": "3m",
+      "filters": {
+        "min_15m_adx": 18,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 222.62,
+      "passed_target": false,
+      "full_year": {
+        "trades": 188,
+        "wins": 113,
+        "losses": 75,
+        "breakevens": 0,
+        "win_rate_pct": 60.1,
+        "profit_factor": 0.79,
+        "net_pnl_usd": -1054.14,
+        "max_dd_pct": 11.3,
+        "max_dd_usd": 1139.71,
+        "biggest_sl_usd": 74.33
+      },
+      "in_sample": {
+        "trades": 129,
+        "wins": 80,
+        "losses": 49,
+        "breakevens": 0,
+        "win_rate_pct": 62.0,
+        "profit_factor": 0.84,
+        "net_pnl_usd": -524.5,
+        "max_dd_pct": 6.81,
+        "max_dd_usd": 686.6,
+        "biggest_sl_usd": 74.33
+      },
+      "out_of_sample": {
+        "trades": 59,
+        "wins": 33,
+        "losses": 26,
+        "breakevens": 0,
+        "win_rate_pct": 55.9,
+        "profit_factor": 0.68,
+        "net_pnl_usd": -529.64,
+        "max_dd_pct": 5.63,
+        "max_dd_usd": 534.16,
+        "biggest_sl_usd": 70.58
+      }
+    },
+    {
+      "iteration": "Iter2_Geom100_0_SL1.5_TP0.80",
+      "label": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER|XAU/USD|5m|Geom100_0_SL1.5_TP0.80",
+      "strategy": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 18,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 120.22,
+      "passed_target": false,
+      "full_year": {
+        "trades": 98,
+        "wins": 61,
+        "losses": 37,
+        "breakevens": 0,
+        "win_rate_pct": 62.2,
+        "profit_factor": 0.86,
+        "net_pnl_usd": -365.65,
+        "max_dd_pct": 6.6,
+        "max_dd_usd": 662.76,
+        "biggest_sl_usd": 76.0
+      },
+      "in_sample": {
+        "trades": 62,
+        "wins": 38,
+        "losses": 24,
+        "breakevens": 0,
+        "win_rate_pct": 61.3,
+        "profit_factor": 0.83,
+        "net_pnl_usd": -274.05,
+        "max_dd_pct": 4.32,
+        "max_dd_usd": 433.83,
+        "biggest_sl_usd": 76.0
+      },
+      "out_of_sample": {
+        "trades": 36,
+        "wins": 23,
+        "losses": 13,
+        "breakevens": 0,
+        "win_rate_pct": 63.9,
+        "profit_factor": 0.9,
+        "net_pnl_usd": -91.6,
+        "max_dd_pct": 3.53,
+        "max_dd_usd": 343.19,
+        "biggest_sl_usd": 72.27
+      }
+    },
+    {
+      "iteration": "Iter2_Geom100_0_SL1.5_TP0.80",
+      "label": "SESSION_MICRO_ORB_BREAKOUT|XAU/USD|5m|Geom100_0_SL1.5_TP0.80",
+      "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 20,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 191.27,
+      "passed_target": true,
+      "full_year": {
+        "trades": 83,
+        "wins": 64,
+        "losses": 19,
+        "breakevens": 0,
+        "win_rate_pct": 77.1,
+        "profit_factor": 1.85,
+        "net_pnl_usd": 1110.94,
+        "max_dd_pct": 2.35,
+        "max_dd_usd": 236.48,
+        "biggest_sl_usd": 80.49
+      },
+      "in_sample": {
+        "trades": 63,
+        "wins": 48,
+        "losses": 15,
+        "breakevens": 0,
+        "win_rate_pct": 76.2,
+        "profit_factor": 1.67,
+        "net_pnl_usd": 716.15,
+        "max_dd_pct": 2.35,
+        "max_dd_usd": 236.48,
+        "biggest_sl_usd": 78.62
+      },
+      "out_of_sample": {
+        "trades": 20,
+        "wins": 16,
+        "losses": 4,
+        "breakevens": 0,
+        "win_rate_pct": 80.0,
+        "profit_factor": 2.68,
+        "net_pnl_usd": 394.79,
+        "max_dd_pct": 1.42,
+        "max_dd_usd": 154.49,
+        "biggest_sl_usd": 80.49
+      }
+    },
+    {
+      "iteration": "Iter2_Geom100_0_SL1.5_TP0.80",
+      "label": "VELOCITY_EMA_RIBBON_SCALPER|XAU/USD|5m|Geom100_0_SL1.5_TP0.80",
+      "strategy": "VELOCITY_EMA_RIBBON_SCALPER",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.22
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 253.04,
+      "passed_target": false,
+      "full_year": {
+        "trades": 91,
+        "wins": 58,
+        "losses": 33,
+        "breakevens": 0,
+        "win_rate_pct": 63.7,
+        "profit_factor": 0.9,
+        "net_pnl_usd": -226.44,
+        "max_dd_pct": 6.31,
+        "max_dd_usd": 653.75,
+        "biggest_sl_usd": 76.69
+      },
+      "in_sample": {
+        "trades": 62,
+        "wins": 42,
+        "losses": 20,
+        "breakevens": 0,
+        "win_rate_pct": 67.7,
+        "profit_factor": 1.08,
+        "net_pnl_usd": 106.75,
+        "max_dd_pct": 2.44,
+        "max_dd_usd": 253.09,
+        "biggest_sl_usd": 76.69
+      },
+      "out_of_sample": {
+        "trades": 29,
+        "wins": 16,
+        "losses": 13,
+        "breakevens": 0,
+        "win_rate_pct": 55.2,
+        "profit_factor": 0.63,
+        "net_pnl_usd": -333.19,
+        "max_dd_pct": 3.97,
+        "max_dd_usd": 401.55,
+        "biggest_sl_usd": 75.26
+      }
+    },
+    {
+      "iteration": "Iter2_Geom70_30_SL1.8_TP0.80",
+      "label": "APEX_VWAP_MICRO_PULLBACK|XAU/USD|5m|Geom70_30_SL1.8_TP0.80",
+      "strategy": "APEX_VWAP_MICRO_PULLBACK",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.22
+      },
+      "geometry": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 70.0,
+        "tp2_booking_pct": 30.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 338.83,
+      "passed_target": false,
+      "full_year": {
+        "trades": 188,
+        "wins": 128,
+        "losses": 60,
+        "breakevens": 0,
+        "win_rate_pct": 68.1,
+        "profit_factor": 0.99,
+        "net_pnl_usd": -53.67,
+        "max_dd_pct": 8.71,
+        "max_dd_usd": 911.17,
+        "biggest_sl_usd": 77.59
+      },
+      "in_sample": {
+        "trades": 129,
+        "wins": 88,
+        "losses": 41,
+        "breakevens": 0,
+        "win_rate_pct": 68.2,
+        "profit_factor": 0.97,
+        "net_pnl_usd": -83.64,
+        "max_dd_pct": 5.37,
+        "max_dd_usd": 561.9,
+        "biggest_sl_usd": 77.59
+      },
+      "out_of_sample": {
+        "trades": 59,
+        "wins": 40,
+        "losses": 19,
+        "breakevens": 0,
+        "win_rate_pct": 67.8,
+        "profit_factor": 1.02,
+        "net_pnl_usd": 29.97,
+        "max_dd_pct": 6.32,
+        "max_dd_usd": 643.79,
+        "biggest_sl_usd": 74.26
+      }
+    },
+    {
+      "iteration": "Iter2_Geom70_30_SL1.8_TP0.80",
+      "label": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION|BTC/USD|5m|Geom70_30_SL1.8_TP0.80",
+      "strategy": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION",
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 20,
+        "min_1h_atr_ratio": 0.95,
+        "max_spread_atr": 0.2
+      },
+      "geometry": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 70.0,
+        "tp2_booking_pct": 30.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 350.27,
+      "passed_target": false,
+      "full_year": {
+        "trades": 75,
+        "wins": 51,
+        "losses": 24,
+        "breakevens": 0,
+        "win_rate_pct": 68.0,
+        "profit_factor": 0.92,
+        "net_pnl_usd": -135.93,
+        "max_dd_pct": 4.96,
+        "max_dd_usd": 503.72,
+        "biggest_sl_usd": 77.87
+      },
+      "in_sample": {
+        "trades": 56,
+        "wins": 39,
+        "losses": 17,
+        "breakevens": 0,
+        "win_rate_pct": 69.6,
+        "profit_factor": 0.93,
+        "net_pnl_usd": -88.63,
+        "max_dd_pct": 2.81,
+        "max_dd_usd": 284.99,
+        "biggest_sl_usd": 77.87
+      },
+      "out_of_sample": {
+        "trades": 19,
+        "wins": 12,
+        "losses": 7,
+        "breakevens": 0,
+        "win_rate_pct": 63.2,
+        "profit_factor": 0.91,
+        "net_pnl_usd": -47.3,
+        "max_dd_pct": 2.67,
+        "max_dd_usd": 264.26,
+        "biggest_sl_usd": 75.3
+      }
+    },
+    {
+      "iteration": "Iter2_Geom70_30_SL1.8_TP0.80",
+      "label": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER|XAU/USD|3m|Geom70_30_SL1.8_TP0.80",
+      "strategy": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER",
+      "symbol": "XAU/USD",
+      "timeframe": "3m",
+      "filters": {
+        "min_15m_adx": 18,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 70.0,
+        "tp2_booking_pct": 30.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 219.6,
+      "passed_target": false,
+      "full_year": {
+        "trades": 174,
+        "wins": 110,
+        "losses": 64,
+        "breakevens": 0,
+        "win_rate_pct": 63.2,
+        "profit_factor": 0.72,
+        "net_pnl_usd": -1186.0,
+        "max_dd_pct": 13.05,
+        "max_dd_usd": 1322.87,
+        "biggest_sl_usd": 74.9
+      },
+      "in_sample": {
+        "trades": 120,
+        "wins": 78,
+        "losses": 42,
+        "breakevens": 0,
+        "win_rate_pct": 65.0,
+        "profit_factor": 0.75,
+        "net_pnl_usd": -703.75,
+        "max_dd_pct": 8.75,
+        "max_dd_usd": 886.52,
+        "biggest_sl_usd": 74.9
+      },
+      "out_of_sample": {
+        "trades": 54,
+        "wins": 32,
+        "losses": 22,
+        "breakevens": 0,
+        "win_rate_pct": 59.3,
+        "profit_factor": 0.64,
+        "net_pnl_usd": -482.25,
+        "max_dd_pct": 5.19,
+        "max_dd_usd": 482.25,
+        "biggest_sl_usd": 70.4
+      }
+    },
+    {
+      "iteration": "Iter2_Geom70_30_SL1.8_TP0.80",
+      "label": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER|XAU/USD|5m|Geom70_30_SL1.8_TP0.80",
+      "strategy": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 18,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 70.0,
+        "tp2_booking_pct": 30.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 117.87,
+      "passed_target": false,
+      "full_year": {
+        "trades": 89,
+        "wins": 58,
+        "losses": 31,
+        "breakevens": 0,
+        "win_rate_pct": 65.2,
+        "profit_factor": 0.8,
+        "net_pnl_usd": -405.08,
+        "max_dd_pct": 6.19,
+        "max_dd_usd": 623.17,
+        "biggest_sl_usd": 74.25
+      },
+      "in_sample": {
+        "trades": 57,
+        "wins": 37,
+        "losses": 20,
+        "breakevens": 0,
+        "win_rate_pct": 64.9,
+        "profit_factor": 0.79,
+        "net_pnl_usd": -272.74,
+        "max_dd_pct": 5.27,
+        "max_dd_usd": 530.22,
+        "biggest_sl_usd": 74.25
+      },
+      "out_of_sample": {
+        "trades": 32,
+        "wins": 21,
+        "losses": 11,
+        "breakevens": 0,
+        "win_rate_pct": 65.6,
+        "profit_factor": 0.81,
+        "net_pnl_usd": -132.34,
+        "max_dd_pct": 2.9,
+        "max_dd_usd": 281.72,
+        "biggest_sl_usd": 71.09
+      }
+    },
+    {
+      "iteration": "Iter2_Geom70_30_SL1.8_TP0.80",
+      "label": "SESSION_MICRO_ORB_BREAKOUT|XAU/USD|5m|Geom70_30_SL1.8_TP0.80",
+      "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 20,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 70.0,
+        "tp2_booking_pct": 30.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 177.87,
+      "passed_target": true,
+      "full_year": {
+        "trades": 83,
+        "wins": 65,
+        "losses": 18,
+        "breakevens": 0,
+        "win_rate_pct": 78.3,
+        "profit_factor": 1.75,
+        "net_pnl_usd": 911.46,
+        "max_dd_pct": 2.21,
+        "max_dd_usd": 221.62,
+        "biggest_sl_usd": 80.09
+      },
+      "in_sample": {
+        "trades": 63,
+        "wins": 49,
+        "losses": 14,
+        "breakevens": 0,
+        "win_rate_pct": 77.8,
+        "profit_factor": 1.57,
+        "net_pnl_usd": 563.7,
+        "max_dd_pct": 2.21,
+        "max_dd_usd": 221.62,
+        "biggest_sl_usd": 78.5
+      },
+      "out_of_sample": {
+        "trades": 20,
+        "wins": 16,
+        "losses": 4,
+        "breakevens": 0,
+        "win_rate_pct": 80.0,
+        "profit_factor": 2.54,
+        "net_pnl_usd": 347.76,
+        "max_dd_pct": 1.41,
+        "max_dd_usd": 151.37,
+        "biggest_sl_usd": 80.09
+      }
+    },
+    {
+      "iteration": "Iter2_Geom70_30_SL1.8_TP0.80",
+      "label": "VELOCITY_EMA_RIBBON_SCALPER|XAU/USD|5m|Geom70_30_SL1.8_TP0.80",
+      "strategy": "VELOCITY_EMA_RIBBON_SCALPER",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.22
+      },
+      "geometry": {
+        "sl_atr_mult": 1.8,
+        "tp1_atr_mult": 0.8,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 70.0,
+        "tp2_booking_pct": 30.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 254.26,
+      "passed_target": false,
+      "full_year": {
+        "trades": 90,
+        "wins": 60,
+        "losses": 30,
+        "breakevens": 0,
+        "win_rate_pct": 66.7,
+        "profit_factor": 0.85,
+        "net_pnl_usd": -315.82,
+        "max_dd_pct": 7.35,
+        "max_dd_usd": 763.22,
+        "biggest_sl_usd": 76.51
+      },
+      "in_sample": {
+        "trades": 61,
+        "wins": 44,
+        "losses": 17,
+        "breakevens": 0,
+        "win_rate_pct": 72.1,
+        "profit_factor": 1.09,
+        "net_pnl_usd": 103.97,
+        "max_dd_pct": 2.67,
+        "max_dd_usd": 276.74,
+        "biggest_sl_usd": 76.51
+      },
+      "out_of_sample": {
+        "trades": 29,
+        "wins": 16,
+        "losses": 13,
+        "breakevens": 0,
+        "win_rate_pct": 55.2,
+        "profit_factor": 0.53,
+        "net_pnl_usd": -419.79,
+        "max_dd_pct": 4.88,
+        "max_dd_usd": 493.75,
+        "biggest_sl_usd": 75.2
+      }
+    },
+    {
+      "iteration": "Iter2_Geom80_20_SL1.5_TP0.75",
+      "label": "APEX_VWAP_MICRO_PULLBACK|XAU/USD|5m|Geom80_20_SL1.5_TP0.75",
+      "strategy": "APEX_VWAP_MICRO_PULLBACK",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.22
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 80.0,
+        "tp2_booking_pct": 20.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 354.52,
+      "passed_target": false,
+      "full_year": {
+        "trades": 198,
+        "wins": 130,
+        "losses": 68,
+        "breakevens": 0,
+        "win_rate_pct": 65.7,
+        "profit_factor": 0.97,
+        "net_pnl_usd": -134.49,
+        "max_dd_pct": 9.72,
+        "max_dd_usd": 1017.09,
+        "biggest_sl_usd": 78.04
+      },
+      "in_sample": {
+        "trades": 138,
+        "wins": 91,
+        "losses": 47,
+        "breakevens": 0,
+        "win_rate_pct": 65.9,
+        "profit_factor": 0.97,
+        "net_pnl_usd": -84.56,
+        "max_dd_pct": 5.84,
+        "max_dd_usd": 610.83,
+        "biggest_sl_usd": 78.04
+      },
+      "out_of_sample": {
+        "trades": 60,
+        "wins": 39,
+        "losses": 21,
+        "breakevens": 0,
+        "win_rate_pct": 65.0,
+        "profit_factor": 0.97,
+        "net_pnl_usd": -49.93,
+        "max_dd_pct": 7.36,
+        "max_dd_usd": 750.38,
+        "biggest_sl_usd": 74.15
+      }
+    },
+    {
+      "iteration": "Iter2_Geom80_20_SL1.5_TP0.75",
+      "label": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION|BTC/USD|5m|Geom80_20_SL1.5_TP0.75",
+      "strategy": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION",
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 20,
+        "min_1h_atr_ratio": 0.95,
+        "max_spread_atr": 0.2
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 80.0,
+        "tp2_booking_pct": 20.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 364.06,
+      "passed_target": false,
+      "full_year": {
+        "trades": 75,
+        "wins": 47,
+        "losses": 28,
+        "breakevens": 0,
+        "win_rate_pct": 62.7,
+        "profit_factor": 0.82,
+        "net_pnl_usd": -373.18,
+        "max_dd_pct": 5.17,
+        "max_dd_usd": 518.95,
+        "biggest_sl_usd": 77.51
+      },
+      "in_sample": {
+        "trades": 56,
+        "wins": 36,
+        "losses": 20,
+        "breakevens": 0,
+        "win_rate_pct": 64.3,
+        "profit_factor": 0.84,
+        "net_pnl_usd": -238.76,
+        "max_dd_pct": 3.23,
+        "max_dd_usd": 323.56,
+        "biggest_sl_usd": 77.51
+      },
+      "out_of_sample": {
+        "trades": 19,
+        "wins": 11,
+        "losses": 8,
+        "breakevens": 0,
+        "win_rate_pct": 57.9,
+        "profit_factor": 0.77,
+        "net_pnl_usd": -134.42,
+        "max_dd_pct": 2.58,
+        "max_dd_usd": 251.89,
+        "biggest_sl_usd": 74.58
+      }
+    },
+    {
+      "iteration": "Iter2_Geom80_20_SL1.5_TP0.75",
+      "label": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER|XAU/USD|3m|Geom80_20_SL1.5_TP0.75",
+      "strategy": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER",
+      "symbol": "XAU/USD",
+      "timeframe": "3m",
+      "filters": {
+        "min_15m_adx": 18,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 80.0,
+        "tp2_booking_pct": 20.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 296.04,
+      "passed_target": false,
+      "full_year": {
+        "trades": 177,
+        "wins": 108,
+        "losses": 69,
+        "breakevens": 0,
+        "win_rate_pct": 61.0,
+        "profit_factor": 0.74,
+        "net_pnl_usd": -1204.11,
+        "max_dd_pct": 12.96,
+        "max_dd_usd": 1309.83,
+        "biggest_sl_usd": 74.33
+      },
+      "in_sample": {
+        "trades": 122,
+        "wins": 78,
+        "losses": 44,
+        "breakevens": 0,
+        "win_rate_pct": 63.9,
+        "profit_factor": 0.82,
+        "net_pnl_usd": -558.47,
+        "max_dd_pct": 7.1,
+        "max_dd_usd": 717.49,
+        "biggest_sl_usd": 74.33
+      },
+      "out_of_sample": {
+        "trades": 55,
+        "wins": 30,
+        "losses": 25,
+        "breakevens": 0,
+        "win_rate_pct": 54.5,
+        "profit_factor": 0.59,
+        "net_pnl_usd": -645.64,
+        "max_dd_pct": 6.84,
+        "max_dd_usd": 645.64,
+        "biggest_sl_usd": 70.58
+      }
+    },
+    {
+      "iteration": "Iter2_Geom80_20_SL1.5_TP0.75",
+      "label": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER|XAU/USD|5m|Geom80_20_SL1.5_TP0.75",
+      "strategy": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 18,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 80.0,
+        "tp2_booking_pct": 20.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 142.48,
+      "passed_target": false,
+      "full_year": {
+        "trades": 90,
+        "wins": 57,
+        "losses": 33,
+        "breakevens": 0,
+        "win_rate_pct": 63.3,
+        "profit_factor": 0.85,
+        "net_pnl_usd": -343.47,
+        "max_dd_pct": 5.64,
+        "max_dd_usd": 565.26,
+        "biggest_sl_usd": 73.29
+      },
+      "in_sample": {
+        "trades": 58,
+        "wins": 36,
+        "losses": 22,
+        "breakevens": 0,
+        "win_rate_pct": 62.1,
+        "profit_factor": 0.82,
+        "net_pnl_usd": -270.67,
+        "max_dd_pct": 4.27,
+        "max_dd_usd": 427.45,
+        "biggest_sl_usd": 73.29
+      },
+      "out_of_sample": {
+        "trades": 32,
+        "wins": 21,
+        "losses": 11,
+        "breakevens": 0,
+        "win_rate_pct": 65.6,
+        "profit_factor": 0.91,
+        "net_pnl_usd": -72.8,
+        "max_dd_pct": 2.81,
+        "max_dd_usd": 273.5,
+        "biggest_sl_usd": 72.27
+      }
+    },
+    {
+      "iteration": "Iter2_Geom80_20_SL1.5_TP0.75",
+      "label": "SESSION_MICRO_ORB_BREAKOUT|XAU/USD|5m|Geom80_20_SL1.5_TP0.75",
+      "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 20,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.25
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 80.0,
+        "tp2_booking_pct": 20.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 236.09,
+      "passed_target": true,
+      "full_year": {
+        "trades": 83,
+        "wins": 64,
+        "losses": 19,
+        "breakevens": 0,
+        "win_rate_pct": 77.1,
+        "profit_factor": 1.78,
+        "net_pnl_usd": 1013.67,
+        "max_dd_pct": 2.13,
+        "max_dd_usd": 213.46,
+        "biggest_sl_usd": 80.49
+      },
+      "in_sample": {
+        "trades": 63,
+        "wins": 48,
+        "losses": 15,
+        "breakevens": 0,
+        "win_rate_pct": 76.2,
+        "profit_factor": 1.59,
+        "net_pnl_usd": 626.6,
+        "max_dd_pct": 2.13,
+        "max_dd_usd": 213.46,
+        "biggest_sl_usd": 78.62
+      },
+      "out_of_sample": {
+        "trades": 20,
+        "wins": 16,
+        "losses": 4,
+        "breakevens": 0,
+        "win_rate_pct": 80.0,
+        "profit_factor": 2.65,
+        "net_pnl_usd": 387.07,
+        "max_dd_pct": 1.43,
+        "max_dd_usd": 154.49,
+        "biggest_sl_usd": 80.49
+      }
+    },
+    {
+      "iteration": "Iter2_Geom80_20_SL1.5_TP0.75",
+      "label": "VELOCITY_EMA_RIBBON_SCALPER|XAU/USD|5m|Geom80_20_SL1.5_TP0.75",
+      "strategy": "VELOCITY_EMA_RIBBON_SCALPER",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 0.9,
+        "max_spread_atr": 0.22
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 80.0,
+        "tp2_booking_pct": 20.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 263.45,
+      "passed_target": false,
+      "full_year": {
+        "trades": 91,
+        "wins": 60,
+        "losses": 31,
+        "breakevens": 0,
+        "win_rate_pct": 65.9,
+        "profit_factor": 0.89,
+        "net_pnl_usd": -232.5,
+        "max_dd_pct": 6.62,
+        "max_dd_usd": 685.84,
+        "biggest_sl_usd": 76.69
+      },
+      "in_sample": {
+        "trades": 62,
+        "wins": 43,
+        "losses": 19,
+        "breakevens": 0,
+        "win_rate_pct": 69.4,
+        "profit_factor": 1.02,
+        "net_pnl_usd": 31.04,
+        "max_dd_pct": 3.11,
+        "max_dd_usd": 322.48,
+        "biggest_sl_usd": 76.69
+      },
+      "out_of_sample": {
+        "trades": 29,
+        "wins": 17,
+        "losses": 12,
+        "breakevens": 0,
+        "win_rate_pct": 58.6,
+        "profit_factor": 0.68,
+        "net_pnl_usd": -263.54,
+        "max_dd_pct": 3.77,
+        "max_dd_usd": 378.46,
+        "biggest_sl_usd": 75.26
+      }
+    },
+    {
+      "iteration": "Iter3_StrictRegime_85_15",
+      "label": "APEX_VWAP_MICRO_PULLBACK|XAU/USD|5m|Strict85_15",
+      "strategy": "APEX_VWAP_MICRO_PULLBACK",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 25,
+        "min_1h_atr_ratio": 1.0,
+        "max_spread_atr": 0.2,
+        "min_body_ratio": 0.4
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.7,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 153.1,
+      "passed_target": false,
+      "full_year": {
+        "trades": 118,
+        "wins": 77,
+        "losses": 41,
+        "breakevens": 0,
+        "win_rate_pct": 65.3,
+        "profit_factor": 0.85,
+        "net_pnl_usd": -402.94,
+        "max_dd_pct": 9.09,
+        "max_dd_usd": 928.42,
+        "biggest_sl_usd": 75.39
+      },
+      "in_sample": {
+        "trades": 84,
+        "wins": 55,
+        "losses": 29,
+        "breakevens": 0,
+        "win_rate_pct": 65.5,
+        "profit_factor": 0.85,
+        "net_pnl_usd": -298.72,
+        "max_dd_pct": 5.32,
+        "max_dd_usd": 543.68,
+        "biggest_sl_usd": 75.39
+      },
+      "out_of_sample": {
+        "trades": 34,
+        "wins": 22,
+        "losses": 12,
+        "breakevens": 0,
+        "win_rate_pct": 64.7,
+        "profit_factor": 0.87,
+        "net_pnl_usd": -104.22,
+        "max_dd_pct": 4.61,
+        "max_dd_usd": 448.7,
+        "biggest_sl_usd": 70.54
+      }
+    },
+    {
+      "iteration": "Iter3_StrictRegime_85_15",
+      "label": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION|BTC/USD|5m|Strict85_15",
+      "strategy": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION",
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 24,
+        "min_1h_atr_ratio": 1.05,
+        "max_spread_atr": 0.18,
+        "min_body_ratio": 0.45,
+        "utc_windows": [
+          [
+            [
+              12,
+              0
+            ],
+            [
+              20,
+              0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.7,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 182.53,
+      "passed_target": false,
+      "full_year": {
+        "trades": 28,
+        "wins": 22,
+        "losses": 6,
+        "breakevens": 0,
+        "win_rate_pct": 78.6,
+        "profit_factor": 1.65,
+        "net_pnl_usd": 305.86,
+        "max_dd_pct": 1.85,
+        "max_dd_usd": 192.34,
+        "biggest_sl_usd": 79.71
+      },
+      "in_sample": {
+        "trades": 23,
+        "wins": 18,
+        "losses": 5,
+        "breakevens": 0,
+        "win_rate_pct": 78.3,
+        "profit_factor": 1.56,
+        "net_pnl_usd": 219.04,
+        "max_dd_pct": 1.85,
+        "max_dd_usd": 192.34,
+        "biggest_sl_usd": 79.71
+      },
+      "out_of_sample": {
+        "trades": 5,
+        "wins": 4,
+        "losses": 1,
+        "breakevens": 0,
+        "win_rate_pct": 80.0,
+        "profit_factor": 2.13,
+        "net_pnl_usd": 86.82,
+        "max_dd_pct": 0.75,
+        "max_dd_usd": 77.08,
+        "biggest_sl_usd": 77.08
+      }
+    },
+    {
+      "iteration": "Iter3_StrictRegime_85_15",
+      "label": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER|XAU/USD|3m|Strict85_15",
+      "strategy": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER",
+      "symbol": "XAU/USD",
+      "timeframe": "3m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 1.0,
+        "max_spread_atr": 0.22,
+        "utc_windows": [
+          [
+            [
+              7,
+              30
+            ],
+            [
+              10,
+              30
+            ]
+          ],
+          [
+            [
+              13,
+              0
+            ],
+            [
+              16,
+              30
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.7,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 189.52,
+      "passed_target": false,
+      "full_year": {
+        "trades": 60,
+        "wins": 41,
+        "losses": 19,
+        "breakevens": 0,
+        "win_rate_pct": 68.3,
+        "profit_factor": 0.92,
+        "net_pnl_usd": -103.09,
+        "max_dd_pct": 4.21,
+        "max_dd_usd": 433.7,
+        "biggest_sl_usd": 76.92
+      },
+      "in_sample": {
+        "trades": 45,
+        "wins": 32,
+        "losses": 13,
+        "breakevens": 0,
+        "win_rate_pct": 71.1,
+        "profit_factor": 1.05,
+        "net_pnl_usd": 43.5,
+        "max_dd_pct": 2.56,
+        "max_dd_usd": 263.37,
+        "biggest_sl_usd": 76.92
+      },
+      "out_of_sample": {
+        "trades": 15,
+        "wins": 9,
+        "losses": 6,
+        "breakevens": 0,
+        "win_rate_pct": 60.0,
+        "profit_factor": 0.66,
+        "net_pnl_usd": -146.59,
+        "max_dd_pct": 1.99,
+        "max_dd_usd": 200.05,
+        "biggest_sl_usd": 76.02
+      }
+    },
+    {
+      "iteration": "Iter3_StrictRegime_85_15",
+      "label": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER|XAU/USD|5m|Strict85_15",
+      "strategy": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 1.0,
+        "max_spread_atr": 0.22,
+        "utc_windows": [
+          [
+            [
+              7,
+              30
+            ],
+            [
+              10,
+              30
+            ]
+          ],
+          [
+            [
+              13,
+              0
+            ],
+            [
+              16,
+              30
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.7,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 100.07,
+      "passed_target": false,
+      "full_year": {
+        "trades": 39,
+        "wins": 24,
+        "losses": 15,
+        "breakevens": 0,
+        "win_rate_pct": 61.5,
+        "profit_factor": 0.72,
+        "net_pnl_usd": -282.95,
+        "max_dd_pct": 3.82,
+        "max_dd_usd": 383.36,
+        "biggest_sl_usd": 73.29
+      },
+      "in_sample": {
+        "trades": 29,
+        "wins": 18,
+        "losses": 11,
+        "breakevens": 0,
+        "win_rate_pct": 62.1,
+        "profit_factor": 0.73,
+        "net_pnl_usd": -196.63,
+        "max_dd_pct": 3.61,
+        "max_dd_usd": 361.83,
+        "biggest_sl_usd": 73.29
+      },
+      "out_of_sample": {
+        "trades": 10,
+        "wins": 6,
+        "losses": 4,
+        "breakevens": 0,
+        "win_rate_pct": 60.0,
+        "profit_factor": 0.68,
+        "net_pnl_usd": -86.32,
+        "max_dd_pct": 2.01,
+        "max_dd_usd": 197.96,
+        "biggest_sl_usd": 72.05
+      }
+    },
+    {
+      "iteration": "Iter3_StrictRegime_85_15",
+      "label": "SESSION_MICRO_ORB_BREAKOUT|XAU/USD|5m|Strict85_15",
+      "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 1.0,
+        "max_spread_atr": 0.22,
+        "min_body_ratio": 0.35
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.7,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 123.89,
+      "passed_target": true,
+      "full_year": {
+        "trades": 44,
+        "wins": 37,
+        "losses": 7,
+        "breakevens": 0,
+        "win_rate_pct": 84.1,
+        "profit_factor": 2.82,
+        "net_pnl_usd": 777.94,
+        "max_dd_pct": 1.44,
+        "max_dd_usd": 154.49,
+        "biggest_sl_usd": 80.15
+      },
+      "in_sample": {
+        "trades": 31,
+        "wins": 27,
+        "losses": 4,
+        "breakevens": 0,
+        "win_rate_pct": 87.1,
+        "profit_factor": 3.14,
+        "net_pnl_usd": 580.51,
+        "max_dd_pct": 0.74,
+        "max_dd_usd": 74.37,
+        "biggest_sl_usd": 74.37
+      },
+      "out_of_sample": {
+        "trades": 13,
+        "wins": 10,
+        "losses": 3,
+        "breakevens": 0,
+        "win_rate_pct": 76.9,
+        "profit_factor": 2.28,
+        "net_pnl_usd": 197.43,
+        "max_dd_pct": 1.44,
+        "max_dd_usd": 154.49,
+        "biggest_sl_usd": 80.15
+      }
+    },
+    {
+      "iteration": "Iter3_StrictRegime_85_15",
+      "label": "VELOCITY_EMA_RIBBON_SCALPER|XAU/USD|5m|Strict85_15",
+      "strategy": "VELOCITY_EMA_RIBBON_SCALPER",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 25,
+        "min_1h_atr_ratio": 1.0,
+        "max_spread_atr": 0.2,
+        "min_body_ratio": 0.4
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.7,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 120.26,
+      "passed_target": false,
+      "full_year": {
+        "trades": 41,
+        "wins": 25,
+        "losses": 16,
+        "breakevens": 0,
+        "win_rate_pct": 61.0,
+        "profit_factor": 0.6,
+        "net_pnl_usd": -426.15,
+        "max_dd_pct": 5.66,
+        "max_dd_usd": 567.91,
+        "biggest_sl_usd": 74.81
+      },
+      "in_sample": {
+        "trades": 29,
+        "wins": 18,
+        "losses": 11,
+        "breakevens": 0,
+        "win_rate_pct": 62.1,
+        "profit_factor": 0.62,
+        "net_pnl_usd": -288.76,
+        "max_dd_pct": 3.64,
+        "max_dd_usd": 364.99,
+        "biggest_sl_usd": 74.81
+      },
+      "out_of_sample": {
+        "trades": 12,
+        "wins": 7,
+        "losses": 5,
+        "breakevens": 0,
+        "win_rate_pct": 58.3,
+        "profit_factor": 0.58,
+        "net_pnl_usd": -137.39,
+        "max_dd_pct": 2.49,
+        "max_dd_usd": 241.86,
+        "biggest_sl_usd": 68.35
+      }
+    },
+    {
+      "iteration": "Iter4_Refinement",
+      "label": "APEX_VWAP_MICRO_PULLBACK|XAU/USD|5m|RefinedB_ADX28",
+      "strategy": "APEX_VWAP_MICRO_PULLBACK",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 28,
+        "min_1h_atr_ratio": 1.0,
+        "max_spread_atr": 0.18
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 178.29,
+      "passed_target": false,
+      "full_year": {
+        "trades": 100,
+        "wins": 63,
+        "losses": 37,
+        "breakevens": 0,
+        "win_rate_pct": 63.0,
+        "profit_factor": 0.85,
+        "net_pnl_usd": -365.48,
+        "max_dd_pct": 8.79,
+        "max_dd_usd": 887.98,
+        "biggest_sl_usd": 75.16
+      },
+      "in_sample": {
+        "trades": 72,
+        "wins": 44,
+        "losses": 28,
+        "breakevens": 0,
+        "win_rate_pct": 61.1,
+        "profit_factor": 0.77,
+        "net_pnl_usd": -420.03,
+        "max_dd_pct": 5.76,
+        "max_dd_usd": 582.38,
+        "biggest_sl_usd": 75.16
+      },
+      "out_of_sample": {
+        "trades": 28,
+        "wins": 19,
+        "losses": 9,
+        "breakevens": 0,
+        "win_rate_pct": 67.9,
+        "profit_factor": 1.09,
+        "net_pnl_usd": 54.55,
+        "max_dd_pct": 4.17,
+        "max_dd_usd": 401.17,
+        "biggest_sl_usd": 69.24
+      }
+    },
+    {
+      "iteration": "Iter4_Refinement",
+      "label": "APEX_VWAP_MICRO_PULLBACK|XAU/USD|5m|RefinedA_ADX25",
+      "strategy": "APEX_VWAP_MICRO_PULLBACK",
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 25,
+        "min_1h_atr_ratio": 0.95,
+        "max_spread_atr": 0.2
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 217.1,
+      "passed_target": false,
+      "full_year": {
+        "trades": 153,
+        "wins": 95,
+        "losses": 58,
+        "breakevens": 0,
+        "win_rate_pct": 62.1,
+        "profit_factor": 0.8,
+        "net_pnl_usd": -783.28,
+        "max_dd_pct": 13.72,
+        "max_dd_usd": 1412.37,
+        "biggest_sl_usd": 76.35
+      },
+      "in_sample": {
+        "trades": 107,
+        "wins": 68,
+        "losses": 39,
+        "breakevens": 0,
+        "win_rate_pct": 63.6,
+        "profit_factor": 0.85,
+        "net_pnl_usd": -401.02,
+        "max_dd_pct": 7.72,
+        "max_dd_usd": 794.71,
+        "biggest_sl_usd": 76.35
+      },
+      "out_of_sample": {
+        "trades": 46,
+        "wins": 27,
+        "losses": 19,
+        "breakevens": 0,
+        "win_rate_pct": 58.7,
+        "profit_factor": 0.69,
+        "net_pnl_usd": -382.26,
+        "max_dd_pct": 8.46,
+        "max_dd_usd": 820.25,
+        "biggest_sl_usd": 70.76
+      }
+    },
+    {
+      "iteration": "Iter4_Refinement",
+      "label": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION|BTC/USD|5m|RefinedA",
+      "strategy": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION",
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 1.0,
+        "max_spread_atr": 0.18,
+        "min_body_ratio": 0.4,
+        "utc_windows": [
+          [
+            [
+              11,
+              0
+            ],
+            [
+              21,
+              0
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.7,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 85.0,
+        "tp2_booking_pct": 15.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 189.14,
+      "passed_target": false,
+      "full_year": {
+        "trades": 36,
+        "wins": 26,
+        "losses": 10,
+        "breakevens": 0,
+        "win_rate_pct": 72.2,
+        "profit_factor": 1.15,
+        "net_pnl_usd": 114.5,
+        "max_dd_pct": 1.86,
+        "max_dd_usd": 190.48,
+        "biggest_sl_usd": 78.51
+      },
+      "in_sample": {
+        "trades": 30,
+        "wins": 22,
+        "losses": 8,
+        "breakevens": 0,
+        "win_rate_pct": 73.3,
+        "profit_factor": 1.18,
+        "net_pnl_usd": 108.1,
+        "max_dd_pct": 1.86,
+        "max_dd_usd": 190.48,
+        "biggest_sl_usd": 78.51
+      },
+      "out_of_sample": {
+        "trades": 6,
+        "wins": 4,
+        "losses": 2,
+        "breakevens": 0,
+        "win_rate_pct": 66.7,
+        "profit_factor": 1.04,
+        "net_pnl_usd": 6.4,
+        "max_dd_pct": 1.51,
+        "max_dd_usd": 154.88,
+        "biggest_sl_usd": 77.8
+      }
+    },
+    {
+      "iteration": "Iter4_Refinement",
+      "label": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION|BTC/USD|5m|RefinedB_24_7",
+      "strategy": "CRYPTO_VOLATILITY_SQUEEZE_IGNITION",
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "filters": {
+        "min_15m_adx": 24,
+        "min_1h_atr_ratio": 1.05,
+        "max_spread_atr": 0.18,
+        "min_body_ratio": 0.45
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 202.15,
+      "passed_target": false,
+      "full_year": {
+        "trades": 48,
+        "wins": 33,
+        "losses": 15,
+        "breakevens": 0,
+        "win_rate_pct": 68.8,
+        "profit_factor": 1.01,
+        "net_pnl_usd": 13.16,
+        "max_dd_pct": 4.23,
+        "max_dd_usd": 436.45,
+        "biggest_sl_usd": 79.71
+      },
+      "in_sample": {
+        "trades": 36,
+        "wins": 25,
+        "losses": 11,
+        "breakevens": 0,
+        "win_rate_pct": 69.4,
+        "profit_factor": 1.04,
+        "net_pnl_usd": 35.27,
+        "max_dd_pct": 3.08,
+        "max_dd_usd": 318.05,
+        "biggest_sl_usd": 79.71
+      },
+      "out_of_sample": {
+        "trades": 12,
+        "wins": 8,
+        "losses": 4,
+        "breakevens": 0,
+        "win_rate_pct": 66.7,
+        "profit_factor": 0.93,
+        "net_pnl_usd": -22.11,
+        "max_dd_pct": 1.52,
+        "max_dd_usd": 152.27,
+        "biggest_sl_usd": 76.46
+      }
+    },
+    {
+      "iteration": "Iter4_Refinement",
+      "label": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER|XAU/USD|3m|Refined_100_0",
+      "strategy": "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER",
+      "symbol": "XAU/USD",
+      "timeframe": "3m",
+      "filters": {
+        "min_15m_adx": 22,
+        "min_1h_atr_ratio": 0.95,
+        "max_spread_atr": 0.2,
+        "utc_windows": [
+          [
+            [
+              7,
+              30
+            ],
+            [
+              10,
+              30
+            ]
+          ],
+          [
+            [
+              13,
+              0
+            ],
+            [
+              16,
+              30
+            ]
+          ]
+        ]
+      },
+      "geometry": {
+        "sl_atr_mult": 1.5,
+        "tp1_atr_mult": 0.75,
+        "tp2_rr_mult": 1.15,
+        "tp3_rr_mult": 2.2,
+        "tp1_booking_pct": 100.0,
+        "tp2_booking_pct": 0.0,
+        "tp3_booking_pct": 0.0
+      },
+      "elapsed_sec": 139.38,
+      "passed_target": false,
+      "full_year": {
+        "trades": 87,
+        "wins": 57,
+        "losses": 30,
+        "breakevens": 0,
+        "win_rate_pct": 65.5,
+        "profit_factor": 0.91,
+        "net_pnl_usd": -188.07,
+        "max_dd_pct": 4.35,
+        "max_dd_usd": 444.41,
+        "biggest_sl_usd": 76.41
+      },
+      "in_sample": {
+        "trades": 61,
+        "wins": 42,
+        "losses": 19,
+        "breakevens": 0,
+        "win_rate_pct": 68.9,
+        "profit_factor": 1.06,
+        "net_pnl_usd": 80.99,
+        "max_dd_pct": 2.92,
+        "max_dd_usd": 298.13,
+        "biggest_sl_usd": 76.41
+      },
+      "out_of_sample": {
+        "trades": 26,
+        "wins": 15,
+        "losses": 11,
+        "breakevens": 0,
+        "win_rate_pct": 57.7,
+        "profit_factor": 0.66,
+        "net_pnl_usd": -269.06,
+        "max_dd_pct": 4.35,
+        "max_dd_usd": 444.41,
+        "biggest_sl_usd": 76.02
+      }
+    }
+  ],
+  "total_elapsed_sec": 331.44
+}

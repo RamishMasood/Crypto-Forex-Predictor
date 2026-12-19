@@ -1,16 +1,98 @@
 {
   "selected_symbols": [
     "XAU/USD",
-    "BTC/USD"
+    "BTC/USD",
+    "EUR/USD",
+    "GBP/USD",
+    "USD/JPY",
+    "AUD/USD",
+    "GBP/AUD"
   ],
   "timeframes": [
     "1m",
-    "30m"
+    "3m",
+    "5m",
+    "15m",
+    "30m",
+    "1h"
   ],
   "active_strategies": [
-    "BOOK_1M_PATS_H2L2_SCALPER"
+    "CONNORS_1M_MICRO_DIP_SNIPER",
+    "SNIPER_LIQUIDITY_BOS_FVG",
+    "GOLD_1M_IMPULSE_PULLBACK_SNIPER",
+    "GOLD_LIQUIDITY_SWEEP_FVG_SNIPER",
+    "NEWS_POST_T1M_PULLBACK_SNIPER",
+    "DEFAULT",
+    "VIVEK_YADAV",
+    "BERND_SKORUPINSKI",
+    "ICT",
+    "STEVEN_HART",
+    "RAYNER_TEO",
+    "CRYPTO_CRED",
+    "NDEMAZEAH_GODLOVE",
+    "ROSS_CAMERON",
+    "ADAM_KHOO",
+    "ARIEL_ZWECHER",
+    "OLIVER_VELEZ",
+    "TRADE_PRO",
+    "KRISTJAN_QULLAMAGGIE",
+    "GCR",
+    "WAQAR_ZAKA",
+    "WAQAR_ASIM",
+    "EUGENE_NG_AH_SIO",
+    "PAUL_FTMO",
+    "RICHARD_DENNIS",
+    "MARK_MINERVINI",
+    "AL_BROOKS",
+    "BOB_VOLMAN",
+    "TOM_HOUGAARD",
+    "LARRY_WILLIAMS",
+    "NICOLAS_DARVAS",
+    "TOBY_CRABEL",
+    "LINDA_RASCHKE",
+    "APEX_VWAP_MICRO_PULLBACK",
+    "CRYPTO_VOLATILITY_SQUEEZE_IGNITION",
+    "FOREX_MEANREVERSION_BANDSNAP",
+    "SESSION_MICRO_ORB_BREAKOUT",
+    "VELOCITY_EMA_RIBBON_SCALPER",
+    "QUANT_1M_VWAP_ZSCORE_SNAPBACK",
+    "QUANT_1M_SQUEEZE_EXPLOSION",
+    "BOOK_1M_PATS_H2L2_SCALPER",
+    "BOOK_1M_TURTLE_SOUP_SWEEP",
+    "M5_VWAP_PULLBACK_M1_LIMIT",
+    "SWEEP_RECLAIM_LIMIT_3M5M",
+    "CONNORS_MULTI_BAR_RSI2_5M",
+    "ORB_BREAK_RETEST_LIMIT_5M",
+    "H1_M5_EMA_STOPLIMIT_1TO1",
+    "M5_BB_KC_SQUEEZE_INSIDE",
+    "M5_RANGE_BB_RSI2_SNAPBACK",
+    "ASIAN_NIGHT_REVERSION_5M",
+    "NEXT_CANDLE_MICRO_3M5M"
   ],
-  "strategy_pair_whitelist": {},
+  "strategy_pair_whitelist": {
+    "BOOK_1M_PATS_H2L2_SCALPER": [
+      [
+        "XAU/USD",
+        "1m"
+      ]
+    ],
+    "BOOK_1M_TURTLE_SOUP_SWEEP": [
+      [
+        "BTC/USD",
+        "1m"
+      ]
+    ],
+    "TOM_HOUGAARD": [
+      [
+        "BTC/USD",
+        "30m"
+      ],
+      [
+        "XAU/USD",
+        "30m"
+      ]
+    ]
+  },
   "symbol_strategy_overrides": {
     "XAU/USD::BOOK_1M_PATS_H2L2_SCALPER": {
       "scalp_exit_mode": "PATS_HIGH_WR",
@@ -38,8 +120,8 @@
       ]
     }
   },
-  "date_from": "2026-06-01",
-  "date_to": "2026-09-30",
+  "date_from": "2026-10-25",
+  "date_to": "2026-12-19",
   "initial_balance": 1000.0,
   "target_trades_per_symbol": 0,
   "scan_delay_mins": 0.25,
@@ -92,5 +174,6 @@
   "tom_allowed_tfs": [
     "30m"
   ],
+  "isolated_news_sniper_enabled": false,
   "max_hold_bars": null
 }

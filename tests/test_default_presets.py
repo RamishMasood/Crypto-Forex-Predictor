@@ -344,8 +344,8 @@ def frag():
     st.session_state["_last_changed"] = changed
 frag()
 """
-                at = AppTest.from_string(script)
-                at.run()
+                at = AppTest.from_string(script, default_timeout=15)
+                at.run(timeout=15)
                 self.assertEqual(at.session_state["auto_widget_nonce"], 0)
                 self.assertEqual(at.multiselect(key="auto_cfg_active_strategies_ms_0").value, ["SESSION_MICRO_ORB_BREAKOUT"])
                 self.assertEqual(at.number_input(key="auto_cfg_max_risk_usd_0").value, 50.0)

@@ -714,52 +714,81 @@ class MT5BacktestEngine:
         """
         p1_pct, p2_pct, p3_pct = booking_pcts if booking_pcts else (65.0, 20.0, 15.0)
         norm_sum = (p1_pct + p2_pct + p3_pct) if (p1_pct + p2_pct + p3_pct) > 0 else 100.0
-        norm_p1 = p1_pct / norm_sum
-        norm_p2 = p2_pct / norm_sum
-        norm_p3 = p3_pct / norm_sum
+        norm_p1 = max(0.0, p1_pct) / norm_sum
+        norm_p2 = max(0.0, p2_pct) / norm_sum
+        norm_p3 = max(0.0, p3_pct) / norm_sum
 
         total_lots = max(vol_min, round(round(batch_lot_size / vol_step) * vol_step, 4))
-        # Single-target 100% allocation mode (e.g. 1m Book Scalpers: put 100% of total_lots on TP1)
+        # Single-target 100% allocation modes
         if norm_p1 >= 0.999 and norm_p2 <= 0.001 and norm_p3 <= 0.001:
             return round(total_lots, 4), 0.0, 0.0
-        if abs(total_lots - round(3 * vol_min, 4)) < 1e-5:
-            if booking_pcts and norm_p1 >= 0.55 and norm_p3 < 0.15:
-                lot1 = round(2 * vol_min, 4)
-                lot2 = round(vol_min, 4)
-                lot3 = 0.0
+        if norm_p2 >= 0.999 and norm_p1 <= 0.001 and norm_p3 <= 0.001:
+            return 0.0, round(total_lots, 4), 0.0
+        if norm_p3 >= 0.999 and norm_p1 <= 0.001 and norm_p2 <= 0.001:
+            return 0.0, 0.0, round(total_lots, 4)
+
+        if abs(total_lots - round(vol_min, 4)) < 1e-5 or total_lots < round(2 * vol_min, 4):
+            if norm_p1 >= norm_p2 and norm_p1 >= norm_p3:
+                return round(total_lots, 4), 0.0, 0.0
+            elif norm_p2 >= norm_p3:
+                return 0.0, round(total_lots, 4), 0.0
             else:
-                lot1 = round(vol_min, 4)
-                lot2 = round(vol_min, 4)
-                lot3 = round(vol_min, 4)
-        elif abs(total_lots - round(2 * vol_min, 4)) < 1e-5:
-            lot1 = round(vol_min, 4)
-            lot2 = round(vol_min, 4)
-            lot3 = 0.0
-        elif abs(total_lots - round(vol_min, 4)) < 1e-5 or total_lots < round(2 * vol_min, 4):
-            lot1 = round(total_lots, 4)
-            lot2 = 0.0
-            lot3 = 0.0
-        elif total_lots > round(3 * vol_min, 4):
-            max_lot1 = round(total_lots - 2 * vol_min, 4) if norm_p3 > 0.05 else round(total_lots - vol_min, 4)
-            raw_lot1 = round(total_lots * norm_p1, 4)
-            steps1 = max(1, min(int(round(max_lot1 / vol_step)), int(round(raw_lot1 / vol_step))))
+                return 0.0, 0.0, round(total_lots, 4)
+
+        if abs(total_lots - round(2 * vol_min, 4)) < 1e-5:
+            if norm_p1 <= 0.001:
+                return 0.0, round(vol_min, 4), round(vol_min, 4)
+            elif norm_p2 <= 0.001:
+                return round(vol_min, 4), 0.0, round(vol_min, 4)
+            else:
+                return round(vol_min, 4), round(vol_min, 4), 0.0
+
+        if abs(total_lots - round(3 * vol_min, 4)) < 1e-5:
+            if norm_p1 <= 0.001:
+                if norm_p2 >= 0.55:
+                    return 0.0, round(2 * vol_min, 4), round(vol_min, 4)
+                return 0.0, round(vol_min, 4), round(2 * vol_min, 4)
+            if norm_p2 <= 0.001:
+                if norm_p1 >= 0.55:
+                    return round(2 * vol_min, 4), 0.0, round(vol_min, 4)
+                return round(vol_min, 4), 0.0, round(2 * vol_min, 4)
+            if norm_p3 < 0.15:
+                if norm_p2 >= 0.55:
+                    return round(vol_min, 4), round(2 * vol_min, 4), 0.0
+                return round(2 * vol_min, 4), round(vol_min, 4), 0.0
+            return round(vol_min, 4), round(vol_min, 4), round(vol_min, 4)
+
+        # total_lots > 3 * vol_min: proportional step allocation respecting 0% TPs
+        total_steps = int(round(total_lots / vol_step))
+        min_step = max(1, int(round(vol_min / vol_step)))
+
+        if norm_p1 <= 0.001:
+            lot1 = 0.0
+        else:
+            other_active = (1 if norm_p2 > 0.001 else 0) + (1 if norm_p3 > 0.001 else 0)
+            max_steps1 = max(min_step, total_steps - other_active * min_step)
+            raw_steps1 = int(round(total_steps * norm_p1))
+            steps1 = max(min_step, min(max_steps1, raw_steps1))
             lot1 = round(steps1 * vol_step, 4)
 
-            remaining = round(total_lots - lot1, 4)
-            if norm_p3 <= 0.01:
-                lot2 = remaining
-                lot3 = 0.0
-            else:
-                p2_of_rem = norm_p2 / (norm_p2 + norm_p3) if (norm_p2 + norm_p3) > 0 else 0.60
-                max_lot2 = round(remaining - vol_min, 4)
-                raw_lot2 = round(remaining * p2_of_rem, 4)
-                steps2 = max(1, min(int(round(max_lot2 / vol_step)), int(round(raw_lot2 / vol_step))))
-                lot2 = round(steps2 * vol_step, 4)
-                lot3 = round(remaining - lot2, 4)
-        else:
-            lot1 = round(total_lots, 4)
-            lot2 = 0.0
+        remaining = round(total_lots - lot1, 4)
+        rem_steps = max(0, int(round(remaining / vol_step)))
+        if rem_steps == 0:
+            return lot1, 0.0, 0.0
+
+        if norm_p3 <= 0.001:
+            lot2 = remaining
             lot3 = 0.0
+        elif norm_p2 <= 0.001:
+            lot2 = 0.0
+            lot3 = remaining
+        else:
+            p2_of_rem = norm_p2 / (norm_p2 + norm_p3) if (norm_p2 + norm_p3) > 0 else 0.60
+            max_steps2 = max(min_step, rem_steps - min_step)
+            raw_steps2 = int(round(rem_steps * p2_of_rem))
+            steps2 = max(min_step, min(max_steps2, raw_steps2))
+            lot2 = round(steps2 * vol_step, 4)
+            lot3 = round(remaining - lot2, 4)
 
         return round(lot1, 4), round(lot2, 4), round(lot3, 4)
 
@@ -1102,7 +1131,7 @@ class MT5BacktestEngine:
 
         # Attach closed-bar 1H volatility regime columns onto 5m (ORB) or 1m (PATS VolGate) feeds (zero lookahead)
         attach_5m_vol = ('SESSION_MICRO_ORB_BREAKOUT' in strategies)
-        attach_1m_vol = bool(cfg.get('pats_vol_regime_enabled', False)) or any(
+        attach_1m_vol = ('CONNORS_1M_MICRO_DIP_SNIPER' in strategies) or bool(cfg.get('pats_vol_regime_enabled', False)) or any(
             bool((v or {}).get('pats_vol_regime_enabled', False)) for v in symbol_strategy_overrides.values()
         )
         if attach_5m_vol or attach_1m_vol:
@@ -1296,6 +1325,9 @@ class MT5BacktestEngine:
                 if b['symbol'] != sym:
                     surviving_batches.append(b)
                     continue
+                if str(b.get('timeframe', '')).lower().strip() != str(tf).lower().strip():
+                    surviving_batches.append(b)
+                    continue
 
                 # Multi-Timeframe deduplication:
                 # Prevent auditing the exact same batch twice if multiple timeframe events have identical timestamp,
@@ -1307,6 +1339,80 @@ class MT5BacktestEngine:
                     surviving_batches.append(b)
                     continue
                 b['last_eval_time'] = cur_time
+
+                # Strict Honest Pending LIMIT / STOP_LIMIT Order Lifecycle (Zero Fake Fills)
+                if b.get('status') == 'PENDING_LIMIT':
+                    if str(b.get('timeframe', '')).lower() != str(tf).lower():
+                        surviving_batches.append(b)
+                        continue
+                    _lim_p = float(b.get('limit_price') or b['entry_price'])
+                    _bars_waited = idx - int(b.get('limit_placed_bar_idx', idx))
+                    _filled = (cur_low + cur_spread < _lim_p) if b['action'] == 'BUY' else (cur_high > _lim_p)
+                    if _filled:
+                        b['status'] = 'OPEN'
+                        b['entry_price'] = _lim_p
+                        b['entry_bar_idx'] = idx
+                        b['executed_at'] = cur_time.isoformat()
+                        b['filled_at'] = cur_time.isoformat()
+                        # Fall through on exact fill bar so worst_case_sl_first checks SL immediately!
+                    elif _bars_waited >= int(b.get('limit_expiry_bars', 3) or 3):
+                        # Cancelled cleanly (0 PnL, does not affect SL streaks)
+                        continue
+                    else:
+                        surviving_batches.append(b)
+                        continue
+                elif b.get('status') == 'PENDING_STOP_LIMIT':
+                    if str(b.get('timeframe', '')).lower() != str(tf).lower():
+                        surviving_batches.append(b)
+                        continue
+                    _stop_p = float(b.get('stop_price') or b['entry_price'])
+                    _lim_p = float(b.get('limit_price') or _stop_p)
+                    _bars_waited = idx - int(b.get('limit_placed_bar_idx', idx))
+                    if b['action'] == 'BUY':
+                        _triggered = (cur_high + cur_spread >= _stop_p)
+                        if _triggered:
+                            _fill_p = max(_stop_p + cur_spread, cur_open + cur_spread)
+                            if _fill_p <= _lim_p:
+                                b['status'] = 'OPEN'
+                                _shift = _fill_p - float(b['entry_price'])
+                                b['entry_price'] = round(_fill_p, 5)
+                                b['sl_price'] = round(float(b['sl_price']) + _shift, 5)
+                                b['tp1_price'] = round(float(b['tp1_price']) + _shift, 5)
+                                b['tp2_price'] = round(float(b['tp2_price']) + _shift, 5)
+                                b['tp3_price'] = round(float(b['tp3_price']) + _shift, 5)
+                                b['entry_bar_idx'] = idx
+                                b['executed_at'] = cur_time.isoformat()
+                                b['filled_at'] = cur_time.isoformat()
+                            else:
+                                # Gapped past limit_price -> cancel cleanly (0 PnL)
+                                continue
+                        elif _bars_waited >= int(b.get('limit_expiry_bars', 12) or 12):
+                            continue
+                        else:
+                            surviving_batches.append(b)
+                            continue
+                    else:
+                        _triggered = (cur_low <= _stop_p)
+                        if _triggered:
+                            _fill_p = min(_stop_p, cur_open)
+                            if _fill_p >= _lim_p:
+                                b['status'] = 'OPEN'
+                                _shift = _fill_p - float(b['entry_price'])
+                                b['entry_price'] = round(_fill_p, 5)
+                                b['sl_price'] = round(float(b['sl_price']) + _shift, 5)
+                                b['tp1_price'] = round(float(b['tp1_price']) + _shift, 5)
+                                b['tp2_price'] = round(float(b['tp2_price']) + _shift, 5)
+                                b['tp3_price'] = round(float(b['tp3_price']) + _shift, 5)
+                                b['entry_bar_idx'] = idx
+                                b['executed_at'] = cur_time.isoformat()
+                                b['filled_at'] = cur_time.isoformat()
+                            else:
+                                continue
+                        elif _bars_waited >= int(b.get('limit_expiry_bars', 12) or 12):
+                            continue
+                        else:
+                            surviving_batches.append(b)
+                            continue
 
                 act = b['action']
                 entry_p = b['entry_price']
@@ -1377,9 +1483,11 @@ class MT5BacktestEngine:
                                 if cur_high >= tp1_p:
                                     b['ambiguous_same_bar_sl_tp'] = True
                                 exit_price = b['sl_price']
-                                exit_pnl = self.convert_delta_to_usd(exit_price - entry_p, sym, cur_close, contract_size, b['remaining_lots'], latest_prices)
+                                _is_be_sl_tmp = b.get('is_breakeven', False) or abs(exit_price - entry_p) <= 0.0001
+                                _ex_slip = 0.0 if _is_be_sl_tmp else float(b.get('exit_slippage_dist', 0.0) or 0.0)
+                                exit_pnl = self.convert_delta_to_usd((exit_price - _ex_slip) - entry_p, sym, cur_close, contract_size, b['remaining_lots'], latest_prices)
                                 b['accumulated_pnl'] += exit_pnl
-                                is_be_sl = b.get('is_breakeven', False) or abs(exit_price - entry_p) <= 0.0001
+                                is_be_sl = _is_be_sl_tmp
                                 closed_this_bar = True
                                 exit_reason = "BREAKEVEN_SL" if is_be_sl else "FULL_SL"
                                 b['status'] = "BREAKEVEN" if is_be_sl else "LOSS"
@@ -1469,14 +1577,15 @@ class MT5BacktestEngine:
                             exit_reason = "TP1_BANKED_BE_EXIT" if b['accumulated_pnl'] > 0.05 else "BREAKEVEN_SL"
 
                         # Check TP2 Hit (Structural Runner 1:1+)
-                        if not closed_this_bar and not b['tp2_hit'] and lot_p2 > 0 and cur_high >= tp2_p:
+                        if not closed_this_bar and not b['tp2_hit'] and cur_high >= tp2_p:
                             b['tp2_hit'] = True
-                            p2_lots = min(lot_p2, b['remaining_lots'])
-                            b['remaining_lots'] = round(max(0.0, b['remaining_lots'] - p2_lots), 4)
-                            p2_pnl = self.convert_delta_to_usd(tp2_p - entry_p, sym, cur_close, contract_size, p2_lots, latest_prices)
-                            b['accumulated_pnl'] += p2_pnl
-                            balance += p2_pnl
-                            b['realized_balance_credited'] = b.get('realized_balance_credited', 0.0) + p2_pnl
+                            if lot_p2 > 0:
+                                p2_lots = min(lot_p2, b['remaining_lots'])
+                                b['remaining_lots'] = round(max(0.0, b['remaining_lots'] - p2_lots), 4)
+                                p2_pnl = self.convert_delta_to_usd(tp2_p - entry_p, sym, cur_close, contract_size, p2_lots, latest_prices)
+                                b['accumulated_pnl'] += p2_pnl
+                                balance += p2_pnl
+                                b['realized_balance_credited'] = b.get('realized_balance_credited', 0.0) + p2_pnl
                             b['sl_price'] = max(b['sl_price'], tp1_p)
 
                             if b['remaining_lots'] <= 0.0001:
@@ -1550,9 +1659,11 @@ class MT5BacktestEngine:
                                     if cur_ask_low <= tp1_p:
                                         b['ambiguous_same_bar_sl_tp'] = True
                                     exit_price = b['sl_price']
-                                    exit_pnl = self.convert_delta_to_usd(entry_p - exit_price, sym, cur_close, contract_size, b['remaining_lots'], latest_prices)
+                                    _is_be_sl_tmp = b.get('is_breakeven', False) or abs(exit_price - entry_p) <= 0.0001
+                                    _ex_slip = 0.0 if _is_be_sl_tmp else float(b.get('exit_slippage_dist', 0.0) or 0.0)
+                                    exit_pnl = self.convert_delta_to_usd(entry_p - (exit_price + _ex_slip), sym, cur_close, contract_size, b['remaining_lots'], latest_prices)
                                     b['accumulated_pnl'] += exit_pnl
-                                    is_be_sl = b.get('is_breakeven', False) or abs(exit_price - entry_p) <= 0.0001
+                                    is_be_sl = _is_be_sl_tmp
                                     closed_this_bar = True
                                     exit_reason = "BREAKEVEN_SL" if is_be_sl else "FULL_SL"
                                     b['status'] = "BREAKEVEN" if is_be_sl else "LOSS"
@@ -1608,9 +1719,11 @@ class MT5BacktestEngine:
                                     if cur_ask_low <= tp1_p:
                                         b['ambiguous_same_bar_sl_tp'] = True
                                     exit_price = b['sl_price']
-                                    exit_pnl = self.convert_delta_to_usd(entry_p - exit_price, sym, cur_close, contract_size, b['remaining_lots'], latest_prices)
+                                    _is_be_sl_tmp = b.get('is_breakeven', False) or abs(exit_price - entry_p) <= 0.0001
+                                    _ex_slip = 0.0 if _is_be_sl_tmp else float(b.get('exit_slippage_dist', 0.0) or 0.0)
+                                    exit_pnl = self.convert_delta_to_usd(entry_p - (exit_price + _ex_slip), sym, cur_close, contract_size, b['remaining_lots'], latest_prices)
                                     b['accumulated_pnl'] += exit_pnl
-                                    is_be_sl = b.get('is_breakeven', False) or abs(exit_price - entry_p) <= 0.0001
+                                    is_be_sl = _is_be_sl_tmp
                                     closed_this_bar = True
                                     exit_reason = "BREAKEVEN_SL" if is_be_sl else "FULL_SL"
                                     b['status'] = "BREAKEVEN" if is_be_sl else "LOSS"
@@ -1642,14 +1755,15 @@ class MT5BacktestEngine:
                             exit_reason = "TP1_BANKED_BE_EXIT" if b['accumulated_pnl'] > 0.05 else "BREAKEVEN_SL"
 
                         # Check TP2 Hit (Structural Runner 1:1+) evaluated at Ask = Low + Spread
-                        if not closed_this_bar and not b['tp2_hit'] and lot_p2 > 0 and cur_ask_low <= tp2_p:
+                        if not closed_this_bar and not b['tp2_hit'] and cur_ask_low <= tp2_p:
                             b['tp2_hit'] = True
-                            p2_lots = min(lot_p2, b['remaining_lots'])
-                            b['remaining_lots'] = round(max(0.0, b['remaining_lots'] - p2_lots), 4)
-                            p2_pnl = self.convert_delta_to_usd(entry_p - tp2_p, sym, cur_close, contract_size, p2_lots, latest_prices)
-                            b['accumulated_pnl'] += p2_pnl
-                            balance += p2_pnl
-                            b['realized_balance_credited'] = b.get('realized_balance_credited', 0.0) + p2_pnl
+                            if lot_p2 > 0:
+                                p2_lots = min(lot_p2, b['remaining_lots'])
+                                b['remaining_lots'] = round(max(0.0, b['remaining_lots'] - p2_lots), 4)
+                                p2_pnl = self.convert_delta_to_usd(entry_p - tp2_p, sym, cur_close, contract_size, p2_lots, latest_prices)
+                                b['accumulated_pnl'] += p2_pnl
+                                balance += p2_pnl
+                                b['realized_balance_credited'] = b.get('realized_balance_credited', 0.0) + p2_pnl
                             b['sl_price'] = min(b['sl_price'], tp1_p)
 
                             if b['remaining_lots'] <= 0.0001:
@@ -1811,20 +1925,28 @@ class MT5BacktestEngine:
                         except Exception:
                             pass
 
-                    # Optional 5m & 15m HTF slices for micro-scalp strategies (O(log N) searchsorted)
+                    # Optional 5m & 15m HTF slices for micro-scalp strategies (O(log N) searchsorted, strictly closed-bar)
                     cur_ts_int = int(pd.Timestamp(cur_time).tz_convert('UTC').value) if getattr(cur_time, 'tzinfo', None) else int(pd.Timestamp(cur_time, tz='UTC').value)
+                    _tf_mins_cur = {'1m': 1, '3m': 3, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '4h': 240, '1d': 1440}.get(str(tf).lower().strip(), 1)
+                    _cur_close_ns = cur_ts_int + (_tf_mins_cur * 60_000_000_000)
                     df_5m_slice = None
                     if '5m' in data_feeds.get(sym, {}) and tf != '5m':
                         ts5_arr = feed_arrays[sym]['5m']['ts_int']
-                        pos5 = int(np.searchsorted(ts5_arr, cur_ts_int, side='right'))
+                        pos5 = int(np.searchsorted(ts5_arr, _cur_close_ns - (5 * 60_000_000_000), side='right'))
                         if pos5 > 0:
                             df_5m_slice = data_feeds[sym]['5m'].iloc[max(0, pos5 - 80):pos5]
                     df_15m_slice = None
                     if '15m' in data_feeds.get(sym, {}) and tf != '15m':
                         ts15_arr = feed_arrays[sym]['15m']['ts_int']
-                        pos15 = int(np.searchsorted(ts15_arr, cur_ts_int, side='right'))
+                        pos15 = int(np.searchsorted(ts15_arr, _cur_close_ns - (15 * 60_000_000_000), side='right'))
                         if pos15 > 0:
                             df_15m_slice = data_feeds[sym]['15m'].iloc[max(0, pos15 - 80):pos15]
+                    df_1h_slice = None
+                    if '1h' in data_feeds.get(sym, {}) and tf != '1h':
+                        ts1h_arr = feed_arrays[sym]['1h']['ts_int']
+                        pos1h = int(np.searchsorted(ts1h_arr, _cur_close_ns - (60 * 60_000_000_000), side='right'))
+                        if pos1h > 0:
+                            df_1h_slice = data_feeds[sym]['1h'].iloc[max(0, pos1h - 100):pos1h]
 
                     # Evaluate only the active strategies selected in settings
                     triggered_candidates = []
@@ -1887,7 +2009,7 @@ class MT5BacktestEngine:
                             elif s_k in BOOK_1M_SCALPER_KEYS:
                                 if (idx - mom_1m_last_close_bar.get((s_k, sym, tf), -999)) < 5:
                                     continue
-                        elif is_cur_news_blackout and s_k != 'WAQAR_ZAKA':
+                        elif is_cur_news_blackout and s_k not in ('WAQAR_ZAKA', 'NEWS_POST_T1M_PULLBACK_SNIPER'):
                             news_blackout_blocks += 1
                             continue
 
@@ -1922,26 +2044,39 @@ class MT5BacktestEngine:
                             try:
                                 sym_comm_rate = float(commission_by_symbol.get(sym, comm_per_lot))
                                 ov = symbol_strategy_overrides.get(f"{sym}::{s_k}") or symbol_strategy_overrides.get(sym) or {}
-                                st_res = strat_cls.evaluate(
-                                    historical_slice,
-                                    atr=cur_atr,
-                                    timeframe=tf,
-                                    symbol=sym,
-                                    df_5m=df_5m_slice,
-                                    df_15m=df_15m_slice,
-                                    spread_price=cur_spread,
-                                    orb_vol_regime_enabled=bool(cfg.get('orb_vol_regime_enabled', True)),
-                                    orb_vol_regime_mult=float(cfg.get('orb_vol_regime_mult', 0.90)),
-                                    scalp_exit_mode=str(ov.get('scalp_exit_mode', cfg.get('scalp_exit_mode', 'PATS_HIGH_WR'))),
-                                    commission_per_lot=sym_comm_rate,
-                                    max_hold_bars=ov.get('max_hold_bars', cfg.get('max_hold_bars')),
-                                    tp_atr_mult=ov.get('tp_atr_mult', cfg.get('tp_atr_mult')),
-                                    pats_min_15m_adx=ov.get('pats_min_15m_adx', cfg.get('pats_min_15m_adx')),
-                                    pats_vol_regime_enabled=ov.get('pats_vol_regime_enabled', cfg.get('pats_vol_regime_enabled', False)),
-                                    pats_vol_regime_mult=ov.get('pats_vol_regime_mult', cfg.get('pats_vol_regime_mult', 0.90)),
-                                    tom_allow_all_assets=ov.get('tom_allow_all_assets', cfg.get('tom_allow_all_assets', False)),
-                                    tom_allowed_tfs=ov.get('tom_allowed_tfs', cfg.get('tom_allowed_tfs')),
-                                )
+                                _eval_kw = {
+                                    "atr": cur_atr,
+                                    "timeframe": tf,
+                                    "symbol": sym,
+                                    "df_5m": df_5m_slice,
+                                    "df_15m": df_15m_slice,
+                                    "df_1h": df_1h_slice,
+                                    "spread_price": cur_spread,
+                                    "orb_vol_regime_enabled": bool(cfg.get('orb_vol_regime_enabled', True)),
+                                    "orb_vol_regime_mult": float(cfg.get('orb_vol_regime_mult', 1.00)),
+                                    "scalp_exit_mode": str(ov.get('scalp_exit_mode', cfg.get('scalp_exit_mode', 'PATS_HIGH_WR'))),
+                                    "commission_per_lot": sym_comm_rate,
+                                    "max_hold_bars": ov.get('max_hold_bars', cfg.get('max_hold_bars')),
+                                    "tp_atr_mult": ov.get('tp_atr_mult', cfg.get('tp_atr_mult')),
+                                    "pats_min_15m_adx": ov.get('pats_min_15m_adx', cfg.get('pats_min_15m_adx')),
+                                    "pats_vol_regime_enabled": ov.get('pats_vol_regime_enabled', cfg.get('pats_vol_regime_enabled', False)),
+                                    "pats_vol_regime_mult": ov.get('pats_vol_regime_mult', cfg.get('pats_vol_regime_mult', 0.90)),
+                                    "tom_allow_all_assets": ov.get('tom_allow_all_assets', cfg.get('tom_allow_all_assets', False)),
+                                    "tom_allowed_tfs": ov.get('tom_allowed_tfs', cfg.get('tom_allowed_tfs')),
+                                }
+                                if s_k == 'NEWS_POST_T1M_PULLBACK_SNIPER' and econ_manager:
+                                    try:
+                                        _sn_st = econ_manager.check_blackout_status(sym, asset_type, check_time=cur_time, blackout_minutes=10)
+                                        _sn_ev = _sn_st.get('active_event') or {}
+                                        _m_away = _sn_ev.get('minutes_away')
+                                        if _m_away is not None and float(_m_away) < 0:
+                                            _eval_kw["minutes_since_high_impact_news"] = abs(float(_m_away))
+                                    except Exception:
+                                        pass
+                                for _ok, _ov in (ov or {}).items():
+                                    if _ok not in _eval_kw:
+                                        _eval_kw[_ok] = _ov
+                                st_res = strat_cls.evaluate(historical_slice, **_eval_kw)
                                 if st_res:
                                     st_status = str(st_res.get('status', ''))
                                     if 'ASSET_INCOMPATIBLE' in st_status or 'TIMEFRAME_INCOMPATIBLE' in st_status:
@@ -2132,8 +2267,26 @@ class MT5BacktestEngine:
 
                         cand_rng = cur_high - cur_low
                         slippage_dist = self.compute_slippage_distance(sym, slippage_pips, candle_range=cand_rng, atr=cur_atr)
-                        # Enforce Bid/Ask Execution Geometry & Slippage: BUY at Ask = Close + Spread + Slippage; SELL at Bid = Close - Slippage
-                        c_entry = (cur_close + cur_spread + slippage_dist) if c_act == 'BUY' else (cur_close - slippage_dist)
+                        setup_entry_type = str(setup.get('entry_type', 'MARKET')).upper().strip()
+                        setup_stop_price = float(setup.get('stop_price', 0.0) or 0.0)
+                        setup_limit_price = float(setup.get('limit_price', 0.0) or 0.0)
+                        is_limit_order = (setup_entry_type == 'LIMIT' and setup_limit_price > 0)
+                        is_stop_limit_order = (setup_entry_type == 'STOP_LIMIT' and setup_stop_price > 0 and setup_limit_price > 0)
+                        # Limit / Stop-Limit orders anchor at trigger price and pay exit slippage on SL only.
+                        # Market orders pay full entry slippage immediately.
+                        if is_limit_order:
+                            c_entry = setup_limit_price
+                            _entry_slip_applied = 0.0
+                            _exit_slip_dist = slippage_dist
+                        elif is_stop_limit_order:
+                            c_entry = (setup_stop_price + cur_spread) if c_act == 'BUY' else setup_stop_price
+                            _entry_slip_applied = 0.0
+                            _exit_slip_dist = slippage_dist
+                        else:
+                            # Enforce Bid/Ask Execution Geometry & Slippage: BUY at Ask = Close + Spread + Slippage; SELL at Bid = Close - Slippage
+                            c_entry = (cur_close + cur_spread + slippage_dist) if c_act == 'BUY' else (cur_close - slippage_dist)
+                            _entry_slip_applied = slippage_dist
+                            _exit_slip_dist = 0.0
                         setup_sl = float(setup.get('stop_loss', 0.0))
                         setup_tp1 = float(setup.get('tp1', 0.0))
                         setup_tp2 = float(setup.get('tp2', 0.0))
@@ -2144,9 +2297,9 @@ class MT5BacktestEngine:
                         bt_tp1_mult = float(cfg.get('tp1_atr_mult', 0.55) or 0.55)
                         bt_tp2_mult = float(cfg.get('tp2_rr_mult', 1.15) or 1.15)
                         bt_tp3_mult = float(cfg.get('tp3_rr_mult', 2.20) or 2.20)
-                        bt_tp1_bk = float(cfg.get('tp1_booking_pct', 65.0) or 65.0)
-                        bt_tp2_bk = float(cfg.get('tp2_booking_pct', 20.0) or 20.0)
-                        bt_tp3_bk = float(cfg.get('tp3_booking_pct', 15.0) or 15.0)
+                        bt_tp1_bk = float(cfg['tp1_booking_pct']) if cfg.get('tp1_booking_pct') is not None else 65.0
+                        bt_tp2_bk = float(cfg['tp2_booking_pct']) if cfg.get('tp2_booking_pct') is not None else 20.0
+                        bt_tp3_bk = float(cfg['tp3_booking_pct']) if cfg.get('tp3_booking_pct') is not None else 15.0
                         booking_pcts = (bt_tp1_bk, bt_tp2_bk, bt_tp3_bk)
 
                         has_custom_geom = (
@@ -2155,9 +2308,46 @@ class MT5BacktestEngine:
                             abs(bt_tp2_mult - 1.15) > 0.01 or
                             abs(bt_tp3_mult - 2.20) > 0.01
                         )
+                        has_custom_booking = (
+                            abs(bt_tp1_bk - 65.0) > 0.1 or
+                            abs(bt_tp2_bk - 20.0) > 0.1 or
+                            abs(bt_tp3_bk - 15.0) > 0.1
+                        )
 
-                        if c_strat_key in MICRO_SCALP_KEYS and setup_sl > 0:
-                            # Micro-Scalp Exact Strategy Geometry (SL/TP1/TP2/TP3 + 65/35 or 100/0 booking)
+                        if c_strat_key in MICRO_SCALP_KEYS:
+                            if c_strat_key == 'SESSION_MICRO_ORB_BREAKOUT' and setup.get('orb_session_id'):
+                                micro_orb_traded.add((sym, setup.get('orb_session_id')))
+                            if c_strat_key == 'VELOCITY_EMA_RIBBON_SCALPER':
+                                velocity_last_bar[(sym, tf)] = idx
+                            elif c_strat_key == 'APEX_VWAP_MICRO_PULLBACK':
+                                apex_last_bar[(sym, tf)] = idx
+                            elif c_strat_key in QUANT_1M_HIGH_WR_KEYS:
+                                quant_1m_last_bar[(c_strat_key, sym, tf)] = idx
+                            elif c_strat_key in MOMENTUM_1M_SNIPER_KEYS and setup.get('session_cap_id'):
+                                sk_cap = (c_strat_key, sym, setup.get('session_cap_id'))
+                                mom_1m_session_counts[sk_cap] = mom_1m_session_counts.get(sk_cap, 0) + 1
+                            if not has_custom_booking:
+                                if isinstance(setup.get('booking_pcts'), (tuple, list)) and len(setup.get('booking_pcts')) == 3:
+                                    booking_pcts = tuple(float(x) for x in setup['booking_pcts'])
+                                else:
+                                    booking_pcts = (65.0, 35.0, 0.0)
+
+                        if c_strat_key == 'DEFAULT' or setup_sl <= 0 or has_custom_geom:
+                            # Institutional Golden SL Geometry with customizable multiplier support (applies to ALL strategies incl. MICRO_SCALP_KEYS)
+                            eff_atr_geom = cur_atr if cur_atr > 0 else (abs(c_entry - setup_sl) / 1.80 if setup_sl > 0 else 0.0)
+                            sl_dist = bt_sl_mult * eff_atr_geom
+                            if c_act == 'BUY':
+                                c_sl = c_entry - sl_dist
+                                c_tp1 = c_entry + (bt_tp1_mult * eff_atr_geom)
+                                c_tp2 = c_entry + (bt_tp2_mult * sl_dist)
+                                c_tp3 = c_entry + (bt_tp3_mult * sl_dist)
+                            else:
+                                c_sl = c_entry + sl_dist
+                                c_tp1 = max(c_entry * 0.001, c_entry - (bt_tp1_mult * eff_atr_geom))
+                                c_tp2 = max(c_entry * 0.001, c_entry - (bt_tp2_mult * sl_dist))
+                                c_tp3 = max(c_entry * 0.001, c_entry - (bt_tp3_mult * sl_dist))
+                        elif c_strat_key in MICRO_SCALP_KEYS and setup_sl > 0:
+                            # Micro-Scalp Exact Strategy Geometry (unmodified default UI geometry)
                             c_sl = setup_sl
                             sl_dist = abs(c_entry - c_sl)
                             if sl_dist <= 0:
@@ -2170,34 +2360,6 @@ class MT5BacktestEngine:
                                 c_tp1 = setup_tp1 if (setup_tp1 > 0 and setup_tp1 < c_entry) else (c_entry - (1.5 * sl_dist))
                                 c_tp2 = setup_tp2 if (setup_tp2 > 0 and setup_tp2 < c_entry) else (c_entry - (2.2 * sl_dist))
                                 c_tp3 = setup_tp3 if (setup_tp3 > 0 and setup_tp3 < c_entry) else (c_entry - (3.0 * sl_dist))
-                            if isinstance(setup.get('booking_pcts'), (tuple, list)) and len(setup.get('booking_pcts')) == 3:
-                                booking_pcts = tuple(float(x) for x in setup['booking_pcts'])
-                            else:
-                                booking_pcts = (65.0, 35.0, 0.0)
-                            if c_strat_key == 'SESSION_MICRO_ORB_BREAKOUT' and setup.get('orb_session_id'):
-                                micro_orb_traded.add((sym, setup.get('orb_session_id')))
-                            if c_strat_key == 'VELOCITY_EMA_RIBBON_SCALPER':
-                                velocity_last_bar[(sym, tf)] = idx
-                            elif c_strat_key == 'APEX_VWAP_MICRO_PULLBACK':
-                                apex_last_bar[(sym, tf)] = idx
-                            elif c_strat_key in QUANT_1M_HIGH_WR_KEYS:
-                                quant_1m_last_bar[(c_strat_key, sym, tf)] = idx
-                            elif c_strat_key in MOMENTUM_1M_SNIPER_KEYS and setup.get('session_cap_id'):
-                                sk_cap = (c_strat_key, sym, setup.get('session_cap_id'))
-                                mom_1m_session_counts[sk_cap] = mom_1m_session_counts.get(sk_cap, 0) + 1
-                        elif c_strat_key == 'DEFAULT' or setup_sl <= 0 or has_custom_geom:
-                            # Institutional Golden SL Geometry with customizable multiplier support
-                            sl_dist = bt_sl_mult * cur_atr
-                            if c_act == 'BUY':
-                                c_sl = c_entry - sl_dist
-                                c_tp1 = c_entry + (bt_tp1_mult * cur_atr)
-                                c_tp2 = c_entry + (bt_tp2_mult * sl_dist)
-                                c_tp3 = c_entry + (bt_tp3_mult * sl_dist)
-                            else:
-                                c_sl = c_entry + sl_dist
-                                c_tp1 = c_entry - (bt_tp1_mult * cur_atr)
-                                c_tp2 = c_entry - (bt_tp2_mult * sl_dist)
-                                c_tp3 = c_entry - (bt_tp3_mult * sl_dist)
                         else:
                             # Streamer Playbook Exact Geometry (Waqar Asim 5 pips, Ariel ORB, Steven Hart 1:2 R:R, Qullamaggie LOD, etc.)
                             c_sl = setup_sl
@@ -2275,9 +2437,14 @@ class MT5BacktestEngine:
                             'action': c_act,
                             'entry_price': round(c_entry, 5),
                             'spread_applied': round(cur_spread, 5),
-                            'slippage_applied': round(slippage_dist, 5),
+                            'slippage_applied': round(_entry_slip_applied, 5),
+                            'exit_slippage_dist': float(_exit_slip_dist),
                             'commission_rate': float(commission_by_symbol.get(sym, comm_per_lot)),
-                            'entry_type': 'ASK (Close+Spread)' if c_act == 'BUY' else 'BID (Close)',
+                            'entry_type': 'STOP_LIMIT' if is_stop_limit_order else ('LIMIT' if is_limit_order else ('ASK (Close+Spread)' if c_act == 'BUY' else 'BID (Close)')),
+                            'stop_price': round(setup_stop_price, 5) if is_stop_limit_order else 0.0,
+                            'limit_price': round(setup_limit_price, 5) if (is_limit_order or is_stop_limit_order) else 0.0,
+                            'limit_expiry_bars': int(setup.get('limit_expiry_bars', 12 if is_stop_limit_order else 3) or (12 if is_stop_limit_order else 3)) if (is_limit_order or is_stop_limit_order) else 0,
+                            'limit_placed_bar_idx': idx if (is_limit_order or is_stop_limit_order) else -1,
                             'total_lots': tot_lots,
                             'sl_price': round(c_sl, 5),
                             'tp1_price': round(c_tp1, 5),
@@ -2305,7 +2472,7 @@ class MT5BacktestEngine:
                             'be_trigger_r': float(setup.get('be_trigger_r', 0.0) or 0.0),
                             'orig_sl_dist': float(sl_dist),
                             'last_eval_time': cur_time,
-                            'status': 'OPEN'
+                            'status': 'PENDING_STOP_LIMIT' if is_stop_limit_order else ('PENDING_LIMIT' if is_limit_order else 'OPEN')
                         }
                         open_batches.append(new_batch)
                         strat_trade_counts[c_strat_key] = strat_trade_counts.get(c_strat_key, 0) + 1
@@ -2315,6 +2482,8 @@ class MT5BacktestEngine:
             # ── C. Track Equity & Drawdown ────────────────────────────────────
             unrealized_pnl = 0.0
             for b in open_batches:
+                if b.get('status') in ('PENDING_LIMIT', 'PENDING_STOP_LIMIT'):
+                    continue
                 b_sym = b['symbol']
                 b_price = latest_prices.get(b_sym, b['entry_price'])
                 b_c_size = self.compute_contract_size(b_sym)

@@ -60,19 +60,19 @@ def _make_df(n: int, start_iso: str, freq: str, base: float = 2000.0, step: floa
 
 class TestMicroScalpStrategies(unittest.TestCase):
     def test_registry_and_metadata_integration(self):
-        self.assertEqual(len(MICRO_SCALP_KEYS), 12)
+        self.assertEqual(len(MICRO_SCALP_KEYS), 21)
         self.assertEqual(len(QUANT_1M_HIGH_WR_KEYS), 2)
         self.assertEqual(len(MOMENTUM_1M_SNIPER_KEYS), 2)
         self.assertEqual(len(MICRO_SCALP_ELITE_KEYS), 1)
         self.assertEqual(set(MICRO_SCALP_ELITE_KEYS), {"SESSION_MICRO_ORB_BREAKOUT"})
-        self.assertEqual(len(MICRO_SCALP_STRATEGIES), 12)
+        self.assertEqual(len(MICRO_SCALP_STRATEGIES), 21)
         for k in MICRO_SCALP_KEYS:
             self.assertIn(k, MasterStreamerPlaybook.STRATEGY_MAP)
             self.assertIn(k, AUTO_STRATS)
             self.assertIn(k, BT_STRATS)
             self.assertIn(k, SessionManager.STRATEGY_SPECIFIC_WINDOWS)
             self.assertIn(k, MICRO_SCALP_METADATA)
-            self.assertIn(MICRO_SCALP_METADATA[k]["category"], ("Micro-Scalp 1m-5m", "1m High-WR Lab (Exp)", "1m Momentum Sniper (Exp)", "Book 1m Price-Action Lab"))
+            self.assertIn(MICRO_SCALP_METADATA[k]["category"], ("Micro-Scalp 1m-5m", "1m High-WR Lab (Exp)", "1m Momentum Sniper (Exp)", "Book 1m Price-Action Lab", "LIMIT_SCALP"))
 
     def test_asset_and_timeframe_restrictions(self):
         df = _make_df(70, "2026-10-15 08:00:00", "1min")
@@ -623,6 +623,7 @@ class TestMicroScalpStrategies(unittest.TestCase):
                 "tp3_booking_pct": 0.0,
                 "htf_filter_enabled": False,
                 "worst_case_sl_first": True,
+            "slippage_pips": 0.0,
                 "scalp_exit_mode": "VOLMAN_1TO1",
                 "preloaded_feeds": {
                     "data_feeds": {"XAU/USD": {"1m": df_amb, "15m": df_15m_rng}},
@@ -776,6 +777,705 @@ class TestMicroScalpStrategies(unittest.TestCase):
             )
             self.assertEqual(calc_btc_c["lot_split"]["tp2_lots"], 0.0)
             self.assertGreaterEqual(calc_btc_c["total_lots"], 0.03)
+
+    def test_lot_split_parity_and_vol_step_rounding(self):
+        from unittest.mock import MagicMock
+        ex = MT5TradeExecutor.__new__(MT5TradeExecutor)
+        ex.get_symbol_trade_specs = MagicMock(return_value={
+            "contract_size": 100.0,
+            "volume_min": 0.01,
+            "volume_step": 0.01,
+            "volume_max": 100.0,
+            "point": 0.01,
+            "digits": 2,
+            "trade_tick_size": 0.01,
+            "trade_tick_value": 1.0,
+        })
+        cases = [
+            (0.03, (65.0, 20.0, 15.0), (0.01, 0.01, 0.01)),
+            (0.03, (100.0, 0.0, 0.0), (0.03, 0.0, 0.0)),
+            (0.03, (60.0, 40.0, 0.0), (0.02, 0.01, 0.0)),
+            (0.03, (50.0, 0.0, 50.0), (0.01, 0.0, 0.02)),
+            (0.03, (0.0, 60.0, 40.0), (0.0, 0.02, 0.01)),
+            (0.10, (50.0, 30.0, 20.0), (0.05, 0.03, 0.02)),
+            (0.10, (50.0, 0.0, 50.0), (0.05, 0.0, 0.05)),
+            (0.10, (0.0, 50.0, 50.0), (0.0, 0.05, 0.05)),
+        ]
+        for lots, pcts, expected in cases:
+            bt_split = MT5BacktestEngine.compute_batch_lot_split(lots, vol_min=0.01, vol_step=0.01, booking_pcts=pcts)
+            self.assertEqual(bt_split, expected, f"Backtest split mismatch for lots={lots}, pcts={pcts}")
+            res = ex.calculate_lot_and_risk(
+                broker_symbol="XAUUSDm",
+                entry_price=2650.0,
+                stop_loss_price=2645.0,
+                balance_usd=1000.0,
+                tp1_pct=pcts[0],
+                tp2_pct=pcts[1],
+                tp3_pct=pcts[2],
+                tp1_price=2652.0,
+                tp2_price=2655.0,
+                tp3_price=2660.0,
+                total_volume_lots=lots,
+            )
+            live_split = (
+                res["lot_split"]["tp1_lots"],
+                res["lot_split"]["tp2_lots"],
+                res["lot_split"]["tp3_lots"],
+            )
+            self.assertEqual(live_split, expected, f"Executor split mismatch for lots={lots}, pcts={pcts}")
+
+    def test_backtest_ui_geometry_and_booking_parity_for_1m_3m_5m_micro_scalpers(self):
+        from unittest.mock import patch
+        from src.strategies.micro_scalp_strategies import MICRO_SCALP_STRATEGY_MAP
+
+        cases = [
+            ("BOOK_1M_PATS_H2L2_SCALPER", "XAU/USD", "1m", "1min", 2650.0, 2.0, 0.20),
+            ("FOREX_MEANREVERSION_BANDSNAP", "EUR/USD", "3m", "3min", 1.1000, 0.0010, 0.0001),
+            ("SESSION_MICRO_ORB_BREAKOUT", "XAU/USD", "5m", "5min", 2650.0, 3.0, 0.20),
+        ]
+        for skey, sym, tf, freq, base_p, atr_v, spread_v in cases:
+            base_dt = datetime(2026, 10, 30, 8, 0, tzinfo=timezone.utc)
+            n_bars = 80
+            ts_list = [base_dt + i * pd.Timedelta(freq) for i in range(n_bars)]
+            rows = []
+            for i, ts in enumerate(ts_list):
+                o = base_p
+                h = base_p + 0.1 * atr_v
+                l = base_p - 0.1 * atr_v
+                c = base_p
+                if i == 56:
+                    # Hits TP1, TP2, TP3 cleanly
+                    h = base_p + 12.0 * atr_v
+                    c = base_p + 11.5 * atr_v
+                rows.append({
+                    "timestamp": ts, "open": o, "high": h, "low": l, "close": c,
+                    "volume": 500.0, "spread": 10.0, "spread_price": spread_v, "atr": atr_v,
+                })
+            df_tf = pd.DataFrame(rows)
+            df_15m = pd.DataFrame({
+                "timestamp": [base_dt - timedelta(hours=6) + timedelta(minutes=15 * j) for j in range(40)],
+                "open": [base_p] * 40, "high": [base_p + atr_v] * 40, "low": [base_p - atr_v] * 40, "close": [base_p] * 40,
+                "volume": [1000.0] * 40, "spread": [10.0] * 40, "spread_price": [spread_v] * 40, "atr": [atr_v] * 40,
+            })
+
+            sig_ts = ts_list[55]
+            def _fake_eval(df_s, *a, _sk=skey, _sig=sig_ts, _bp=base_p, _av=atr_v, **kw):
+                if df_s.iloc[-1]["timestamp"] == _sig:
+                    return {
+                        "strategy_key": _sk, "strategy_name": _sk,
+                        "action": "BUY", "status": "CONFIRMED", "confidence": 85.0,
+                        "trade_setup": {
+                            "action": "BUY", "status": "CONFIRMED",
+                            "recommended_entry": _bp,
+                            "stop_loss": _bp - 1.5 * _av,
+                            "tp1": _bp + 1.0 * _av,
+                            "tp2": _bp + 2.0 * _av,
+                            "tp3": _bp + 3.0 * _av,
+                            "booking_pcts": (100.0, 0.0, 0.0),
+                        },
+                        "reasons": ["UI parity test"],
+                    }
+                return {"strategy_key": _sk, "strategy_name": _sk, "action": "HOLD", "status": "WAIT", "confidence": 0.0, "trade_setup": {}, "reasons": []}
+
+            base_cfg = {
+                "selected_symbols": [sym], "timeframes": [tf],
+                "active_strategies": [skey], "strategy_pair_whitelist": {},
+                "date_from": "2026-10-30", "date_to": "2026-10-31",
+                "initial_balance": 10000.0, "use_dynamic_risk_sizing": False,
+                "batch_lot_size": 0.10, "max_dollar_risk": 5000.0,
+                "max_active_batches": 3, "max_open_per_symbol": 1,
+                "htf_filter_enabled": False, "news_filter_enabled": False,
+                "regime_filter_enabled": False, "active_sessions": ["24/7 (Any Session)"],
+                "worst_case_sl_first": True,
+            "slippage_pips": 0.0,
+                "preloaded_feeds": {
+                    "data_feeds": {sym: {tf: df_tf, "15m": df_15m}},
+                    "broker_symbols": {sym: sym.replace("/", "") + "m"},
+                    "spread_maps": {sym: spread_v},
+                },
+            }
+
+            eng = MT5BacktestEngine()
+            # 1. Default unmodified geometry/booking preserves strategy-native 100/0/0 and native TP1
+            with patch.object(MICRO_SCALP_STRATEGY_MAP[skey], "evaluate", side_effect=_fake_eval), \
+                 patch.object(MT5BacktestEngine, "save_results"):
+                res_def = eng.run_backtest(dict(base_cfg))
+            b_def = res_def["closed_batches"][0]
+            self.assertEqual(b_def["exit_reason"], "TP1_SCALP_WIN")
+            self.assertAlmostEqual(b_def["tp1_price"], base_p + 1.0 * atr_v, places=5)
+
+            # 2. Custom UI geometry + custom 50/30/20 booking overrides native geometry & splits lots/PnL
+            custom_cfg = dict(base_cfg)
+            custom_cfg.update({
+                "sl_atr_mult": 2.50,
+                "tp1_atr_mult": 1.25,
+                "tp2_rr_mult": 1.50,
+                "tp3_rr_mult": 3.00,
+                "tp1_booking_pct": 50.0,
+                "tp2_booking_pct": 30.0,
+                "tp3_booking_pct": 20.0,
+            })
+            with patch.object(MICRO_SCALP_STRATEGY_MAP[skey], "evaluate", side_effect=_fake_eval), \
+                 patch.object(MT5BacktestEngine, "save_results"):
+                res_cust = eng.run_backtest(custom_cfg)
+            b_cust = res_cust["closed_batches"][0]
+            entry_p = float(b_cust["entry_price"])
+            orig_sl_dist = float(b_cust["orig_sl_dist"])
+            eff_atr = orig_sl_dist / 2.50
+            self.assertGreater(eff_atr, 0.0)
+            self.assertAlmostEqual(b_cust["tp1_price"], entry_p + 1.25 * eff_atr, places=4)
+            self.assertAlmostEqual(b_cust["tp2_price"], entry_p + 1.50 * orig_sl_dist, places=4)
+            self.assertAlmostEqual(b_cust["tp3_price"], entry_p + 3.00 * orig_sl_dist, places=4)
+            self.assertEqual(b_cust["exit_reason"], "MACRO_TP3_WIN")
+            self.assertGreater(b_cust["profit"], b_def["profit"])
+
+            # 3. Custom 50/0/50 booking (0% TP2) still hits TP3 with 50% volume
+            zero_tp2_cfg = dict(custom_cfg)
+            zero_tp2_cfg.update({
+                "tp1_booking_pct": 50.0,
+                "tp2_booking_pct": 0.0,
+                "tp3_booking_pct": 50.0,
+            })
+            with patch.object(MICRO_SCALP_STRATEGY_MAP[skey], "evaluate", side_effect=_fake_eval), \
+                 patch.object(MT5BacktestEngine, "save_results"):
+                res_z2 = eng.run_backtest(zero_tp2_cfg)
+            b_z2 = res_z2["closed_batches"][0]
+            self.assertEqual(b_z2["exit_reason"], "MACRO_TP3_WIN")
+            self.assertGreater(b_z2["profit"], b_cust["profit"])
+
+    def test_autonomous_live_ui_geometry_and_booking_parity_for_micro_scalpers(self):
+        import tempfile
+        from unittest.mock import MagicMock, patch
+
+        for skey, sym, tf, entry_p, atr_v in [
+            ("BOOK_1M_PATS_H2L2_SCALPER", "XAU/USD", "1m", 2650.0, 2.0),
+            ("FOREX_MEANREVERSION_BANDSNAP", "EUR/USD", "3m", 1.1000, 0.0010),
+            ("SESSION_MICRO_ORB_BREAKOUT", "XAU/USD", "5m", 2650.0, 3.0),
+        ]:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                state_path = os.path.join(tmpdir, "state.json")
+                settings_path = os.path.join(tmpdir, "settings.json")
+                custom_settings = {
+                    "enabled": True,
+                    "selected_symbols": [sym],
+                    "timeframes": [tf],
+                    "active_strategies": [skey],
+                    "use_dynamic_risk_sizing": False,
+                    "batch_lot_size": 0.10,
+                    "max_dollar_risk": 5000.0,
+                    "sl_atr_mult": 2.40,
+                    "tp1_atr_mult": 1.10,
+                    "tp2_rr_mult": 1.60,
+                    "tp3_rr_mult": 2.80,
+                    "tp1_booking_pct": 50.0,
+                    "tp2_booking_pct": 30.0,
+                    "tp3_booking_pct": 20.0,
+                    "smart_solution_enabled": False,
+                }
+                with patch("src.engine.autonomous_manager.STATE_FILE", state_path), \
+                     patch("src.engine.autonomous_manager.SETTINGS_FILE", settings_path):
+                    eng = AutonomousTraderEngine()
+                    eng.save_settings(custom_settings)
+                    eng.save_state({"open_batches": {}, "closed_batches": [], "trades_by_symbol": {}})
+
+                    captured_exec = {}
+                    def _fake_exec_multi(**kw):
+                        captured_exec.update(kw)
+                        return {"success": True, "batch_id": 999, "tickets": [{"ticket": 1001}, {"ticket": 1002}, {"ticket": 1003}]}
+
+                    eng.executor = MT5TradeExecutor.__new__(MT5TradeExecutor)
+                    eng.executor._ensure_connection = MagicMock(return_value=True)
+                    eng.executor.get_symbol_trade_specs = MagicMock(return_value={
+                        "contract_size": 100.0 if "XAU" in sym else 100000.0,
+                        "volume_min": 0.01, "volume_step": 0.01, "volume_max": 100.0,
+                        "point": 0.01 if "XAU" in sym else 0.00001,
+                        "digits": 2 if "XAU" in sym else 5,
+                        "trade_tick_size": 0.01 if "XAU" in sym else 0.00001,
+                        "trade_tick_value": 1.0,
+                    })
+                    eng.executor.execute_multi_target_trade = MagicMock(side_effect=_fake_exec_multi)
+
+                    fake_mt5 = MagicMock()
+                    fake_mt5.account_info.return_value = MagicMock(balance=10000.0)
+                    fake_mt5.symbol_info.return_value = MagicMock(spread=5, point=0.01 if "XAU" in sym else 0.00001)
+
+                    setup_data = {
+                        "symbol": sym,
+                        "timeframe": tf,
+                        "cycle": 1,
+                        "strategy_used": skey,
+                        "strategy_key": skey,
+                        "strategy_name": skey,
+                        "action": "BUY",
+                        "trade_setup": {
+                            "action": "BUY", "status": "CONFIRMED",
+                            "recommended_entry": entry_p,
+                            "stop_loss": entry_p - 1.5 * atr_v,
+                            "tp1": entry_p + 0.8 * atr_v,
+                            "tp2": entry_p + 1.5 * atr_v,
+                            "tp3": entry_p + 2.0 * atr_v,
+                            "booking_pcts": (100.0, 0.0, 0.0),
+                        },
+                        "prediction": {"market_data": {"atr": atr_v, "current_price": entry_p}},
+                        "matched_pillars": 5,
+                    }
+                    with patch.dict("sys.modules", {"MetaTrader5": fake_mt5}), \
+                         patch("src.data.economic_calendar.EconomicCalendarManager.check_blackout_status", return_value={"is_blackout": False}):
+                        ok = eng.execute_trade_batch(setup_data)
+
+                    self.assertTrue(ok, f"Autonomous _execute_setup failed for {skey}")
+                    exp_sl_dist = 2.40 * atr_v
+                    self.assertAlmostEqual(captured_exec["sl_price"], round(entry_p - exp_sl_dist, 5), places=5)
+                    self.assertAlmostEqual(captured_exec["tp1_price"], round(entry_p + 1.10 * atr_v, 5), places=5)
+                    self.assertAlmostEqual(captured_exec["tp2_price"], round(entry_p + 1.60 * exp_sl_dist, 5), places=5)
+                    self.assertAlmostEqual(captured_exec["tp3_price"], round(entry_p + 2.80 * exp_sl_dist, 5), places=5)
+                    self.assertEqual(captured_exec["lot_split"]["tp1_lots"], 0.05)
+                    self.assertEqual(captured_exec["lot_split"]["tp2_lots"], 0.03)
+                    self.assertEqual(captured_exec["lot_split"]["tp3_lots"], 0.02)
+
+    def test_promoted_orb_and_connors_structural_gates_and_geometry(self):
+        # 1. SESSION_MICRO_ORB_BREAKOUT (XAU/USD 5m — Iter3_Strict85_15)
+        df_orb = _make_df(31, "2026-10-15 04:40:00", "5min", base=2650.0, step=0.05)
+        ts_ser = df_orb["timestamp"]
+        mask_box = (ts_ser.dt.hour == 7) & (ts_ser.dt.minute == 0)
+        df_orb.loc[mask_box, "high"] = 2652.0
+        df_orb.loc[mask_box, "low"] = 2651.0
+        df_orb.loc[mask_box, "close"] = 2651.5
+        df_orb.iloc[-1, df_orb.columns.get_loc("open")] = 2652.1
+        df_orb.iloc[-1, df_orb.columns.get_loc("low")] = 2652.0
+        df_orb.iloc[-1, df_orb.columns.get_loc("high")] = 2654.2
+        df_orb.iloc[-1, df_orb.columns.get_loc("close")] = 2654.0
+        df_orb.iloc[-1, df_orb.columns.get_loc("volume")] = 2500.0
+
+        # Rejects 15m ADX < 22
+        df_orb_chop = df_orb.copy()
+        df_orb_chop["htf_15m_adx14"] = 18.0
+        res_orb_chop = SessionMicroORBBreakoutStrategy.evaluate(df_orb_chop, atr=2.0, timeframe="5m", symbol="XAU/USD")
+        self.assertEqual(res_orb_chop["action"], "HOLD")
+        self.assertEqual((res_orb_chop.get("metadata") or {}).get("reject_stage"), "HTF_ADX_CHOP")
+
+        # Rejects spread > 0.22 * ATR
+        res_orb_sp = SessionMicroORBBreakoutStrategy.evaluate(
+            df_orb, atr=1.0, timeframe="5m", symbol="XAU/USD", spread_price=0.30
+        )
+        self.assertEqual(res_orb_sp["action"], "HOLD")
+        self.assertEqual((res_orb_sp.get("metadata") or {}).get("reject_stage"), "SPREAD_ATR_GATE")
+
+        # Passing gates produces SL=1.50*ATR, TP1=0.70*ATR, TP2=1.15*SL, booking=(85,15,0)
+        df_orb_ok = df_orb.copy()
+        df_orb_ok["htf_15m_adx14"] = 26.0
+        df_orb_ok["htf_1h_atr14"] = 6.0
+        df_orb_ok["htf_1h_atr_sma50"] = 5.5
+        res_orb_ok = SessionMicroORBBreakoutStrategy.evaluate(
+            df_orb_ok, atr=2.0, timeframe="5m", symbol="XAU/USD", spread_price=0.30
+        )
+        self.assertEqual(res_orb_ok["action"], "BUY")
+        ts_orb = res_orb_ok["trade_setup"]
+        self.assertAlmostEqual(ts_orb["entry_price"] - ts_orb["stop_loss"], 3.0, places=5)
+        self.assertAlmostEqual(ts_orb["tp1"] - ts_orb["entry_price"], 1.4, places=5)
+        self.assertAlmostEqual(ts_orb["tp2"] - ts_orb["entry_price"], 1.15 * 3.0, places=5)
+        self.assertEqual(ts_orb["booking_pcts"], (85.0, 15.0, 0.0))
+
+        # 2. CONNORS_1M_MICRO_DIP_SNIPER (XAU/USD 1m — Iter3_SL1.8_TP1.00_75_25)
+        df_15m_up = _make_df(60, "2026-10-14 18:00:00", "15min", base=2600.0, step=1.0)
+        df_5m_up = _make_df(40, "2026-10-15 06:00:00", "5min", base=2630.0, step=0.6)
+        df_c = _make_df(45, "2026-10-15 09:00:00", "1min", base=2650.0, step=0.2)
+        df_c.iloc[-2, df_c.columns.get_loc("open")] = 2658.2
+        df_c.iloc[-2, df_c.columns.get_loc("high")] = 2658.3
+        df_c.iloc[-2, df_c.columns.get_loc("low")] = 2653.0
+        df_c.iloc[-2, df_c.columns.get_loc("close")] = 2653.2
+        df_c.iloc[-1, df_c.columns.get_loc("open")] = 2653.3
+        df_c.iloc[-1, df_c.columns.get_loc("low")] = 2653.1
+        df_c.iloc[-1, df_c.columns.get_loc("high")] = 2655.0
+        df_c.iloc[-1, df_c.columns.get_loc("close")] = 2654.8
+
+        # Rejects outside 08:00-19:00 UTC (e.g. 07:30 UTC)
+        df_c_early = _make_df(45, "2026-10-15 06:45:00", "1min", base=2650.0, step=0.2)
+        res_c_early = Connors1MMicroDipSniperStrategy.evaluate(
+            df_c_early, atr=1.0, timeframe="1m", symbol="XAU/USD", df_5m=df_5m_up, df_15m=df_15m_up
+        )
+        self.assertEqual(res_c_early["status"], "SESSION_INCOMPATIBLE")
+
+        # Rejects 15m ADX < 22
+        df_c_chop = df_c.copy()
+        df_c_chop["htf_15m_adx14"] = 19.0
+        res_c_chop = Connors1MMicroDipSniperStrategy.evaluate(
+            df_c_chop, atr=1.0, timeframe="1m", symbol="XAU/USD", df_5m=df_5m_up, df_15m=df_15m_up
+        )
+        self.assertEqual(res_c_chop["action"], "HOLD")
+        self.assertEqual((res_c_chop.get("metadata") or {}).get("reject_stage"), "HTF_ADX_CHOP")
+
+        # Rejects 1H Vol Regime < 1.00 * SMA50
+        df_c_lowv = df_c.copy()
+        df_c_lowv["htf_1h_atr14"] = 4.0
+        df_c_lowv["htf_1h_atr_sma50"] = 5.0
+        res_c_lowv = Connors1MMicroDipSniperStrategy.evaluate(
+            df_c_lowv, atr=1.0, timeframe="1m", symbol="XAU/USD", df_5m=df_5m_up, df_15m=df_15m_up
+        )
+        self.assertEqual(res_c_lowv["action"], "HOLD")
+        self.assertEqual((res_c_lowv.get("metadata") or {}).get("reject_stage"), "VOL_REGIME")
+
+        # Rejects spread > 0.20 * ATR
+        res_c_sp = Connors1MMicroDipSniperStrategy.evaluate(
+            df_c, atr=1.0, timeframe="1m", symbol="XAU/USD", df_5m=df_5m_up, df_15m=df_15m_up, spread_price=0.25
+        )
+        self.assertEqual(res_c_sp["action"], "HOLD")
+        self.assertEqual((res_c_sp.get("metadata") or {}).get("reject_stage"), "SPREAD_ATR_GATE")
+
+        # Passing gates produces SL=1.80*ATR, TP1=1.00*ATR, TP2=1.15*SL, booking=(75,25,0)
+        df_c_ok = df_c.copy()
+        df_c_ok["htf_15m_adx14"] = 25.0
+        df_c_ok["htf_1h_atr14"] = 5.5
+        df_c_ok["htf_1h_atr_sma50"] = 5.0
+        res_c_ok = Connors1MMicroDipSniperStrategy.evaluate(
+            df_c_ok, atr=2.0, timeframe="1m", symbol="XAU/USD", df_5m=df_5m_up, df_15m=df_15m_up, spread_price=0.30
+        )
+        self.assertEqual(res_c_ok["action"], "BUY")
+        ts_c = res_c_ok["trade_setup"]
+        self.assertAlmostEqual(ts_c["entry_price"] - ts_c["stop_loss"], 3.6, places=5)
+        self.assertAlmostEqual(ts_c["tp1"] - ts_c["entry_price"], 2.0, places=5)
+        self.assertAlmostEqual(ts_c["tp2"] - ts_c["entry_price"], 1.15 * 3.6, places=5)
+        self.assertEqual(ts_c["booking_pcts"], (75.0, 25.0, 0.0))
+
+    def test_limit_order_strict_fill_expiry_sl_first_and_executor_parity(self):
+        from unittest.mock import MagicMock, patch
+        from src.engine.backtest_engine import MT5BacktestEngine
+        from src.engine.mt5_executor import MT5TradeExecutor
+        from src.strategies.micro_scalp_strategies import LIMIT_ORDER_SCALPER_KEYS, MICRO_SCALP_STRATEGY_MAP
+
+        # 1. All 4 new Limit-Order strategies registered cleanly
+        for k in LIMIT_ORDER_SCALPER_KEYS:
+            self.assertIn(k, MICRO_SCALP_STRATEGY_MAP)
+            self.assertIn(k, MICRO_SCALP_KEYS)
+
+        def _make_5m(rows_spec):
+            base = pd.Timestamp("2026-10-15 08:00:00", tz="UTC")
+            recs = []
+            for i, (o, h, l, c) in enumerate(rows_spec):
+                recs.append({
+                    "timestamp": base + pd.Timedelta(minutes=5 * i),
+                    "open": o, "high": h, "low": l, "close": c,
+                    "volume": 100.0, "spread": 10.0, "spread_price": 0.10, "atr": 1.0,
+                })
+            return pd.DataFrame(recs)
+
+        # Case A: Strict fill check — exact touch without piercing beyond spread must NOT fill; expires cleanly (0 trades)
+        base_rows = [(2650.0, 2651.0, 2649.0, 2650.0) for _ in range(35)]
+        # Bar 35 emits BUY LIMIT @ 2649.0, expiry 2 bars
+        # Bar 36 has low=2648.90 + spread 0.10 == 2649.00 (exact touch, NOT strictly < 2649.00)
+        # Bar 37 has low=2649.20 (no pierce) -> expires cleanly!
+        rows_exp = base_rows + [(2650.0, 2650.5, 2649.5, 2650.0), (2650.0, 2650.5, 2648.90, 2650.0), (2650.0, 2650.5, 2649.20, 2650.0)]
+        df_exp = _make_5m(rows_exp)
+        fired = {"done": False}
+        def _fake_limit_once(df, atr=0.0, timeframe="5m", symbol=None, **kw):
+            if (not fired["done"]) and len(df) >= 36:
+                fired["done"] = True
+                return {
+                    "strategy_key": "M5_VWAP_PULLBACK_M1_LIMIT", "strategy_name": "Test Limit",
+                    "action": "BUY", "confidence": 90.0, "breakeven_mode": "NO_EARLY_BE",
+                    "trade_setup": {
+                        "entry_type": "LIMIT", "limit_price": 2649.0, "limit_expiry_bars": 2,
+                        "stop_loss": 2647.5, "tp1": 2650.5, "tp2": 2651.5, "tp3": 2651.5,
+                        "booking_pcts": (100.0, 0.0, 0.0), "max_hold_bars": 10,
+                    },
+                }
+            return {"action": "HOLD"}
+
+        eng = MT5BacktestEngine()
+        with patch.object(MICRO_SCALP_STRATEGY_MAP["M5_VWAP_PULLBACK_M1_LIMIT"], "evaluate", side_effect=_fake_limit_once), \
+             patch.object(MT5BacktestEngine, "save_results"):
+            r_exp = eng.run_backtest({
+                "selected_symbols": ["XAU/USD"], "timeframes": ["5m"],
+                "active_strategies": ["M5_VWAP_PULLBACK_M1_LIMIT"],
+                "date_from": "2026-10-15", "date_to": "2026-10-16",
+                "initial_balance": 10000.0, "use_dynamic_risk_sizing": False,
+                "batch_lot_size": 0.10, "max_dollar_risk": 100.0,
+                "worst_case_sl_first": True,
+            "slippage_pips": 0.0, "news_filter_enabled": False, "htf_filter_enabled": False,
+                "preloaded_feeds": {"data_feeds": {"XAU/USD": {"5m": df_exp}}, "broker_symbols": {"XAU/USD": "XAUUSDm"}, "spread_maps": {"XAU/USD": 0.10}},
+            })
+        self.assertEqual(r_exp["total_trades"], 0)
+
+        # Case B: Piercing fill bar that ALSO hits SL must close FULL_SL immediately under worst_case_sl_first=True
+        rows_sl = base_rows + [(2650.0, 2650.5, 2649.5, 2650.0), (2650.0, 2652.0, 2647.0, 2651.5)]
+        df_sl = _make_5m(rows_sl)
+        fired["done"] = False
+        with patch.object(MICRO_SCALP_STRATEGY_MAP["M5_VWAP_PULLBACK_M1_LIMIT"], "evaluate", side_effect=_fake_limit_once), \
+             patch.object(MT5BacktestEngine, "save_results"):
+            r_sl = eng.run_backtest({
+                "selected_symbols": ["XAU/USD"], "timeframes": ["5m"],
+                "active_strategies": ["M5_VWAP_PULLBACK_M1_LIMIT"],
+                "date_from": "2026-10-15", "date_to": "2026-10-16",
+                "initial_balance": 10000.0, "use_dynamic_risk_sizing": False,
+                "batch_lot_size": 0.10, "max_dollar_risk": 100.0,
+                "worst_case_sl_first": True,
+            "slippage_pips": 0.0, "news_filter_enabled": False, "htf_filter_enabled": False,
+                "preloaded_feeds": {"data_feeds": {"XAU/USD": {"5m": df_sl}}, "broker_symbols": {"XAU/USD": "XAUUSDm"}, "spread_maps": {"XAU/USD": 0.10}},
+            })
+        self.assertEqual(r_sl["total_trades"], 1)
+        self.assertEqual(r_sl["closed_batches"][0]["status"], "LOSS")
+        self.assertEqual(r_sl["closed_batches"][0]["exit_reason"], "FULL_SL")
+        self.assertEqual(r_sl["closed_batches"][0]["entry_type"], "LIMIT")
+
+        # Case C: MT5TradeExecutor pending LIMIT order parity
+        ex = MT5TradeExecutor.__new__(MT5TradeExecutor)
+        ex._ensure_connection = MagicMock(return_value=True)
+        ex.MAGIC_NUMBER = 999888
+        ex.get_symbol_trade_specs = MagicMock(return_value={
+            "digits": 2, "point": 0.01, "contract_size": 100.0,
+            "volume_min": 0.01, "volume_step": 0.01, "volume_max": 100.0,
+            "spread": 10, "stop_level_pts": 5, "min_stop_distance_price": 0.10, "filling_mode": 2,
+        })
+        sent_reqs = []
+        fake_mt5 = MagicMock()
+        fake_mt5.ORDER_TYPE_BUY = 0
+        fake_mt5.ORDER_TYPE_SELL = 1
+        fake_mt5.ORDER_TYPE_BUY_LIMIT = 2
+        fake_mt5.ORDER_TYPE_SELL_LIMIT = 3
+        fake_mt5.TRADE_ACTION_PENDING = 5
+        fake_mt5.ORDER_TIME_SPECIFIED = 2
+        fake_mt5.ORDER_TIME_GTC = 0
+        fake_mt5.ORDER_FILLING_IOC = 1
+        fake_mt5.ORDER_FILLING_FOK = 0
+        fake_mt5.TRADE_RETCODE_DONE = 10009
+        fake_mt5.symbol_info_tick.return_value = MagicMock(ask=2650.0, bid=2649.9)
+        def _cap_send(req):
+            sent_reqs.append(req)
+            return MagicMock(retcode=10009, order=55501, price=req["price"])
+        fake_mt5.order_send.side_effect = _cap_send
+        with patch.dict("sys.modules", {"MetaTrader5": fake_mt5}):
+            res_ex = ex.execute_multi_target_trade(
+                broker_symbol="XAUUSDm", action="BUY",
+                sl_price=2647.5, tp1_price=2651.5, tp2_price=2652.5, tp3_price=2652.5,
+                lot_split={"tp1_lots": 0.10, "tp2_lots": 0.0, "tp3_lots": 0.0},
+                timeframe="5m", strategy_tag="M5VWAPL",
+                entry_type="LIMIT", limit_price=2649.0, limit_expiry_minutes=15,
+            )
+        self.assertTrue(res_ex["success"])
+        self.assertEqual(sent_reqs[0]["action"], 5)  # TRADE_ACTION_PENDING
+        self.assertEqual(sent_reqs[0]["type"], 2)    # ORDER_TYPE_BUY_LIMIT
+        self.assertEqual(sent_reqs[0]["price"], 2649.0)
+
+    def test_mixed_timeframe_open_position_isolation(self):
+        """
+        Stage A regression test: When 5m and 30m feeds run together on the same symbol,
+        an OPEN 5m position MUST ONLY be evaluated on 5m candles — never against a 30m
+        candle's wider high/low range at :00/:30 timestamps.
+        """
+        from unittest.mock import patch
+        from src.strategies.micro_scalp_strategies import MICRO_SCALP_STRATEGY_MAP
+
+        base_dt = datetime(2026, 10, 30, 8, 0, tzinfo=timezone.utc)
+        # 5m bars stay calmly around 1000.0 -> 1002.0 (never hit SL=995.0, hit TP1=1002.0 at bar 10:30)
+        ts5 = [base_dt + i * pd.Timedelta("5min") for i in range(60)]
+        rows5 = []
+        for i, ts in enumerate(ts5):
+            if i == 30:  # 10:30 UTC - calmly hits TP1=1002.0, never touches SL=995.0
+                rows5.append({"timestamp": ts, "open": 1000.5, "high": 1004.0, "low": 1000.2, "close": 1003.5, "volume": 100.0, "spread_price": 0.1, "atr": 1.0})
+            else:
+                rows5.append({"timestamp": ts, "open": 1000.0, "high": 1000.8, "low": 999.6, "close": 1000.2, "volume": 100.0, "spread_price": 0.1, "atr": 1.0})
+        df_5m = pd.DataFrame(rows5)
+
+        # 30m bar at 10:30 UTC has a massive spike low=990.0 (would wipe out SL=995.0 if evaluated on 5m trade!)
+        ts30 = [base_dt + i * pd.Timedelta("30min") for i in range(12)]
+        rows30 = []
+        for i, ts in enumerate(ts30):
+            if ts == base_dt + pd.Timedelta("150min"):  # 10:30 UTC
+                rows30.append({"timestamp": ts, "open": 1000.0, "high": 1002.5, "low": 990.0, "close": 1001.0, "volume": 600.0, "spread_price": 0.1, "atr": 5.0})
+            else:
+                rows30.append({"timestamp": ts, "open": 1000.0, "high": 1001.0, "low": 999.0, "close": 1000.0, "volume": 600.0, "spread_price": 0.1, "atr": 5.0})
+        df_30m = pd.DataFrame(rows30)
+
+        sig_ts = ts5[28]  # 10:20 UTC
+        def _fake_eval(df_s, *a, **kw):
+            if df_s.iloc[-1]["timestamp"] == sig_ts:
+                return {
+                    "strategy_key": "SWEEP_RECLAIM_LIMIT_3M5M",
+                    "strategy_name": "SWEEP_RECLAIM_LIMIT_3M5M",
+                    "action": "BUY", "status": "CONFIRMED", "confidence": 85.0,
+                    "trade_setup": {
+                        "action": "BUY", "status": "CONFIRMED",
+                        "stop_loss": 995.0, "tp1": 1002.0, "tp2": 1004.0, "tp3": 1006.0,
+                        "booking_pcts": (100.0, 0.0, 0.0),
+                    },
+                    "reasons": ["Stage A mixed-TF isolation test"],
+                }
+            return {"strategy_key": "SWEEP_RECLAIM_LIMIT_3M5M", "strategy_name": "SWEEP_RECLAIM_LIMIT_3M5M", "action": "HOLD", "status": "WAIT", "confidence": 0.0, "trade_setup": {}, "reasons": []}
+
+        cfg = {
+            "selected_symbols": ["BTC/USD"], "timeframes": ["5m", "30m"],
+            "active_strategies": ["SWEEP_RECLAIM_LIMIT_3M5M"],
+            "strategy_pair_whitelist": {"SWEEP_RECLAIM_LIMIT_3M5M": [["BTC/USD", "5m"]]},
+            "date_from": "2026-10-30", "date_to": "2026-10-31",
+            "initial_balance": 10000.0, "use_dynamic_risk_sizing": False,
+            "batch_lot_size": 1.0, "max_dollar_risk": 500.0,
+            "max_active_batches": 5, "max_open_per_symbol": 1,
+            "htf_filter_enabled": False, "news_filter_enabled": False,
+            "regime_filter_enabled": False, "active_sessions": ["24/7 (Any Session)"],
+            "worst_case_sl_first": True,
+            "slippage_pips": 0.0,
+            "commission_per_lot": 0.0,
+            "preloaded_feeds": {
+                "data_feeds": {"BTC/USD": {"5m": df_5m, "30m": df_30m}},
+                "broker_symbols": {"BTC/USD": "BTCUSDm"},
+                "spread_maps": {"BTC/USD": 0.1},
+            },
+        }
+        with patch.object(MICRO_SCALP_STRATEGY_MAP["SWEEP_RECLAIM_LIMIT_3M5M"], "evaluate", side_effect=_fake_eval), \
+             patch.object(MT5BacktestEngine, "save_results"):
+            res = MT5BacktestEngine().run_backtest(cfg)
+
+        closed = res.get("closed_batches") or []
+        self.assertEqual(len(closed), 1)
+        self.assertEqual(closed[0]["exit_reason"], "TP1_SCALP_WIN")
+        self.assertGreater(closed[0]["profit"], 0.0)
+
+    def test_stop_limit_strict_fill_gap_cancel_and_cent_lot_sizing(self):
+        """Stage 0 regression test: STOP_LIMIT fill/gap-cancel, executor parity, Cent -c sizing."""
+        from unittest.mock import patch, MagicMock
+        from src.engine.mt5_executor import MT5TradeExecutor
+        from src.strategies.micro_scalp_strategies import MICRO_SCALP_STRATEGY_MAP
+
+        # 1. Backtest STOP_LIMIT strict fill + gap-cancel
+        base_dt = datetime(2026, 10, 30, 8, 0, tzinfo=timezone.utc)
+        ts5 = [base_dt + i * pd.Timedelta("5min") for i in range(45)]
+        rows = []
+        for i, ts in enumerate(ts5):
+            if i == 31:  # Triggers BUY STOP @ 1002.0 within limit 1003.0, fills and hits TP1=1005.5
+                rows.append({"timestamp": ts, "open": 1001.5, "high": 1007.0, "low": 1001.0, "close": 1006.5, "volume": 100.0, "spread_price": 0.1, "atr": 1.0})
+            else:
+                rows.append({"timestamp": ts, "open": 1000.0, "high": 1000.8, "low": 999.5, "close": 1000.2, "volume": 100.0, "spread_price": 0.1, "atr": 1.0})
+        df_5m = pd.DataFrame(rows)
+        sig_ts = ts5[30]
+
+        def _fake_sl_eval(df_s, *a, **kw):
+            if df_s.iloc[-1]["timestamp"] == sig_ts:
+                return {
+                    "strategy_key": "H1_M5_EMA_STOPLIMIT_1TO1",
+                    "strategy_name": "H1_M5_EMA_STOPLIMIT_1TO1",
+                    "action": "BUY", "status": "SIGNAL_CONFIRMED", "confidence": 87.0,
+                    "trade_setup": {
+                        "entry_type": "STOP_LIMIT",
+                        "stop_price": 1002.0,
+                        "limit_price": 1003.0,
+                        "limit_expiry_bars": 6,
+                        "stop_loss": 999.0,
+                        "tp1": 1005.5,
+                        "tp2": 1007.0,
+                        "tp3": 1007.0,
+                        "booking_pcts": (100.0, 0.0, 0.0),
+                        "max_hold_bars": 12,
+                    },
+                    "reasons": ["STOP_LIMIT fill test"],
+                }
+            return {"strategy_key": "H1_M5_EMA_STOPLIMIT_1TO1", "strategy_name": "H1_M5_EMA_STOPLIMIT_1TO1", "action": "HOLD", "status": "WAIT", "confidence": 0.0, "trade_setup": {}, "reasons": []}
+
+        cfg = {
+            "selected_symbols": ["BTC/USD"], "timeframes": ["5m"],
+            "active_strategies": ["H1_M5_EMA_STOPLIMIT_1TO1"],
+            "strategy_pair_whitelist": {"H1_M5_EMA_STOPLIMIT_1TO1": [["BTC/USD", "5m"]]},
+            "date_from": "2026-10-30", "date_to": "2026-10-31",
+            "initial_balance": 10000.0, "use_dynamic_risk_sizing": False,
+            "batch_lot_size": 1.0, "max_dollar_risk": 500.0,
+            "max_active_batches": 5, "max_open_per_symbol": 1,
+            "htf_filter_enabled": False, "news_filter_enabled": False,
+            "regime_filter_enabled": False, "active_sessions": ["24/7 (Any Session)"],
+            "worst_case_sl_first": True, "slippage_pips": 0.0, "commission_per_lot": 0.0,
+            "preloaded_feeds": {
+                "data_feeds": {"BTC/USD": {"5m": df_5m}},
+                "broker_symbols": {"BTC/USD": "BTCUSDm"},
+                "spread_maps": {"BTC/USD": 0.1},
+            },
+        }
+        with patch.object(MICRO_SCALP_STRATEGY_MAP["H1_M5_EMA_STOPLIMIT_1TO1"], "evaluate", side_effect=_fake_sl_eval), \
+             patch.object(MT5BacktestEngine, "save_results"):
+            res = MT5BacktestEngine().run_backtest(cfg)
+        closed = res.get("closed_batches") or []
+        self.assertEqual(len(closed), 1)
+        self.assertEqual(closed[0]["entry_type"], "STOP_LIMIT")
+        self.assertEqual(closed[0]["exit_reason"], "TP1_SCALP_WIN")
+
+        # Gap past limit_price cancels cleanly (0 trades)
+        rows_gap = list(rows)
+        rows_gap[31] = {"timestamp": ts5[31], "open": 1005.0, "high": 1007.0, "low": 1004.5, "close": 1006.5, "volume": 100.0, "spread_price": 0.1, "atr": 1.0}
+        cfg["preloaded_feeds"]["data_feeds"]["BTC/USD"]["5m"] = pd.DataFrame(rows_gap)
+        with patch.object(MICRO_SCALP_STRATEGY_MAP["H1_M5_EMA_STOPLIMIT_1TO1"], "evaluate", side_effect=_fake_sl_eval), \
+             patch.object(MT5BacktestEngine, "save_results"):
+            res_gap = MT5BacktestEngine().run_backtest(cfg)
+        self.assertEqual(len(res_gap.get("closed_batches") or []), 0)
+
+        # 2. MT5TradeExecutor STOP_LIMIT parity & Cent (-c) order_calc_profit sizing
+        ex = MT5TradeExecutor()
+        ex.ensure_connected = MagicMock(return_value=True)
+        ex.get_symbol_trade_specs = MagicMock(return_value={
+            "digits": 2, "point": 0.01, "contract_size": 1.0,
+            "volume_min": 0.01, "volume_step": 0.01, "volume_max": 100.0,
+            "spread": 10, "stop_level_pts": 5, "min_stop_distance_price": 0.10, "filling_mode": 2,
+            "trade_tick_value": 0.01, "trade_tick_size": 0.01,
+        })
+        sent_reqs = []
+        fake_mt5 = MagicMock()
+        fake_mt5.ORDER_TYPE_BUY = 0
+        fake_mt5.ORDER_TYPE_SELL = 1
+        fake_mt5.ORDER_TYPE_BUY_STOP_LIMIT = 6
+        fake_mt5.ORDER_TYPE_SELL_STOP_LIMIT = 7
+        fake_mt5.TRADE_ACTION_PENDING = 5
+        fake_mt5.ORDER_TIME_SPECIFIED = 2
+        fake_mt5.ORDER_TIME_GTC = 0
+        fake_mt5.ORDER_FILLING_IOC = 1
+        fake_mt5.ORDER_FILLING_FOK = 0
+        fake_mt5.TRADE_RETCODE_DONE = 10009
+        fake_mt5.symbol_info_tick.return_value = MagicMock(ask=2650.0, bid=2649.9)
+        fake_mt5.order_calc_profit.return_value = -500.0  # 1.0 lot SL loss = 500 USC on Cent
+        fake_mt5.order_send.side_effect = lambda req: (sent_reqs.append(req) or MagicMock(retcode=10009, order=77701, price=req["price"]))
+        with patch.dict("sys.modules", {"MetaTrader5": fake_mt5}):
+            # Cent sizing: balance=1000.0 USC, risk_pct=20% (=200.0 USC) with 1-lot risk=500.0 USC -> auto-scales to 0.40 lot
+            sizing = ex.calculate_lot_and_risk(
+                broker_symbol="XAUUSDc", entry_price=2650.0, stop_loss_price=2645.0,
+                balance_usd=1000.0, risk_pct=20.0,
+                tp1_pct=100.0, tp2_pct=0.0, tp3_pct=0.0, tp1_price=2655.0,
+            )
+            self.assertAlmostEqual(sizing["lot_split"]["tp1_lots"], 0.40, places=2)
+
+            exec_res = ex.execute_multi_target_trade(
+                broker_symbol="XAUUSDc", action="BUY",
+                sl_price=2648.0, tp1_price=2655.0, tp2_price=2655.0, tp3_price=2655.0,
+                lot_split={"tp1_lots": 0.40, "tp2_lots": 0.0, "tp3_lots": 0.0},
+                timeframe="5m", strategy_tag="H1EMASL",
+                entry_type="STOP_LIMIT", stop_price=2651.5, limit_price=2652.0, limit_expiry_minutes=60,
+            )
+        self.assertTrue(exec_res["success"])
+        self.assertEqual(sent_reqs[0]["type"], 6)  # ORDER_TYPE_BUY_STOP_LIMIT
+        self.assertEqual(sent_reqs[0]["price"], 2651.5)
+        self.assertEqual(sent_reqs[0]["stoplimit"], 2652.0)
+
+    def test_full_5_layer_strategy_parity_and_news_sniper_isolation(self):
+        """Guarantees 100% 5-layer wiring parity across MICRO_SCALP_KEYS + SNIPER_STRATEGY_KEYS."""
+        from src.strategies.sniper_strategies import SNIPER_STRATEGY_KEYS, NewsPostT1MPullbackSniperStrategy
+        sm_map = SessionManager.STRATEGY_SPECIFIC_WINDOWS
+        all_pb = set(MasterStreamerPlaybook.STRATEGY_MAP.keys())
+        self.assertEqual(set(AUTO_STRATS), set(BT_STRATS))
+        for k in list(MICRO_SCALP_KEYS) + list(SNIPER_STRATEGY_KEYS):
+            self.assertIn(k, all_pb, f"{k} missing from MasterStreamerPlaybook.STRATEGY_MAP")
+            self.assertIn(k, AUTO_STRATS, f"{k} missing from autonomous AVAILABLE_STRATEGIES")
+            self.assertIn(k, BT_STRATS, f"{k} missing from backtest AVAILABLE_STRATEGIES")
+            self.assertIn(k, sm_map, f"{k} missing from SessionManager.STRATEGY_SPECIFIC_WINDOWS")
+
+        # Verify app.py wires isolated_news_sniper_enabled toggle in both tabs
+        app_src = open(os.path.join(ROOT_DIR, "app.py"), encoding="utf-8").read()
+        self.assertIn("isolated_news_sniper_enabled", app_src)
+        self.assertIn("auto_cfg_isolated_news_sniper_", app_src)
+        self.assertIn("bt_isolated_news_sniper_toggle_", app_src)
+
+        # Verify Post-News Sniper strict T+1..T+3m window gate
+        rows = [{"open": 90000.0, "high": 90040.0, "low": 89960.0, "close": 90000.0}] * 24
+        rows.append({"open": 90000.0, "high": 90300.0, "low": 89990.0, "close": 90260.0})
+        df_sn = pd.DataFrame(rows)
+        r_out = NewsPostT1MPullbackSniperStrategy.evaluate(df_sn, minutes_since_high_impact_news=10.0, pre_news_atr=80.0)
+        self.assertEqual(r_out["action"], "HOLD")
+        r_in = NewsPostT1MPullbackSniperStrategy.evaluate(df_sn, minutes_since_high_impact_news=2.0, pre_news_atr=80.0)
+        self.assertEqual(r_in["action"], "BUY")
+        self.assertEqual(r_in["trade_setup"]["entry_type"], "LIMIT")
 
 
 if __name__ == "__main__":

@@ -61,7 +61,19 @@ BOOK_1M_SCALPER_KEYS = [
     "BOOK_1M_TURTLE_SOUP_SWEEP",
 ]
 
-MICRO_SCALP_KEYS = MICRO_SCALP_SUITE_6_KEYS + QUANT_1M_HIGH_WR_KEYS + MOMENTUM_1M_SNIPER_KEYS + BOOK_1M_SCALPER_KEYS
+LIMIT_ORDER_SCALPER_KEYS = [
+    "M5_VWAP_PULLBACK_M1_LIMIT",
+    "SWEEP_RECLAIM_LIMIT_3M5M",
+    "CONNORS_MULTI_BAR_RSI2_5M",
+    "ORB_BREAK_RETEST_LIMIT_5M",
+    "H1_M5_EMA_STOPLIMIT_1TO1",
+    "M5_BB_KC_SQUEEZE_INSIDE",
+    "M5_RANGE_BB_RSI2_SNAPBACK",
+    "ASIAN_NIGHT_REVERSION_5M",
+    "NEXT_CANDLE_MICRO_3M5M",
+]
+
+MICRO_SCALP_KEYS = MICRO_SCALP_SUITE_6_KEYS + QUANT_1M_HIGH_WR_KEYS + MOMENTUM_1M_SNIPER_KEYS + BOOK_1M_SCALPER_KEYS + LIMIT_ORDER_SCALPER_KEYS
 
 MICRO_SCALP_ELITE_KEYS = [
     "SESSION_MICRO_ORB_BREAKOUT",
@@ -379,13 +391,23 @@ def _macd(c: np.ndarray, fast: int = 12, slow: int = 26, signal: int = 9) -> Tup
 
 
 def _resample_tf(df: pd.DataFrame, target_rule: str, timeframe: str, df_override: Optional[pd.DataFrame] = None) -> Optional[pd.DataFrame]:
-    """Returns resampled OHLCV DataFrame (e.g. '5min', '15min') from kwargs or LTF data."""
-    if df_override is not None and len(df_override) >= 15:
-        return df_override
+    """Returns strictly closed-bar resampled OHLCV DataFrame (e.g. '5min', '15min') from kwargs or LTF data."""
     tf_norm = str(timeframe).lower().strip()
+    _ltf_mins = {"1m": 1, "3m": 3, "5m": 5, "15m": 15, "30m": 30, "1h": 60}.get(tf_norm, 1)
+    _htf_mins = 15 if target_rule == "15min" else (5 if target_rule == "5min" else 60)
+    ts_ser = _get_utc_series(df)
+    last_ltf_close = (ts_ser.iloc[-1] + pd.Timedelta(minutes=_ltf_mins)) if (ts_ser is not None and len(ts_ser) > 0 and pd.notna(ts_ser.iloc[-1])) else None
+
+    if df_override is not None and len(df_override) >= 15:
+        out = df_override
+        if last_ltf_close is not None and len(out) >= 2:
+            htf_ts = _get_utc_series(out)
+            if htf_ts is not None and len(htf_ts) > 0 and pd.notna(htf_ts.iloc[-1]):
+                if (htf_ts.iloc[-1] + pd.Timedelta(minutes=_htf_mins)) > last_ltf_close:
+                    out = out.iloc[:-1]
+        return out
     if (target_rule == "5min" and tf_norm == "5m") or (target_rule == "15min" and tf_norm == "15m"):
         return df
-    ts_ser = _get_utc_series(df)
     if ts_ser is None or ts_ser.isna().all():
         return None
     try:
@@ -399,6 +421,9 @@ def _resample_tf(df: pd.DataFrame, target_rule: str, timeframe: str, df_override
             "close": "last",
             "volume": "sum",
         }).dropna(subset=["close"])
+        if last_ltf_close is not None and len(res) >= 2:
+            if (res.index[-1] + pd.Timedelta(minutes=_htf_mins)) > last_ltf_close:
+                res = res.iloc[:-1]
         return res
     except Exception:
         return None
@@ -1027,9 +1052,9 @@ class SessionMicroORBBreakoutStrategy:
                 f"Outside DST-aware ORB Windows (07:05-08:30 LDN / 07:35-09:30 NY), current {ts.strftime('%H:%M UTC')} (LDN {ts_ldn.strftime('%H:%M')}, NY {ts_ny.strftime('%H:%M')}).",
             )
 
-        # U3a 1H Volatility Regime Gate: 1H ATR(14) >= 0.90 * SMA(1H ATR(14), 50)
+        # U3a 1H Volatility Regime Gate: 1H ATR(14) >= 1.00 * SMA(1H ATR(14), 50)
         vol_regime_enabled = bool(kwargs.get("orb_vol_regime_enabled", True))
-        vol_regime_mult = float(kwargs.get("orb_vol_regime_mult", 0.90))
+        vol_regime_mult = float(kwargs.get("orb_vol_regime_mult", 1.00))
         if vol_regime_enabled and vol_regime_mult > 0:
             atr1h_val, sma50_1h_val = None, None
             if "htf_1h_atr14" in df.columns and "htf_1h_atr_sma50" in df.columns:
@@ -1073,6 +1098,31 @@ class SessionMicroORBBreakoutStrategy:
                     "HOLD",
                     f"Skipped: 1H Volatility Regime Below {vol_regime_mult:.2f}x SMA50 ({atr1h_val:.2f} < {vol_regime_mult * sma50_1h_val:.2f})",
                     metadata={"reject_stage": "VOL_REGIME", "atr1h": round(atr1h_val, 4), "sma50_1h": round(sma50_1h_val, 4)},
+                )
+
+        # 15m ADX(14) >= 22.0 Chop Gate (when 15m ADX or >=28-bar df_15m is available)
+        orb_min_15m_adx = float(kwargs.get("orb_min_15m_adx", 22.0))
+        if orb_min_15m_adx > 0:
+            adx_15m_val = None
+            if "htf_15m_adx14" in df.columns:
+                av = float(df["htf_15m_adx14"].iloc[-1])
+                if np.isfinite(av):
+                    adx_15m_val = av
+            else:
+                df_15m_in = _resample_tf(df, "15min", timeframe, kwargs.get("df_15m"))
+                if df_15m_in is not None and len(df_15m_in) >= 28:
+                    adx_15m_val = float(_adx(
+                        df_15m_in["high"].to_numpy(dtype=float),
+                        df_15m_in["low"].to_numpy(dtype=float),
+                        df_15m_in["close"].to_numpy(dtype=float),
+                        14,
+                    )[-1])
+            if adx_15m_val is not None and adx_15m_val < orb_min_15m_adx:
+                return _base_hold(
+                    cls,
+                    "HOLD",
+                    f"Skipped: 15m ADX {adx_15m_val:.1f} < {orb_min_15m_adx:.1f} (choppy regime).",
+                    metadata={"reject_stage": "HTF_ADX_CHOP", "adx15": round(adx_15m_val, 2)},
                 )
 
         session_tag = "LDN" if in_london else "NY"
@@ -1134,22 +1184,35 @@ class SessionMicroORBBreakoutStrategy:
         if cur_atr <= 0:
             cur_atr = max(cur_close * 0.001, 1e-5)
 
+        # Spread-to-ATR Guard (spread <= 0.22 * ATR)
+        orb_max_spread_atr = float(kwargs.get("orb_max_spread_atr_ratio", 0.22))
+        sp_val = float(kwargs.get("spread_price", 0.0) or 0.0)
+        if sp_val <= 0 and "spread_price" in df.columns:
+            sp_val = float(df["spread_price"].iloc[-1] or 0.0)
+        if orb_max_spread_atr > 0 and sp_val > 0 and cur_atr > 0 and (sp_val / cur_atr) > orb_max_spread_atr:
+            return _base_hold(
+                cls,
+                "HOLD",
+                f"Skipped: Spread/ATR {sp_val / cur_atr:.2f} > {orb_max_spread_atr:.2f}",
+                metadata={"reject_stage": "SPREAD_ATR_GATE"},
+            )
+
         action = "BUY" if buy_ok else "SELL"
-        orb_mid = (orb_high + orb_low) / 2.0
-        mid_dist = abs(cur_close - orb_mid)
-        sl_dist = min(mid_dist if mid_dist > 0 else 1.5 * cur_atr, 1.5 * cur_atr)
-        sl_dist = max(sl_dist, 0.35 * cur_atr)
+        sl_dist = 1.50 * cur_atr
+        tp1_dist = 0.70 * cur_atr
+        tp2_dist = 1.15 * sl_dist
+        tp3_dist = 2.20 * sl_dist
 
         if action == "BUY":
             sl = cur_close - sl_dist
-            tp1 = cur_close + 1.5 * sl_dist
-            tp2 = cur_close + 2.5 * sl_dist
-            tp3 = tp2
+            tp1 = cur_close + tp1_dist
+            tp2 = cur_close + tp2_dist
+            tp3 = cur_close + tp3_dist
         else:
             sl = cur_close + sl_dist
-            tp1 = cur_close - 1.5 * sl_dist
-            tp2 = cur_close - 2.5 * sl_dist
-            tp3 = tp2
+            tp1 = cur_close - tp1_dist
+            tp2 = cur_close - tp2_dist
+            tp3 = cur_close - tp3_dist
 
         orb_session_id = f"{ts.date().isoformat()}_{session_tag}_{action}"
         return {
@@ -1167,7 +1230,7 @@ class SessionMicroORBBreakoutStrategy:
                 "tp2": round(tp2, 5),
                 "tp3": round(tp3, 5),
                 "atr_used": round(cur_atr, 5),
-                "booking_pcts": (60.0, 40.0, 0.0),
+                "booking_pcts": (85.0, 15.0, 0.0),
                 "orb_session_id": orb_session_id,
             },
             "reasons": [
@@ -1377,6 +1440,19 @@ class Quant1MVWAPZScoreSnapbackStrategy:
         if cur_atr <= 0:
             cur_atr = max(float(c[-1]) * 0.0005, 1e-5)
 
+        # Spread-to-ATR Guard (spread <= 0.20 * ATR)
+        connors_max_spread_atr = float(kwargs.get("connors_max_spread_atr_ratio", 0.20))
+        sp_val = float(kwargs.get("spread_price", 0.0) or 0.0)
+        if sp_val <= 0 and "spread_price" in df.columns:
+            sp_val = float(df["spread_price"].iloc[-1] or 0.0)
+        if connors_max_spread_atr > 0 and sp_val > 0 and cur_atr > 0 and (sp_val / cur_atr) > connors_max_spread_atr:
+            return _base_hold(
+                cls,
+                "HOLD",
+                f"Skipped: Spread/ATR {sp_val / cur_atr:.2f} > {connors_max_spread_atr:.2f}",
+                metadata={"reject_stage": "SPREAD_ATR_GATE"},
+            )
+
         cur_close = float(c[-1])
         cur_open = float(o[-1])
         cur_vwap = float(vwap_arr[-1])
@@ -1452,9 +1528,9 @@ class Connors1MMicroDipSniperStrategy:
     ALLOWED_SYMBOLS = {"XAUUSD", "EURUSD", "GBPUSD", "BTCUSD"}
     ALLOWED_TIMEFRAMES = {"1m"}
     ALLOWED_SESSIONS_UTC = {
-        "XAUUSD": "07:00-20:00 UTC",
-        "EURUSD": "07:00-20:00 UTC",
-        "GBPUSD": "07:00-20:00 UTC",
+        "XAUUSD": "08:00-19:00 UTC",
+        "EURUSD": "08:00-19:00 UTC",
+        "GBPUSD": "08:00-19:00 UTC",
         "BTCUSD": "24/7 (Volume > 1.2x SMA20)",
     }
     MAX_SPREAD_POINTS = {"XAUUSD": "$0.35", "EURUSD": "0.00018", "GBPUSD": "0.00018", "BTCUSD": "0.06%"}
@@ -1480,8 +1556,37 @@ class Connors1MMicroDipSniperStrategy:
         sym_norm = normalize_micro_symbol(symbol) if symbol else "BTCUSD"
         ts = _extract_utc_timestamp(df)
         if not is_crypto and ts is not None:
-            if not _in_utc_window(ts, [((7, 0), (20, 0))]):
-                return _base_hold(cls, "SESSION_INCOMPATIBLE", f"Outside 07:00-20:00 UTC active hours, current {ts.strftime('%H:%M UTC')}.")
+            if not _in_utc_window(ts, [((8, 0), (19, 0))]):
+                return _base_hold(cls, "SESSION_INCOMPATIBLE", f"Outside 08:00-19:00 UTC active hours, current {ts.strftime('%H:%M UTC')}.")
+
+        # 1H Volatility Regime Gate: 1H ATR(14) >= 1.00 * SMA(1H ATR(14), 50) when 1H data is available
+        connors_vol_mult = float(kwargs.get("connors_vol_regime_mult", 1.00))
+        if connors_vol_mult > 0:
+            atr1h_val, sma50_1h_val = None, None
+            if "htf_1h_atr14" in df.columns and "htf_1h_atr_sma50" in df.columns:
+                av1 = float(df["htf_1h_atr14"].iloc[-1])
+                sv1 = float(df["htf_1h_atr_sma50"].iloc[-1])
+                if np.isfinite(av1) and np.isfinite(sv1) and sv1 > 0:
+                    atr1h_val, sma50_1h_val = av1, sv1
+            else:
+                df_1h_in = kwargs.get("df_1h")
+                if df_1h_in is not None and len(df_1h_in) >= 15:
+                    a1_arr = _atr(
+                        df_1h_in["high"].to_numpy(dtype=float),
+                        df_1h_in["low"].to_numpy(dtype=float),
+                        df_1h_in["close"].to_numpy(dtype=float),
+                        14,
+                    )
+                    s1_arr = pd.Series(a1_arr).rolling(50, min_periods=1).mean().to_numpy(dtype=float)
+                    if float(s1_arr[-1]) > 0:
+                        atr1h_val, sma50_1h_val = float(a1_arr[-1]), float(s1_arr[-1])
+            if atr1h_val is not None and sma50_1h_val is not None and atr1h_val < connors_vol_mult * sma50_1h_val:
+                return _base_hold(
+                    cls,
+                    "HOLD",
+                    f"Skipped: 1H Volatility Regime Below {connors_vol_mult:.2f}x SMA50 ({atr1h_val:.2f} < {connors_vol_mult * sma50_1h_val:.2f})",
+                    metadata={"reject_stage": "VOL_REGIME"},
+                )
 
         o = df["open"].to_numpy(dtype=float)
         h = df["high"].to_numpy(dtype=float)
@@ -1494,13 +1599,35 @@ class Connors1MMicroDipSniperStrategy:
             if v[-1] <= 1.2 * vol_sma[-1]:
                 return _base_hold(cls, "HOLD", f"BTCUSD volume ({v[-1]:.0f}) <= 1.2x SMA20.")
 
-        # HTF 15m EMA(50)
+        # HTF 15m EMA(50) & ADX(14) >= 22.0 Chop Gate
         df_15m = _resample_tf(df, "15min", timeframe, kwargs.get("df_15m"))
         if df_15m is not None and len(df_15m) >= 50:
             c15 = df_15m["close"].to_numpy(dtype=float)
             c15_last, ema50_15m = float(c15[-1]), float(_ema(c15, 50)[-1])
         else:
             c15_last, ema50_15m = float(c[-1]), float(_ema(c, min(len(c), 750))[-1])
+
+        connors_min_15m_adx = float(kwargs.get("connors_min_15m_adx", 22.0))
+        if connors_min_15m_adx > 0:
+            adx_15m_val = None
+            if "htf_15m_adx14" in df.columns:
+                av15 = float(df["htf_15m_adx14"].iloc[-1])
+                if np.isfinite(av15):
+                    adx_15m_val = av15
+            elif df_15m is not None and len(df_15m) >= 28:
+                adx_15m_val = float(_adx(
+                    df_15m["high"].to_numpy(dtype=float),
+                    df_15m["low"].to_numpy(dtype=float),
+                    df_15m["close"].to_numpy(dtype=float),
+                    14,
+                )[-1])
+            if adx_15m_val is not None and adx_15m_val < connors_min_15m_adx:
+                return _base_hold(
+                    cls,
+                    "HOLD",
+                    f"Skipped: 15m ADX {adx_15m_val:.1f} < {connors_min_15m_adx:.1f} (choppy regime).",
+                    metadata={"reject_stage": "HTF_ADX_CHOP", "adx15": round(adx_15m_val, 2)},
+                )
 
         # MTF 5m EMA(21) & ADX(14)
         df_5m = _resample_5m(df, timeframe, kwargs.get("df_5m"))
@@ -1525,6 +1652,19 @@ class Connors1MMicroDipSniperStrategy:
         cur_atr = float(atr) if atr and atr > 0 else float(atr_arr[-1])
         if cur_atr <= 0:
             cur_atr = max(float(c[-1]) * 0.0005, 1e-5)
+
+        # Spread-to-ATR Guard (spread <= 0.20 * ATR)
+        connors_max_spread_atr = float(kwargs.get("connors_max_spread_atr_ratio", 0.20))
+        sp_val = float(kwargs.get("spread_price", 0.0) or 0.0)
+        if sp_val <= 0 and "spread_price" in df.columns:
+            sp_val = float(df["spread_price"].iloc[-1] or 0.0)
+        if connors_max_spread_atr > 0 and sp_val > 0 and cur_atr > 0 and (sp_val / cur_atr) > connors_max_spread_atr:
+            return _base_hold(
+                cls,
+                "HOLD",
+                f"Skipped: Spread/ATR {sp_val / cur_atr:.2f} > {connors_max_spread_atr:.2f}",
+                metadata={"reject_stage": "SPREAD_ATR_GATE"},
+            )
 
         cur_close = float(c[-1])
         cur_open = float(o[-1])
@@ -1559,15 +1699,21 @@ class Connors1MMicroDipSniperStrategy:
             return _base_hold(cls, "HOLD", "Waiting for HTF trend + 1m RSI(2/3) panic dip + EMA9 reclaim.")
 
         action = "BUY" if buy_ok else "SELL"
-        sl_dist = 2.0 * cur_atr
-        tp_dist = 1.5 * cur_atr
+        sl_dist = 1.80 * cur_atr
+        tp1_dist = 1.00 * cur_atr
+        tp2_dist = 1.15 * sl_dist
+        tp3_dist = 2.20 * sl_dist
 
         if action == "BUY":
             sl = cur_close - sl_dist
-            tp1 = cur_close + tp_dist
+            tp1 = cur_close + tp1_dist
+            tp2 = cur_close + tp2_dist
+            tp3 = cur_close + tp3_dist
         else:
             sl = cur_close + sl_dist
-            tp1 = cur_close - tp_dist
+            tp1 = cur_close - tp1_dist
+            tp2 = cur_close - tp2_dist
+            tp3 = cur_close - tp3_dist
 
         return {
             "strategy_key": cls.KEY,
@@ -1581,10 +1727,10 @@ class Connors1MMicroDipSniperStrategy:
                 "entry_price": round(cur_close, 5),
                 "stop_loss": round(sl, 5),
                 "tp1": round(tp1, 5),
-                "tp2": round(tp1, 5),
-                "tp3": round(tp1, 5),
+                "tp2": round(tp2, 5),
+                "tp3": round(tp3, 5),
                 "atr_used": round(cur_atr, 5),
-                "booking_pcts": (100.0, 0.0, 0.0),
+                "booking_pcts": (75.0, 25.0, 0.0),
                 "max_hold_bars": cls.MAX_HOLD_BARS,
                 "no_be_choke": True,
             },
@@ -2066,6 +2212,19 @@ class Book1MPatsH2L2ScalperStrategy:
         if cur_atr <= 0:
             cur_atr = max(float(c[-1]) * 0.0005, 1e-5)
 
+        # Spread-to-ATR Guard (spread <= 0.20 * ATR)
+        connors_max_spread_atr = float(kwargs.get("connors_max_spread_atr_ratio", 0.20))
+        sp_val = float(kwargs.get("spread_price", 0.0) or 0.0)
+        if sp_val <= 0 and "spread_price" in df.columns:
+            sp_val = float(df["spread_price"].iloc[-1] or 0.0)
+        if connors_max_spread_atr > 0 and sp_val > 0 and cur_atr > 0 and (sp_val / cur_atr) > connors_max_spread_atr:
+            return _base_hold(
+                cls,
+                "HOLD",
+                f"Skipped: Spread/ATR {sp_val / cur_atr:.2f} > {connors_max_spread_atr:.2f}",
+                metadata={"reject_stage": "SPREAD_ATR_GATE"},
+            )
+
         cur_open, cur_high, cur_low, cur_close = float(o[-1]), float(h[-1]), float(l[-1]), float(c[-1])
         cur_range = cur_high - cur_low
         if cur_range <= 0:
@@ -2256,6 +2415,19 @@ class Book1MTurtleSoupSweepStrategy:
         if cur_atr <= 0:
             cur_atr = max(float(c[-1]) * 0.0005, 1e-5)
 
+        # Spread-to-ATR Guard (spread <= 0.20 * ATR)
+        connors_max_spread_atr = float(kwargs.get("connors_max_spread_atr_ratio", 0.20))
+        sp_val = float(kwargs.get("spread_price", 0.0) or 0.0)
+        if sp_val <= 0 and "spread_price" in df.columns:
+            sp_val = float(df["spread_price"].iloc[-1] or 0.0)
+        if connors_max_spread_atr > 0 and sp_val > 0 and cur_atr > 0 and (sp_val / cur_atr) > connors_max_spread_atr:
+            return _base_hold(
+                cls,
+                "HOLD",
+                f"Skipped: Spread/ATR {sp_val / cur_atr:.2f} > {connors_max_spread_atr:.2f}",
+                metadata={"reject_stage": "SPREAD_ATR_GATE"},
+            )
+
         cur_open, cur_high, cur_low, cur_close = float(o[-1]), float(h[-1]), float(l[-1]), float(c[-1])
         cur_range = cur_high - cur_low
         if cur_range <= 0:
@@ -2362,6 +2534,1271 @@ class Book1MTurtleSoupSweepStrategy:
 
 
 # ==============================================================================
+# NEW LIMIT-ORDER MICRO-SCALPING ARCHITECTURES (STAGE 1 OVERHAUL)
+# ==============================================================================
+
+def _limit_session_ok(sym_norm: str, ts: Optional[datetime], mode: str = "liquid") -> Tuple[bool, str]:
+    if ts is None:
+        return True, "NO_TS"
+    if sym_norm in ("BTCUSD", "ETHUSD"):
+        if mode == "crypto_peak":
+            h = ts.hour
+            ok = (7 <= h < 22)
+            return ok, ("CRYPTO_PEAK" if ok else f"Outside BTC/ETH peak window ({h:02d}:00 UTC)")
+        return True, "CRYPTO_24_7"
+    h_dec = ts.hour + ts.minute / 60.0
+    in_ldn = (7.0 <= h_dec <= 11.5)
+    in_ny = (12.5 <= h_dec <= 16.5)
+    if mode == "open_only":
+        ok = (7.0 <= h_dec <= 10.0) or (12.5 <= h_dec <= 15.5)
+        return ok, ("LDN_NY_OPEN" if ok else f"Outside open killzone ({h_dec:.2f} UTC)")
+    ok = in_ldn or in_ny
+    return ok, ("LDN_NY_LIQUID" if ok else f"Outside LDN/NY liquid window ({h_dec:.2f} UTC)")
+
+
+def _compute_session_vwap(df: pd.DataFrame) -> np.ndarray:
+    tp = (df["high"].to_numpy(dtype=float) + df["low"].to_numpy(dtype=float) + df["close"].to_numpy(dtype=float)) / 3.0
+    vol = df["volume"].to_numpy(dtype=float) if "volume" in df.columns else np.ones(len(df), dtype=float)
+    vol = np.where(vol > 0, vol, 1.0)
+    ts_ser = _get_utc_series(df)
+    if ts_ser is None or ts_ser.isna().all():
+        cum_v = np.cumsum(vol)
+        return np.cumsum(tp * vol) / np.where(cum_v > 0, cum_v, 1.0)
+    dates = ts_ser.dt.date.to_numpy()
+    vwap = np.empty(len(df), dtype=float)
+    pv_sum, v_sum = 0.0, 0.0
+    prev_d = None
+    for i in range(len(df)):
+        if dates[i] != prev_d:
+            pv_sum, v_sum = 0.0, 0.0
+            prev_d = dates[i]
+        pv_sum += tp[i] * vol[i]
+        v_sum += vol[i]
+        vwap[i] = pv_sum / v_sum if v_sum > 0 else tp[i]
+    return vwap
+
+
+def _check_1h_vol_gate(df: pd.DataFrame, mult: float) -> Tuple[bool, float, float]:
+    if mult <= 0:
+        return True, 0.0, 0.0
+    if "htf_1h_atr14" in df.columns and "htf_1h_atr_sma50" in df.columns:
+        av = float(df["htf_1h_atr14"].iloc[-1])
+        sv = float(df["htf_1h_atr_sma50"].iloc[-1])
+        if np.isfinite(av) and np.isfinite(sv) and sv > 0:
+            return (av >= mult * sv), av, sv
+    return True, 0.0, 0.0
+
+
+def _check_15m_adx_gate(df: pd.DataFrame, timeframe: str, df_15m_kw: Optional[pd.DataFrame], min_adx: float, max_adx: float = 0.0) -> Tuple[bool, float]:
+    if min_adx <= 0 and max_adx <= 0:
+        return True, 0.0
+    adx_val = None
+    if "htf_15m_adx14" in df.columns:
+        av = float(df["htf_15m_adx14"].iloc[-1])
+        if np.isfinite(av):
+            adx_val = av
+    else:
+        d15 = _resample_tf(df, "15min", timeframe, df_15m_kw)
+        if d15 is not None and len(d15) >= 28:
+            adx_val = float(_adx(d15["high"].to_numpy(dtype=float), d15["low"].to_numpy(dtype=float), d15["close"].to_numpy(dtype=float), 14)[-1])
+    if adx_val is None or not np.isfinite(adx_val):
+        return True, 0.0
+    if min_adx > 0 and adx_val < min_adx:
+        return False, adx_val
+    if max_adx > 0 and adx_val > max_adx:
+        return False, adx_val
+    return True, adx_val
+
+
+class M5VwapPullbackM1LimitStrategy:
+    KEY = "M5_VWAP_PULLBACK_M1_LIMIT"
+    NAME = "🎯 M5 VWAP Pullback Limit (1m/3m/5m)"
+    CATEGORY = "LIMIT_SCALP"
+    ALLOWED_SYMBOLS = {"XAUUSD", "XAGUSD", "BTCUSD", "ETHUSD", "USTEC", "US30", "EURUSD", "GBPUSD", "USDJPY", "GBPJPY", "EURJPY", "AUDJPY", "AUDUSD", "NZDUSD"}
+    ALLOWED_TIMEFRAMES = {"1m", "3m", "5m", "15m"}
+    ALLOWED_SESSIONS_UTC = "LDN 07:00-11:30 / NY 12:30-16:30 UTC (BTC peak 07:00-22:00)"
+    MAX_SPREAD_POINTS = 60
+    BE_MODE = "NO_EARLY_BE"
+
+    @classmethod
+    def evaluate(cls, df: pd.DataFrame, atr: float = 0.0, timeframe: str = "5m", symbol: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+        guard = _validate_asset_and_tf(cls, symbol, timeframe)
+        if guard is not None:
+            return guard
+        if df is None or len(df) < 55:
+            return _base_hold(cls, "INSUFFICIENT_DATA", "Need >= 55 closed bars.")
+
+        sym_norm = normalize_micro_symbol(symbol) if symbol else "XAUUSD"
+        ts = _extract_utc_timestamp(df)
+        sess_ok, sess_msg = _limit_session_ok(sym_norm, ts, mode="crypto_peak" if sym_norm == "BTCUSD" else "liquid")
+        if not sess_ok:
+            return _base_hold(cls, "SESSION_INCOMPATIBLE", sess_msg)
+
+        vol_mult = float(kwargs.get("vol_regime_mult", 0.90))
+        ok_vol, av1, sv1 = _check_1h_vol_gate(df, vol_mult)
+        if not ok_vol:
+            return _base_hold(cls, "HOLD", f"1H Vol Regime {av1:.4f} < {vol_mult:.2f}x SMA50", metadata={"reject_stage": "VOL_REGIME"})
+
+        min_adx = float(kwargs.get("min_adx_15m", 20.0))
+        ok_adx, adx15 = _check_15m_adx_gate(df, timeframe, kwargs.get("df_15m"), min_adx=min_adx)
+        if not ok_adx:
+            return _base_hold(cls, "HOLD", f"15m ADX {adx15:.1f} < {min_adx:.1f}", metadata={"reject_stage": "HTF_ADX_CHOP"})
+
+        o = df["open"].to_numpy(dtype=float)
+        h = df["high"].to_numpy(dtype=float)
+        l = df["low"].to_numpy(dtype=float)
+        c = df["close"].to_numpy(dtype=float)
+        atr_arr = _atr(h, l, c, 14)
+        cur_atr = float(atr) if atr and atr > 0 else float(atr_arr[-1])
+        if cur_atr <= 0:
+            cur_atr = max(float(c[-1]) * 0.0005, 1e-5)
+
+        sp_price = float(kwargs.get("spread_price") or 0.0)
+        max_sp_ratio = float(kwargs.get("max_spread_atr_ratio", 0.18))
+        if sp_price > 0 and max_sp_ratio > 0 and sp_price > max_sp_ratio * cur_atr:
+            return _base_hold(cls, "HOLD", f"Spread/ATR {sp_price/cur_atr:.2f} > {max_sp_ratio:.2f}", metadata={"reject_stage": "SPREAD_ATR"})
+
+        # Closed 5m bias
+        df_5m = _resample_tf(df, "5min", timeframe, kwargs.get("df_5m"))
+        if df_5m is not None and len(df_5m) >= 52:
+            c5 = df_5m["close"].to_numpy(dtype=float)
+            h5 = df_5m["high"].to_numpy(dtype=float)
+            l5 = df_5m["low"].to_numpy(dtype=float)
+            ema20_5 = _ema(c5, 20)
+            ema50_5 = _ema(c5, 50)
+            vwap_5 = _compute_session_vwap(df_5m)
+            atr5 = float(_atr(h5, l5, c5, 14)[-1])
+            bull_bias = (c5[-1] > vwap_5[-1]) and (ema20_5[-1] > ema50_5[-1]) and (ema20_5[-1] > ema20_5[-3])
+            bear_bias = (c5[-1] < vwap_5[-1]) and (ema20_5[-1] < ema50_5[-1]) and (ema20_5[-1] < ema20_5[-3])
+            ref_atr = atr5 if atr5 > 0 else cur_atr
+        else:
+            ema20_l = _ema(c, 20)
+            ema50_l = _ema(c, 50)
+            vwap_l = _compute_session_vwap(df)
+            bull_bias = (c[-1] > vwap_l[-1]) and (ema20_l[-1] > ema50_l[-1]) and (ema20_l[-1] > ema20_l[-3])
+            bear_bias = (c[-1] < vwap_l[-1]) and (ema20_l[-1] < ema50_l[-1]) and (ema20_l[-1] < ema20_l[-3])
+            ref_atr = cur_atr
+
+        ema20 = _ema(c, 20)
+        vwap = _compute_session_vwap(df)
+        cur_o, cur_h, cur_l, cur_c = float(o[-1]), float(h[-1]), float(l[-1]), float(c[-1])
+        rng = cur_h - cur_l
+        if rng <= 0:
+            return _base_hold(cls, "HOLD", "Zero-range bar.")
+        l_wick = (min(cur_o, cur_c) - cur_l) / rng
+        u_wick = (cur_h - max(cur_o, cur_c)) / rng
+        wick_min = float(kwargs.get("wick_min_ratio", 0.25))
+
+        touched_bull = (min(l[-1], l[-2]) <= max(ema20[-1], vwap[-1]) + 0.15 * cur_atr)
+        touched_bear = (max(h[-1], h[-2]) >= min(ema20[-1], vwap[-1]) - 0.15 * cur_atr)
+
+        action = None
+        if bull_bias and touched_bull and cur_c > cur_o and cur_c > ema20[-1] and l_wick >= wick_min:
+            action = "BUY"
+        elif bear_bias and touched_bear and cur_c < cur_o and cur_c < ema20[-1] and u_wick >= wick_min:
+            action = "SELL"
+        if action is None:
+            return _base_hold(cls, "HOLD", "No VWAP/EMA20 pullback rejection setup.")
+
+        retrace = float(kwargs.get("limit_retrace", 0.50))
+        sl_mult = float(kwargs.get("sl_atr_mult", 1.40))
+        tp1_rr = float(kwargs.get("tp1_rr_mult", 0.75))
+        tp2_rr = float(kwargs.get("tp2_rr_mult", 1.40))
+        tp1_pct = float(kwargs.get("tp1_pct", 80.0))
+        exp_bars = int(kwargs.get("limit_expiry_bars") or 3)
+        max_hold = int(kwargs.get("max_hold_bars") or (25 if timeframe == "1m" else 12))
+
+        limit_p = (cur_c - retrace * rng) if action == "BUY" else (cur_c + retrace * rng)
+        sl_dist = max(sl_mult * ref_atr, 1.2 * cur_atr)
+        if action == "BUY":
+            sl = limit_p - sl_dist
+            tp1 = limit_p + tp1_rr * sl_dist
+            tp2 = limit_p + tp2_rr * sl_dist
+        else:
+            sl = limit_p + sl_dist
+            tp1 = limit_p - tp1_rr * sl_dist
+            tp2 = limit_p - tp2_rr * sl_dist
+
+        return {
+            "strategy_key": cls.KEY,
+            "strategy_name": cls.NAME,
+            "category": cls.CATEGORY,
+            "breakeven_mode": cls.BE_MODE,
+            "action": action,
+            "status": "SIGNAL_CONFIRMED",
+            "confidence": 86.0,
+            "trade_setup": {
+                "entry_type": "LIMIT",
+                "limit_price": round(limit_p, 5),
+                "limit_expiry_bars": exp_bars,
+                "entry_price": round(limit_p, 5),
+                "stop_loss": round(sl, 5),
+                "tp1": round(tp1, 5),
+                "tp2": round(tp2, 5),
+                "tp3": round(tp2, 5),
+                "atr_used": round(cur_atr, 5),
+                "booking_pcts": (tp1_pct, round(max(0.0, 100.0 - tp1_pct), 1), 0.0),
+                "max_hold_bars": max_hold,
+                "be_trigger_r": 999.0,
+            },
+            "reasons": [f"{action} M5 VWAP Pullback Limit @ {limit_p:.5f} (SL={sl_dist:.5f}, TP1={tp1_rr:.2f}R)"],
+            "metadata": {"entry_type": "LIMIT", "adx15": round(adx15, 2)},
+        }
+
+
+class SweepReclaimLimit3M5MStrategy:
+    KEY = "SWEEP_RECLAIM_LIMIT_3M5M"
+    NAME = "🪤 Liquidity Sweep Reclaim Limit (3m/5m)"
+    CATEGORY = "LIMIT_SCALP"
+    ALLOWED_SYMBOLS = {"XAUUSD", "XAGUSD", "BTCUSD", "ETHUSD", "USTEC", "US30", "EURUSD", "GBPUSD", "USDJPY", "GBPJPY", "EURJPY", "AUDJPY", "AUDUSD", "NZDUSD"}
+    ALLOWED_TIMEFRAMES = {"3m", "5m", "15m"}
+    ALLOWED_SESSIONS_UTC = "LDN 07:00-11:30 / NY 12:30-16:30 UTC (BTC peak 07:00-22:00)"
+    MAX_SPREAD_POINTS = 60
+    BE_MODE = "NO_EARLY_BE"
+
+    @classmethod
+    def evaluate(cls, df: pd.DataFrame, atr: float = 0.0, timeframe: str = "5m", symbol: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+        guard = _validate_asset_and_tf(cls, symbol, timeframe)
+        if guard is not None:
+            return guard
+        if df is None or len(df) < 35:
+            return _base_hold(cls, "INSUFFICIENT_DATA", "Need >= 35 closed bars.")
+
+        sym_norm = normalize_micro_symbol(symbol) if symbol else "XAUUSD"
+        ts = _extract_utc_timestamp(df)
+        sess_ok, sess_msg = _limit_session_ok(sym_norm, ts, mode="crypto_peak" if sym_norm == "BTCUSD" else "liquid")
+        if not sess_ok:
+            return _base_hold(cls, "SESSION_INCOMPATIBLE", sess_msg)
+
+        o = df["open"].to_numpy(dtype=float)
+        h = df["high"].to_numpy(dtype=float)
+        l = df["low"].to_numpy(dtype=float)
+        c = df["close"].to_numpy(dtype=float)
+        atr_arr = _atr(h, l, c, 14)
+        cur_atr = float(atr) if atr and atr > 0 else float(atr_arr[-1])
+        if cur_atr <= 0:
+            cur_atr = max(float(c[-1]) * 0.0005, 1e-5)
+
+        sp_price = float(kwargs.get("spread_price") or 0.0)
+        max_sp_ratio = float(kwargs.get("max_spread_atr_ratio", 0.18))
+        if sp_price > 0 and max_sp_ratio > 0 and sp_price > max_sp_ratio * cur_atr:
+            return _base_hold(cls, "HOLD", f"Spread/ATR {sp_price/cur_atr:.2f} > {max_sp_ratio:.2f}", metadata={"reject_stage": "SPREAD_ATR"})
+
+        lb = int(kwargs.get("sweep_lookback", 20))
+        win_h = h[-(lb + 1):-1]
+        win_l = l[-(lb + 1):-1]
+        swing_hi = float(np.max(win_h))
+        swing_lo = float(np.min(win_l))
+        cur_o, cur_h, cur_l, cur_c = float(o[-1]), float(h[-1]), float(l[-1]), float(c[-1])
+        rng = cur_h - cur_l
+        if rng <= 0 or rng > 3.2 * cur_atr:
+            return _base_hold(cls, "HOLD", "Bar range outside sweep bounds.")
+
+        l_wick = (min(cur_o, cur_c) - cur_l) / rng
+        u_wick = (cur_h - max(cur_o, cur_c)) / rng
+        wick_min = float(kwargs.get("wick_min_ratio", 0.40))
+        sl_buf = float(kwargs.get("sl_buf_atr", 0.40))
+        tp1_rr = float(kwargs.get("tp1_rr_mult", 0.75))
+        tp2_rr = float(kwargs.get("tp2_rr_mult", 1.45))
+        tp1_pct = float(kwargs.get("tp1_pct", 80.0))
+        exp_bars = int(kwargs.get("limit_expiry_bars") or 3)
+        max_hold = int(kwargs.get("max_hold_bars") or 14)
+
+        action = None
+        limit_p = 0.0
+        sl = 0.0
+        if cur_l < swing_lo and cur_c > swing_lo and cur_c > cur_o and l_wick >= wick_min:
+            action = "BUY"
+            limit_p = swing_lo + 0.05 * cur_atr
+            if limit_p >= cur_c:
+                limit_p = cur_c - 0.30 * rng
+            sl = cur_l - sl_buf * cur_atr
+        elif cur_h > swing_hi and cur_c < swing_hi and cur_c < cur_o and u_wick >= wick_min:
+            action = "SELL"
+            limit_p = swing_hi - 0.05 * cur_atr
+            if limit_p <= cur_c:
+                limit_p = cur_c + 0.30 * rng
+            sl = cur_h + sl_buf * cur_atr
+
+        if action is None:
+            return _base_hold(cls, "HOLD", "No liquidity sweep reclaim setup.")
+
+        sl_dist = abs(limit_p - sl)
+        if sl_dist < 0.8 * cur_atr:
+            sl_dist = 1.0 * cur_atr
+            sl = (limit_p - sl_dist) if action == "BUY" else (limit_p + sl_dist)
+        tp1 = (limit_p + tp1_rr * sl_dist) if action == "BUY" else (limit_p - tp1_rr * sl_dist)
+        tp2 = (limit_p + tp2_rr * sl_dist) if action == "BUY" else (limit_p - tp2_rr * sl_dist)
+
+        return {
+            "strategy_key": cls.KEY,
+            "strategy_name": cls.NAME,
+            "category": cls.CATEGORY,
+            "breakeven_mode": cls.BE_MODE,
+            "action": action,
+            "status": "SIGNAL_CONFIRMED",
+            "confidence": 86.5,
+            "trade_setup": {
+                "entry_type": "LIMIT",
+                "limit_price": round(limit_p, 5),
+                "limit_expiry_bars": exp_bars,
+                "entry_price": round(limit_p, 5),
+                "stop_loss": round(sl, 5),
+                "tp1": round(tp1, 5),
+                "tp2": round(tp2, 5),
+                "tp3": round(tp2, 5),
+                "atr_used": round(cur_atr, 5),
+                "booking_pcts": (tp1_pct, round(max(0.0, 100.0 - tp1_pct), 1), 0.0),
+                "max_hold_bars": max_hold,
+                "be_trigger_r": 999.0,
+            },
+            "reasons": [f"{action} Sweep Reclaim Limit @ {limit_p:.5f} (SL={sl_dist:.5f})"],
+            "metadata": {"entry_type": "LIMIT", "swing_hi": swing_hi, "swing_lo": swing_lo},
+        }
+
+
+class ConnorsMultiBarRSI2_5MStrategy:
+    KEY = "CONNORS_MULTI_BAR_RSI2_5M"
+    NAME = "📊 Connors Multi-Bar RSI(2) Limit (3m/5m)"
+    CATEGORY = "LIMIT_SCALP"
+    ALLOWED_SYMBOLS = {"XAUUSD", "XAGUSD", "BTCUSD", "ETHUSD", "USTEC", "US30", "EURUSD", "GBPUSD", "USDJPY", "GBPJPY", "EURJPY", "AUDJPY", "AUDUSD", "NZDUSD"}
+    ALLOWED_TIMEFRAMES = {"3m", "5m", "15m"}
+    ALLOWED_SESSIONS_UTC = "LDN 07:00-11:30 / NY 12:30-16:30 UTC (BTC peak 07:00-22:00)"
+    MAX_SPREAD_POINTS = 60
+    BE_MODE = "NO_EARLY_BE"
+
+    @classmethod
+    def evaluate(cls, df: pd.DataFrame, atr: float = 0.0, timeframe: str = "5m", symbol: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+        guard = _validate_asset_and_tf(cls, symbol, timeframe)
+        if guard is not None:
+            return guard
+        if df is None or len(df) < 60:
+            return _base_hold(cls, "INSUFFICIENT_DATA", "Need >= 60 closed bars.")
+
+        sym_norm = normalize_micro_symbol(symbol) if symbol else "XAUUSD"
+        ts = _extract_utc_timestamp(df)
+        sess_ok, sess_msg = _limit_session_ok(sym_norm, ts, mode="crypto_peak" if sym_norm == "BTCUSD" else "liquid")
+        if not sess_ok:
+            return _base_hold(cls, "SESSION_INCOMPATIBLE", sess_msg)
+
+        vol_mult = float(kwargs.get("vol_regime_mult", 0.90))
+        ok_vol, av1, sv1 = _check_1h_vol_gate(df, vol_mult)
+        if not ok_vol:
+            return _base_hold(cls, "HOLD", f"1H Vol Regime {av1:.4f} < {vol_mult:.2f}x SMA50", metadata={"reject_stage": "VOL_REGIME"})
+
+        o = df["open"].to_numpy(dtype=float)
+        h = df["high"].to_numpy(dtype=float)
+        l = df["low"].to_numpy(dtype=float)
+        c = df["close"].to_numpy(dtype=float)
+        atr_arr = _atr(h, l, c, 14)
+        cur_atr = float(atr) if atr and atr > 0 else float(atr_arr[-1])
+        if cur_atr <= 0:
+            cur_atr = max(float(c[-1]) * 0.0005, 1e-5)
+
+        sp_price = float(kwargs.get("spread_price") or 0.0)
+        max_sp_ratio = float(kwargs.get("max_spread_atr_ratio", 0.15))
+        if sp_price > 0 and max_sp_ratio > 0 and sp_price > max_sp_ratio * cur_atr:
+            return _base_hold(cls, "HOLD", f"Spread/ATR {sp_price/cur_atr:.2f} > {max_sp_ratio:.2f}", metadata={"reject_stage": "SPREAD_ATR"})
+
+        # Trend filter: closed 15m EMA50/EMA200 fallback to local EMA50/EMA200
+        d15 = _resample_tf(df, "15min", timeframe, kwargs.get("df_15m"))
+        if d15 is not None and len(d15) >= 50:
+            c15 = d15["close"].to_numpy(dtype=float)
+            e50_15 = float(_ema(c15, 50)[-1])
+            bull_tr = c15[-1] > e50_15
+            bear_tr = c15[-1] < e50_15
+        else:
+            e50_l = float(_ema(c, 50)[-1])
+            bull_tr = c[-1] > e50_l
+            bear_tr = c[-1] < e50_l
+
+        rsi2 = _rsi(c, 2)
+        rsi_th = float(kwargs.get("rsi_thresh", 10.0))
+        consec_long = (rsi2[-1] < rsi_th and rsi2[-2] < rsi_th)
+        consec_short = (rsi2[-1] > (100.0 - rsi_th) and rsi2[-2] > (100.0 - rsi_th))
+
+        action = None
+        if bull_tr and consec_long:
+            action = "BUY"
+        elif bear_tr and consec_short:
+            action = "SELL"
+        if action is None:
+            return _base_hold(cls, "HOLD", f"No 2-bar RSI(2) extreme ({rsi2[-2]:.1f}, {rsi2[-1]:.1f}).")
+
+        dip_off = float(kwargs.get("limit_offset_atr", 0.25))
+        sl_mult = float(kwargs.get("sl_atr_mult", 1.80))
+        tp1_rr = float(kwargs.get("tp1_rr_mult", 0.65))
+        tp2_rr = float(kwargs.get("tp2_rr_mult", 1.25))
+        tp1_pct = float(kwargs.get("tp1_pct", 80.0))
+        exp_bars = int(kwargs.get("limit_expiry_bars") or 2)
+        max_hold = int(kwargs.get("max_hold_bars") or 14)
+
+        cur_c = float(c[-1])
+        limit_p = (cur_c - dip_off * cur_atr) if action == "BUY" else (cur_c + dip_off * cur_atr)
+        sl_dist = sl_mult * cur_atr
+        if action == "BUY":
+            sl = limit_p - sl_dist
+            tp1 = limit_p + tp1_rr * sl_dist
+            tp2 = limit_p + tp2_rr * sl_dist
+        else:
+            sl = limit_p + sl_dist
+            tp1 = limit_p - tp1_rr * sl_dist
+            tp2 = limit_p - tp2_rr * sl_dist
+
+        return {
+            "strategy_key": cls.KEY,
+            "strategy_name": cls.NAME,
+            "category": cls.CATEGORY,
+            "breakeven_mode": cls.BE_MODE,
+            "action": action,
+            "status": "SIGNAL_CONFIRMED",
+            "confidence": 87.0,
+            "trade_setup": {
+                "entry_type": "LIMIT",
+                "limit_price": round(limit_p, 5),
+                "limit_expiry_bars": exp_bars,
+                "entry_price": round(limit_p, 5),
+                "stop_loss": round(sl, 5),
+                "tp1": round(tp1, 5),
+                "tp2": round(tp2, 5),
+                "tp3": round(tp2, 5),
+                "atr_used": round(cur_atr, 5),
+                "booking_pcts": (tp1_pct, round(max(0.0, 100.0 - tp1_pct), 1), 0.0),
+                "max_hold_bars": max_hold,
+                "be_trigger_r": 999.0,
+            },
+            "reasons": [f"{action} Connors 2-bar RSI(2) Limit @ {limit_p:.5f} (RSI={rsi2[-2]:.1f},{rsi2[-1]:.1f})"],
+            "metadata": {"entry_type": "LIMIT", "rsi2_prev": round(float(rsi2[-2]), 1), "rsi2_cur": round(float(rsi2[-1]), 1)},
+        }
+
+
+class ORBBreakRetestLimit5MStrategy:
+    KEY = "ORB_BREAK_RETEST_LIMIT_5M"
+    NAME = "⏰ ORB Break-Retest Limit (5m)"
+    CATEGORY = "LIMIT_SCALP"
+    ALLOWED_SYMBOLS = {"XAUUSD", "XAGUSD", "BTCUSD", "ETHUSD", "USTEC", "US30", "EURUSD", "GBPUSD", "USDJPY", "GBPJPY", "EURJPY", "AUDJPY", "AUDUSD", "NZDUSD"}
+    ALLOWED_TIMEFRAMES = {"5m", "15m"}
+    ALLOWED_SESSIONS_UTC = "LDN Open 07:05-10:00 / NY Open 12:35-15:30 UTC (DST-aware)"
+    MAX_SPREAD_POINTS = 60
+    BE_MODE = "NO_EARLY_BE"
+
+    @classmethod
+    def evaluate(cls, df: pd.DataFrame, atr: float = 0.0, timeframe: str = "5m", symbol: Optional[str] = None, **kwargs) -> Dict[str, Any]:
+        guard = _validate_asset_and_tf(cls, symbol, timeframe)
+        if guard is not None:
+            return guard
+        if df is None or len(df) < 30:
+            return _base_hold(cls, "INSUFFICIENT_DATA", "Need >= 30 closed 5m bars.")
+
+        sym_norm = normalize_micro_symbol(symbol) if symbol else "XAUUSD"
+        ts = _extract_utc_timestamp(df)
+        if ts is None:
+            return _base_hold(cls, "NO_TS", "Missing UTC timestamp.")
+
+        ts_ldn = ts.astimezone(_TZ_LONDON)
+        ts_ny = ts.astimezone(_TZ_NY)
+        ldn_h = ts_ldn.hour + ts_ldn.minute / 60.0
+        ny_h = ts_ny.hour + ts_ny.minute / 60.0
+        in_ldn = (8.0 + 5.0 / 60.0) <= ldn_h <= 10.5
+        in_ny = (8.0 + 5.0 / 60.0) <= ny_h <= 10.5
+        if not (in_ldn or in_ny):
+            return _base_hold(cls, "SESSION_INCOMPATIBLE", f"Outside ORB Break-Retest window (LDN={ldn_h:.2f}, NY={ny_h:.2f}).")
+
+        vol_mult = float(kwargs.get("vol_regime_mult", 0.90))
+        ok_vol, av1, sv1 = _check_1h_vol_gate(df, vol_mult)
+        if not ok_vol:
+            return _base_hold(cls, "HOLD", f"1H Vol Regime {av1:.4f} < {vol_mult:.2f}x SMA50", metadata={"reject_stage": "VOL_REGIME"})
+
+        min_adx = float(kwargs.get("min_adx_15m", 20.0))
+        ok_adx, adx15 = _check_15m_adx_gate(df, timeframe, kwargs.get("df_15m"), min_adx=min_adx)
+        if not ok_adx:
+            return _base_hold(cls, "HOLD", f"15m ADX {adx15:.1f} < {min_adx:.1f}", metadata={"reject_stage": "HTF_ADX_CHOP"})
+
+        o = df["open"].to_numpy(dtype=float)
+        h = df["high"].to_numpy(dtype=float)
+        l = df["low"].to_numpy(dtype=float)
+        c = df["close"].to_numpy(dtype=float)
+        atr_arr = _atr(h, l, c, 14)
+        cur_atr = float(atr) if atr and atr > 0 else float(atr_arr[-1])
+        if cur_atr <= 0:
+            cur_atr = max(float(c[-1]) * 0.0005, 1e-5)
+
+        sp_price = float(kwargs.get("spread_price") or 0.0)
+        max_sp_ratio = float(kwargs.get("max_spread_atr_ratio", 0.22))
+        if sp_price > 0 and max_sp_ratio > 0 and sp_price > max_sp_ratio * cur_atr:
+            return _base_hold(cls, "HOLD", f"Spread/ATR {sp_price/cur_atr:.2f} > {max_sp_ratio:.2f}", metadata={"reject_stage": "SPREAD_ATR"})
+
+        target_tz = _TZ_LONDON if in_ldn else _TZ_NY
+        cur_local_date = (ts_ldn if in_ldn else ts_ny).date()
+        ts_ser = _get_utc_series(df)
+        if ts_ser is None:
+            return _base_hold(cls, "NO_TS", "Missing UTC timestamp column.")
+        local_ser = ts_ser.dt.tz_convert(target_tz)
+        orb_mask = (local_ser.dt.date == cur_local_date) & (local_ser.dt.hour == 8) & (local_ser.dt.minute < 15)
+        if int(orb_mask.sum()) < 2:
+            return _base_hold(cls, "HOLD", "Opening range not complete yet.")
+        orb_hi = float(np.max(h[orb_mask.to_numpy()]))
+        orb_lo = float(np.min(l[orb_mask.to_numpy()]))
+        orb_w = orb_hi - orb_lo
+        if orb_w < 0.4 * cur_atr or orb_w > 3.5 * cur_atr:
+            return _base_hold(cls, "HOLD", f"ORB width {orb_w:.4f} outside 0.4-3.5 ATR.")
+
+        cur_o, cur_h, cur_l, cur_c = float(o[-1]), float(h[-1]), float(l[-1]), float(c[-1])
+        prev_c = float(c[-2])
+        rng = cur_h - cur_l
+        if rng <= 0:
+            return _base_hold(cls, "HOLD", "Zero-range bar.")
+        body_ratio = abs(cur_c - cur_o) / rng
+        min_body = float(kwargs.get("min_body_ratio", 0.35))
+        if body_ratio < min_body:
+            return _base_hold(cls, "HOLD", f"Breakout body {body_ratio:.2f} < {min_body:.2f}.")
+
+        action = None
+        limit_p = 0.0
+        if cur_c > orb_hi and prev_c <= orb_hi:
+            action = "BUY"
+            limit_p = orb_hi + 0.05 * cur_atr
+        elif cur_c < orb_lo and prev_c >= orb_lo:
+            action = "SELL"
+            limit_p = orb_lo - 0.05 * cur_atr
+        if action is None:
+            return _base_hold(cls, "HOLD", "No fresh ORB breakout bar.")
+
+        sl_mult = float(kwargs.get("sl_atr_mult", 1.50))
+        tp1_rr = float(kwargs.get("tp1_rr_mult", 0.65))
+        tp2_rr = float(kwargs.get("tp2_rr_mult", 1.30))
+        tp1_pct = float(kwargs.get("tp1_pct", 80.0))
+        exp_bars = int(kwargs.get("limit_expiry_bars") or 4)
+        max_hold = int(kwargs.get("max_hold_bars") or 16)
+        sl_dist = sl_mult * cur_atr
+        if action == "BUY":
+            sl = limit_p - sl_dist
+            tp1 = limit_p + tp1_rr * sl_dist
+            tp2 = limit_p + tp2_rr * sl_dist
+        else:
+            sl = limit_p + sl_dist
+            tp1 = limit_p - tp1_rr * sl_dist
+            tp2 = limit_p - tp2_rr * sl_dist
+
+        return {
+            "strategy_key": cls.KEY,
+            "strategy_name": cls.NAME,
+            "category": cls.CATEGORY,
+            "breakeven_mode": cls.BE_MODE,
+            "action": action,
+            "status": "SIGNAL_CONFIRMED",
+            "confidence": 88.0,
+            "trade_setup": {
+                "entry_type": "LIMIT",
+                "limit_price": round(limit_p, 5),
+                "limit_expiry_bars": exp_bars,
+                "entry_price": round(limit_p, 5),
+                "stop_loss": round(sl, 5),
+                "tp1": round(tp1, 5),
+                "tp2": round(tp2, 5),
+                "tp3": round(tp2, 5),
+                "atr_used": round(cur_atr, 5),
+                "booking_pcts": (tp1_pct, round(max(0.0, 100.0 - tp1_pct), 1), 0.0),
+                "max_hold_bars": max_hold,
+                "be_trigger_r": 999.0,
+                "orb_session_id": f"{cur_local_date.isoformat()}_{'LDN' if in_ldn else 'NY'}",
+            },
+            "reasons": [f"{action} ORB Break-Retest Limit @ {limit_p:.5f} (ORB {orb_lo:.4f}-{orb_hi:.4f})"],
+            "metadata": {"entry_type": "LIMIT", "orb_hi": orb_hi, "orb_lo": orb_lo, "adx15": round(adx15, 2)},
+        }
+
+
+# ==============================================================================
+# STAGE 1 (1:1 / 1:1.5 R:R QUICK-SCALPING SUITE — 3 NEW MULTI-REGIME ENGINES)
+# ==============================================================================
+
+_validate_symbol_tf = _validate_asset_and_tf
+_hold = _base_hold
+
+
+def _calc_ema(series: pd.Series, span: int) -> pd.Series:
+    return series.ewm(span=span, adjust=False).mean()
+
+
+def _calc_rsi_wilder(series: pd.Series, period: int = 14) -> pd.Series:
+    delta = series.diff()
+    gain = delta.clip(lower=0.0).ewm(alpha=1.0 / period, adjust=False).mean()
+    loss = (-delta.clip(upper=0.0)).ewm(alpha=1.0 / period, adjust=False).mean()
+    rs = gain / loss.replace(0.0, np.nan)
+    return 100.0 - (100.0 / (1.0 + rs))
+
+
+def _calc_adx_simple(df: pd.DataFrame, period: int = 14) -> float:
+    if df is None or len(df) < period + 5:
+        return 20.0
+    h = df["high"].astype(float)
+    l = df["low"].astype(float)
+    c = df["close"].astype(float)
+    up_m = h.diff()
+    dn_m = -l.diff()
+    p_dm = pd.Series(np.where((up_m > dn_m) & (up_m > 0), up_m, 0.0), index=c.index)
+    m_dm = pd.Series(np.where((dn_m > up_m) & (dn_m > 0), dn_m, 0.0), index=c.index)
+    tr = pd.concat([h - l, (h - c.shift(1)).abs(), (l - c.shift(1)).abs()], axis=1).max(axis=1)
+    tr_s = tr.ewm(alpha=1.0 / period, adjust=False).mean().replace(0.0, np.nan)
+    p_di = 100.0 * p_dm.ewm(alpha=1.0 / period, adjust=False).mean() / tr_s
+    m_di = 100.0 * m_dm.ewm(alpha=1.0 / period, adjust=False).mean() / tr_s
+    dx = 100.0 * (p_di - m_di).abs() / (p_di + m_di).replace(0.0, np.nan)
+    adx = dx.ewm(alpha=1.0 / period, adjust=False).mean()
+    val = float(adx.iloc[-1])
+    return val if np.isfinite(val) else 20.0
+
+
+def _ensure_closed_htf(df_exec: pd.DataFrame, df_htf: Optional[pd.DataFrame], freq: str) -> Optional[pd.DataFrame]:
+    if df_htf is not None and len(df_htf) >= 25:
+        return df_htf
+    if df_exec is None or len(df_exec) < 30:
+        return None
+    tmp = df_exec.copy()
+    if "timestamp" not in tmp.columns:
+        return None
+    tmp["timestamp"] = pd.to_datetime(tmp["timestamp"], utc=True)
+    agg = {"open": "first", "high": "max", "low": "min", "close": "last"}
+    if "volume" in tmp.columns:
+        agg["volume"] = "sum"
+    res = tmp.set_index("timestamp").sort_index().resample(freq, label="left", closed="left").agg(agg).dropna(subset=["close"]).reset_index()
+    # Strip last forming bucket to guarantee zero lookahead
+    if len(res) > 1:
+        res = res.iloc[:-1].reset_index(drop=True)
+    return res if len(res) >= 20 else None
+
+
+class H1M5EmaStopLimit1to1Strategy:
+    """
+    Classic H1 Stacked 8/13/21 EMA Trend + M5 Pullback + Pending STOP_LIMIT Breakout.
+    Strict closed-bar HTF alignment, NO_EARLY_BE, configurable 1:1.0 / 1:1.5 R:R.
+    """
+    KEY = "H1_M5_EMA_STOPLIMIT_1TO1"
+    NAME = "⚡ H1 Stacked EMA + M5 Stop-Limit (1:1 / 1:1.5)"
+    CATEGORY = "LIMIT_SCALP"
+    ALLOWED_SYMBOLS = {"BTCUSD", "XAUUSD", "EURUSD", "GBPUSD", "USDJPY"}
+    ALLOWED_TIMEFRAMES = {"3m", "5m"}
+    ALLOWED_SESSIONS_UTC = "SESSION_INDEPENDENT"
+    MAX_SPREAD_POINTS = 0.0
+    BE_MODE = "NO_EARLY_BE"
+
+    @classmethod
+    def evaluate(cls, df: pd.DataFrame, **kwargs) -> Dict[str, Any]:
+        sym = str(kwargs.get("symbol", "") or "")
+        tf = str(kwargs.get("timeframe", "5m") or "5m")
+        guard = _validate_symbol_tf(cls, sym, tf)
+        if guard:
+            return guard
+        if df is None or len(df) < 40:
+            return _hold(cls, "WAIT_DATA", "Insufficient bars")
+
+        # Strict session killzone gate (FX/XAU liquid hours; BTC 24/7 or configurable)
+        sess_mode = str(kwargs.get("session_mode", "AUTO") or "AUTO").upper()
+        cur_ts = pd.to_datetime(df["timestamp"].iloc[-1], utc=True) if "timestamp" in df.columns else None
+        if cur_ts is not None and sess_mode != "24_7":
+            norm_s = normalize_micro_symbol(sym)
+            if norm_s != "BTCUSD":
+                h = int(cur_ts.hour)
+                if not (7 <= h < 17):
+                    return _hold(cls, "SESSION_FILTER", f"Outside London/NY liquid window (UTC {h:02d})")
+
+        df_1h = _ensure_closed_htf(df, kwargs.get("df_1h"), "60min")
+        if df_1h is None or len(df_1h) < 25:
+            return _hold(cls, "WAIT_HTF", "Insufficient closed 1H bars")
+
+        c1h = df_1h["close"].astype(float)
+        h_e8 = float(_calc_ema(c1h, 8).iloc[-1])
+        h_e13 = float(_calc_ema(c1h, 13).iloc[-1])
+        h_e21 = float(_calc_ema(c1h, 21).iloc[-1])
+        sep_mult = float(kwargs.get("ema_sep_atr_mult", 0.15) or 0.15)
+        h_tr = pd.concat([
+            df_1h["high"].astype(float) - df_1h["low"].astype(float),
+            (df_1h["high"].astype(float) - c1h.shift(1)).abs(),
+            (df_1h["low"].astype(float) - c1h.shift(1)).abs(),
+        ], axis=1).max(axis=1)
+        h_atr = float(h_tr.rolling(14, min_periods=1).mean().iloc[-1])
+        if h_atr <= 0:
+            return _hold(cls, "WAIT_ATR", "Invalid 1H ATR")
+
+        h1_bull = (h_e8 > h_e13 > h_e21) and ((h_e8 - h_e21) >= sep_mult * h_atr)
+        h1_bear = (h_e8 < h_e13 < h_e21) and ((h_e21 - h_e8) >= sep_mult * h_atr)
+        if not (h1_bull or h1_bear):
+            return _hold(cls, "EMA_FLAT", "1H 8/13/21 EMAs not cleanly stacked")
+
+        c = df["close"].astype(float)
+        h = df["high"].astype(float)
+        l = df["low"].astype(float)
+        cur_atr = float(kwargs.get("atr", 0.0) or 0.0)
+        if cur_atr <= 0:
+            tr5 = pd.concat([h - l, (h - c.shift(1)).abs(), (l - c.shift(1)).abs()], axis=1).max(axis=1)
+            cur_atr = float(tr5.rolling(14, min_periods=1).mean().iloc[-1])
+        if cur_atr <= 0:
+            return _hold(cls, "WAIT_ATR", "Invalid ATR")
+
+        spread_p = float(kwargs.get("spread_price", 0.0) or 0.0)
+        max_sp_atr = float(kwargs.get("max_spread_atr_ratio", 0.18) or 0.18)
+        if spread_p > 0 and (spread_p / cur_atr) > max_sp_atr:
+            return _hold(cls, "SPREAD_HIGH", f"spread/ATR {spread_p / cur_atr:.3f} > {max_sp_atr}")
+
+        e8 = float(_calc_ema(c, 8).iloc[-1])
+        e21 = float(_calc_ema(c, 21).iloc[-1])
+        cur_c = float(c.iloc[-1])
+        cur_l = float(l.iloc[-1])
+        cur_h = float(h.iloc[-1])
+
+        lb = int(kwargs.get("breakout_lookback", 4) or 4)
+        sl_atr_mult = float(kwargs.get("sl_atr_mult", 1.20) or 1.20)
+        tp1_rr = float(kwargs.get("tp1_rr_mult", 1.00) or 1.00)
+        tp1_pct = float(kwargs.get("tp1_pct", 100.0) if kwargs.get("tp1_pct") is not None else 100.0)
+        exp_bars = int(kwargs.get("limit_expiry_bars", 12) or 12)
+        max_hold = int(kwargs.get("max_hold_bars", 18) or 18)
+        slip_cap_atr = float(kwargs.get("stop_limit_slip_atr", 0.25) or 0.25)
+        buf = max(0.05 * cur_atr, 0.5 * spread_p)
+
+        action = None
+        stop_p = 0.0
+        lim_p = 0.0
+        sl_p = 0.0
+        if h1_bull and cur_l <= e8 and cur_c >= e21:
+            action = "BUY"
+            stop_p = float(h.iloc[-lb:].max()) + buf
+            lim_p = stop_p + (slip_cap_atr * cur_atr)
+            sl_dist = max(sl_atr_mult * cur_atr, stop_p - float(l.iloc[-lb:].min()) + 0.15 * cur_atr)
+            sl_dist = min(sl_dist, 1.80 * cur_atr)
+            sl_p = stop_p - sl_dist
+        elif h1_bear and cur_h >= e8 and cur_c <= e21:
+            action = "SELL"
+            stop_p = float(l.iloc[-lb:].min()) - buf
+            lim_p = stop_p - (slip_cap_atr * cur_atr)
+            sl_dist = max(sl_atr_mult * cur_atr, float(h.iloc[-lb:].max()) - stop_p + 0.15 * cur_atr)
+            sl_dist = min(sl_dist, 1.80 * cur_atr)
+            sl_p = stop_p + sl_dist
+        else:
+            return _hold(cls, "NO_PULLBACK", "No 5m pullback into EMA8-EMA21 pocket")
+
+        risk_d = abs(stop_p - sl_p)
+        if action == "BUY":
+            tp1 = stop_p + (tp1_rr * risk_d)
+            tp2 = stop_p + (max(tp1_rr, 1.50) * risk_d)
+        else:
+            tp1 = stop_p - (tp1_rr * risk_d)
+            tp2 = stop_p - (max(tp1_rr, 1.50) * risk_d)
+
+        return {
+            "strategy_key": cls.KEY,
+            "strategy_name": cls.NAME,
+            "category": cls.CATEGORY,
+            "breakeven_mode": cls.BE_MODE,
+            "action": action,
+            "status": "SIGNAL_CONFIRMED",
+            "confidence": 87.0,
+            "trade_setup": {
+                "entry_type": "STOP_LIMIT",
+                "stop_price": round(stop_p, 5),
+                "limit_price": round(lim_p, 5),
+                "limit_expiry_bars": exp_bars,
+                "entry_price": round(stop_p, 5),
+                "stop_loss": round(sl_p, 5),
+                "tp1": round(tp1, 5),
+                "tp2": round(tp2, 5),
+                "tp3": round(tp2, 5),
+                "atr_used": round(cur_atr, 5),
+                "booking_pcts": (tp1_pct, round(max(0.0, 100.0 - tp1_pct), 1), 0.0),
+                "max_hold_bars": max_hold,
+                "be_trigger_r": 999.0,
+            },
+            "reasons": [f"{action} H1 stacked EMA8/13/21 + M5 STOP_LIMIT @ {stop_p:.5f} (RR {tp1_rr:.2f})"],
+            "metadata": {"entry_type": "STOP_LIMIT", "tp1_rr": tp1_rr},
+        }
+
+
+class M5BbKcSqueezeInsideStrategy:
+    """
+    Bollinger(20, 2.0) inside Keltner(20, 1.5) Squeeze + Inside-Bar Compression Breakout.
+    Aligned with closed 15m trend & RSI(14), strict STOP_LIMIT entry, NO_EARLY_BE.
+    """
+    KEY = "M5_BB_KC_SQUEEZE_INSIDE"
+    NAME = "💥 M5 BB/KC Squeeze Inside-Bar (1:1 / 1:1.5)"
+    CATEGORY = "LIMIT_SCALP"
+    ALLOWED_SYMBOLS = {"BTCUSD", "XAUUSD", "EURUSD", "GBPUSD", "USDJPY"}
+    ALLOWED_TIMEFRAMES = {"3m", "5m"}
+    ALLOWED_SESSIONS_UTC = "SESSION_INDEPENDENT"
+    MAX_SPREAD_POINTS = 0.0
+    BE_MODE = "NO_EARLY_BE"
+
+    @classmethod
+    def evaluate(cls, df: pd.DataFrame, **kwargs) -> Dict[str, Any]:
+        sym = str(kwargs.get("symbol", "") or "")
+        tf = str(kwargs.get("timeframe", "5m") or "5m")
+        guard = _validate_symbol_tf(cls, sym, tf)
+        if guard:
+            return guard
+        if df is None or len(df) < 35:
+            return _hold(cls, "WAIT_DATA", "Insufficient bars")
+
+        sess_mode = str(kwargs.get("session_mode", "AUTO") or "AUTO").upper()
+        cur_ts = pd.to_datetime(df["timestamp"].iloc[-1], utc=True) if "timestamp" in df.columns else None
+        if cur_ts is not None and sess_mode != "24_7" and normalize_micro_symbol(sym) != "BTCUSD":
+            h_u = int(cur_ts.hour)
+            if not (7 <= h_u < 17):
+                return _hold(cls, "SESSION_FILTER", f"Outside London/NY liquid window (UTC {h_u:02d})")
+
+        c = df["close"].astype(float)
+        h = df["high"].astype(float)
+        l = df["low"].astype(float)
+        cur_atr = float(kwargs.get("atr", 0.0) or 0.0)
+        if cur_atr <= 0:
+            tr5 = pd.concat([h - l, (h - c.shift(1)).abs(), (l - c.shift(1)).abs()], axis=1).max(axis=1)
+            cur_atr = float(tr5.rolling(14, min_periods=1).mean().iloc[-1])
+        if cur_atr <= 0:
+            return _hold(cls, "WAIT_ATR", "Invalid ATR")
+
+        spread_p = float(kwargs.get("spread_price", 0.0) or 0.0)
+        max_sp_atr = float(kwargs.get("max_spread_atr_ratio", 0.18) or 0.18)
+        if spread_p > 0 and (spread_p / cur_atr) > max_sp_atr:
+            return _hold(cls, "SPREAD_HIGH", f"spread/ATR {spread_p / cur_atr:.3f} > {max_sp_atr}")
+
+        # BB(20, 2.0) inside KC(20, kc_mult)
+        sma20 = c.rolling(20).mean()
+        std20 = c.rolling(20).std()
+        bb_up = sma20 + 2.0 * std20
+        bb_lo = sma20 - 2.0 * std20
+        ema20 = _calc_ema(c, 20)
+        tr = pd.concat([h - l, (h - c.shift(1)).abs(), (l - c.shift(1)).abs()], axis=1).max(axis=1)
+        atr20 = tr.rolling(20).mean()
+        kc_mult = float(kwargs.get("kc_mult", 1.50) or 1.50)
+        kc_up = ema20 + kc_mult * atr20
+        kc_lo = ema20 - kc_mult * atr20
+
+        in_squeeze = bool((bb_up.iloc[-1] < kc_up.iloc[-1]) and (bb_lo.iloc[-1] > kc_lo.iloc[-1]))
+        if not in_squeeze:
+            return _hold(cls, "NO_SQUEEZE", "BB(20,2) not inside KC(20,1.5)")
+
+        # Inside bar check (optional loosen via require_inside_bar=False)
+        req_inside = bool(kwargs.get("require_inside_bar", True))
+        if req_inside:
+            is_inside = bool((float(h.iloc[-1]) <= float(h.iloc[-2])) and (float(l.iloc[-1]) >= float(l.iloc[-2])))
+            if not is_inside:
+                return _hold(cls, "NO_INSIDE_BAR", "Last closed bar is not an inside bar")
+
+        # Closed 15m trend + RSI(14) bias
+        df_15m = _ensure_closed_htf(df, kwargs.get("df_15m"), "15min")
+        if df_15m is None or len(df_15m) < 25:
+            return _hold(cls, "WAIT_HTF", "Insufficient closed 15m bars")
+        c15 = df_15m["close"].astype(float)
+        rsi15 = float(_calc_rsi_wilder(c15, 14).iloc[-1])
+        ema15_20 = float(_calc_ema(c15, 20).iloc[-1])
+        ema15_50 = float(_calc_ema(c15, 50).iloc[-1])
+        c15_last = float(c15.iloc[-1])
+
+        sl_atr_mult = float(kwargs.get("sl_atr_mult", 1.00) or 1.00)
+        tp1_rr = float(kwargs.get("tp1_rr_mult", 1.50) or 1.50)
+        tp1_pct = float(kwargs.get("tp1_pct", 100.0) if kwargs.get("tp1_pct") is not None else 100.0)
+        exp_bars = int(kwargs.get("limit_expiry_bars", 6) or 6)
+        max_hold = int(kwargs.get("max_hold_bars", 6) or 6)  # 2-6 bar expansion fail-safe
+        buf = max(0.05 * cur_atr, 0.5 * spread_p)
+
+        if c15_last > ema15_20 and ema15_20 >= ema15_50 and rsi15 > 50.0:
+            action = "BUY"
+            stop_p = float(h.iloc[-1]) + buf
+            lim_p = stop_p + 0.25 * cur_atr
+            sl_p = min(float(l.iloc[-1]) - 0.15 * cur_atr, stop_p - sl_atr_mult * cur_atr)
+        elif c15_last < ema15_20 and ema15_20 <= ema15_50 and rsi15 < 50.0:
+            action = "SELL"
+            stop_p = float(l.iloc[-1]) - buf
+            lim_p = stop_p - 0.25 * cur_atr
+            sl_p = max(float(h.iloc[-1]) + 0.15 * cur_atr, stop_p + sl_atr_mult * cur_atr)
+        else:
+            return _hold(cls, "HTF_ALIGN_FAIL", "15m trend/RSI(14) not aligned")
+
+        risk_d = abs(stop_p - sl_p)
+        if risk_d <= 0:
+            return _hold(cls, "INVALID_RISK", "Zero risk distance")
+        tp1 = (stop_p + tp1_rr * risk_d) if action == "BUY" else (stop_p - tp1_rr * risk_d)
+        tp2 = (stop_p + max(tp1_rr, 1.50) * risk_d) if action == "BUY" else (stop_p - max(tp1_rr, 1.50) * risk_d)
+
+        return {
+            "strategy_key": cls.KEY,
+            "strategy_name": cls.NAME,
+            "category": cls.CATEGORY,
+            "breakeven_mode": cls.BE_MODE,
+            "action": action,
+            "status": "SIGNAL_CONFIRMED",
+            "confidence": 86.0,
+            "trade_setup": {
+                "entry_type": "STOP_LIMIT",
+                "stop_price": round(stop_p, 5),
+                "limit_price": round(lim_p, 5),
+                "limit_expiry_bars": exp_bars,
+                "entry_price": round(stop_p, 5),
+                "stop_loss": round(sl_p, 5),
+                "tp1": round(tp1, 5),
+                "tp2": round(tp2, 5),
+                "tp3": round(tp2, 5),
+                "atr_used": round(cur_atr, 5),
+                "booking_pcts": (tp1_pct, round(max(0.0, 100.0 - tp1_pct), 1), 0.0),
+                "max_hold_bars": max_hold,
+                "be_trigger_r": 999.0,
+            },
+            "reasons": [f"{action} BB/KC Squeeze Inside-Bar STOP_LIMIT @ {stop_p:.5f} (15m RSI={rsi15:.1f}, RR={tp1_rr:.2f})"],
+            "metadata": {"entry_type": "STOP_LIMIT", "rsi15": round(rsi15, 2), "tp1_rr": tp1_rr},
+        }
+
+
+class M5RangeBbRsi2SnapbackStrategy:
+    """
+    Low-ADX Sideways Market Mean Reversion (Opposite regime to trend scalpers).
+    Closed 15m ADX(14) < max_adx_15m, candle closes outside BB(20, 2.2) + RSI(2) extreme
+    + rejection wick >= 35%, passive LIMIT entry targeting 1:1.0 / 1:1.25 R:R + 6-bar time stop.
+    """
+    KEY = "M5_RANGE_BB_RSI2_SNAPBACK"
+    NAME = "🔄 M5 Range BB+RSI(2) Snapback Limit (1:1)"
+    CATEGORY = "LIMIT_SCALP"
+    ALLOWED_SYMBOLS = {"BTCUSD", "XAUUSD", "EURUSD", "GBPUSD", "USDJPY"}
+    ALLOWED_TIMEFRAMES = {"3m", "5m"}
+    ALLOWED_SESSIONS_UTC = "SESSION_INDEPENDENT"
+    MAX_SPREAD_POINTS = 0.0
+    BE_MODE = "NO_EARLY_BE"
+
+    @classmethod
+    def evaluate(cls, df: pd.DataFrame, **kwargs) -> Dict[str, Any]:
+        sym = str(kwargs.get("symbol", "") or "")
+        tf = str(kwargs.get("timeframe", "5m") or "5m")
+        guard = _validate_symbol_tf(cls, sym, tf)
+        if guard:
+            return guard
+        if df is None or len(df) < 35:
+            return _hold(cls, "WAIT_DATA", "Insufficient bars")
+
+        df_15m = _ensure_closed_htf(df, kwargs.get("df_15m"), "15min")
+        max_adx_15m = float(kwargs.get("max_adx_15m", 20.0) or 20.0)
+        adx15 = _calc_adx_simple(df_15m, 14) if df_15m is not None else 25.0
+        if adx15 >= max_adx_15m:
+            return _hold(cls, "REGIME_TRENDING", f"15m ADX {adx15:.1f} >= {max_adx_15m} (range strategy paused)")
+
+        c = df["close"].astype(float)
+        o = df["open"].astype(float)
+        h = df["high"].astype(float)
+        l = df["low"].astype(float)
+        cur_atr = float(kwargs.get("atr", 0.0) or 0.0)
+        if cur_atr <= 0:
+            tr = pd.concat([h - l, (h - c.shift(1)).abs(), (l - c.shift(1)).abs()], axis=1).max(axis=1)
+            cur_atr = float(tr.rolling(14, min_periods=1).mean().iloc[-1])
+        if cur_atr <= 0:
+            return _hold(cls, "WAIT_ATR", "Invalid ATR")
+
+        spread_p = float(kwargs.get("spread_price", 0.0) or 0.0)
+        max_sp_atr = float(kwargs.get("max_spread_atr_ratio", 0.18) or 0.18)
+        if spread_p > 0 and (spread_p / cur_atr) > max_sp_atr:
+            return _hold(cls, "SPREAD_HIGH", f"spread/ATR {spread_p / cur_atr:.3f} > {max_sp_atr}")
+
+        bb_std = float(kwargs.get("bb_std", 2.2) or 2.2)
+        sma20 = c.rolling(20).mean()
+        std20 = c.rolling(20).std()
+        bb_up = float((sma20 + bb_std * std20).iloc[-1])
+        bb_lo = float((sma20 - bb_std * std20).iloc[-1])
+        bb_mid = float(sma20.iloc[-1])
+
+        rsi2 = float(_calc_rsi_wilder(c, 2).iloc[-1])
+        rsi_thr = float(kwargs.get("rsi2_extreme", 8.0) or 8.0)
+        wick_min = float(kwargs.get("wick_min_ratio", 0.35) or 0.35)
+
+        cur_c = float(c.iloc[-1])
+        cur_o = float(o.iloc[-1])
+        cur_h = float(h.iloc[-1])
+        cur_l = float(l.iloc[-1])
+        rng = max(cur_h - cur_l, 1e-9)
+        l_wick = (min(cur_o, cur_c) - cur_l) / rng
+        u_wick = (cur_h - max(cur_o, cur_c)) / rng
+
+        sl_atr_mult = float(kwargs.get("sl_atr_mult", 1.15) or 1.15)
+        tp1_rr = float(kwargs.get("tp1_rr_mult", 1.00) or 1.00)
+        tp1_pct = float(kwargs.get("tp1_pct", 100.0) if kwargs.get("tp1_pct") is not None else 100.0)
+        exp_bars = int(kwargs.get("limit_expiry_bars", 3) or 3)
+        max_hold = int(kwargs.get("max_hold_bars", 6) or 6)
+        retr = float(kwargs.get("limit_retrace", 0.35) or 0.35)
+
+        if cur_c < bb_lo and rsi2 <= rsi_thr and l_wick >= wick_min:
+            action = "BUY"
+            lim_p = cur_c - retr * (cur_c - cur_l)
+            sl_p = min(cur_l - 0.25 * cur_atr, lim_p - sl_atr_mult * cur_atr)
+            risk_d = abs(lim_p - sl_p)
+            tp1 = lim_p + tp1_rr * risk_d
+            tp2 = max(bb_mid, lim_p + max(tp1_rr, 1.25) * risk_d)
+        elif cur_c > bb_up and rsi2 >= (100.0 - rsi_thr) and u_wick >= wick_min:
+            action = "SELL"
+            lim_p = cur_c + retr * (cur_h - cur_c)
+            sl_p = max(cur_h + 0.25 * cur_atr, lim_p + sl_atr_mult * cur_atr)
+            risk_d = abs(lim_p - sl_p)
+            tp1 = lim_p - tp1_rr * risk_d
+            tp2 = min(bb_mid, lim_p - max(tp1_rr, 1.25) * risk_d)
+        else:
+            return _hold(cls, "NO_SNAPBACK", f"No BB({bb_std})/RSI2({rsi2:.1f})/wick setup")
+
+        return {
+            "strategy_key": cls.KEY,
+            "strategy_name": cls.NAME,
+            "category": cls.CATEGORY,
+            "breakeven_mode": cls.BE_MODE,
+            "action": action,
+            "status": "SIGNAL_CONFIRMED",
+            "confidence": 85.0,
+            "trade_setup": {
+                "entry_type": "LIMIT",
+                "limit_price": round(lim_p, 5),
+                "limit_expiry_bars": exp_bars,
+                "entry_price": round(lim_p, 5),
+                "stop_loss": round(sl_p, 5),
+                "tp1": round(tp1, 5),
+                "tp2": round(tp2, 5),
+                "tp3": round(tp2, 5),
+                "atr_used": round(cur_atr, 5),
+                "booking_pcts": (tp1_pct, round(max(0.0, 100.0 - tp1_pct), 1), 0.0),
+                "max_hold_bars": max_hold,
+                "be_trigger_r": 999.0,
+            },
+            "reasons": [f"{action} Range BB/RSI(2)={rsi2:.1f} Limit @ {lim_p:.5f} (15m ADX={adx15:.1f}, RR={tp1_rr:.2f})"],
+            "metadata": {"entry_type": "LIMIT", "adx15": round(adx15, 2), "rsi2": round(rsi2, 2), "tp1_rr": tp1_rr},
+        }
+
+
+class AsianNightReversion5MStrategy:
+    """
+    Quiet-Hours Forex Cross Mean Reversion (Asian / Late-US session).
+    Hard-blocks 21:00-23:15 UTC rollover window, enforces real-time spread/ATR cap
+    and closed 1H ADX(14) <= 25. Passive LIMIT entry targeting 0.55R-0.75R with
+    mandatory hard time-exit before 06:30 UTC.
+    """
+    KEY = "ASIAN_NIGHT_REVERSION_5M"
+    NAME = "🌙 Asian Night Reversion (5m FX Cross)"
+    CATEGORY = "LIMIT_SCALP"
+    ALLOWED_SYMBOLS = {
+        "EURGBP", "USDCHF", "EURCHF", "AUDCAD", "AUDNZD", "USDCAD",
+        "EURCAD", "GBPCAD", "EURAUD", "GBPCHF", "EURNZD", "EURUSD", "GBPUSD",
+    }
+    ALLOWED_TIMEFRAMES = {"5m"}
+    ALLOWED_SESSIONS_UTC = "SESSION_INDEPENDENT"
+    MAX_SPREAD_POINTS = 0.0
+    BE_MODE = "NO_EARLY_BE"
+
+    @classmethod
+    def evaluate(cls, df: pd.DataFrame, **kwargs) -> Dict[str, Any]:
+        sym = str(kwargs.get("symbol", "") or "")
+        tf = str(kwargs.get("timeframe", "5m") or "5m")
+        guard = _validate_asset_and_tf(cls, sym, tf)
+        if guard:
+            return guard
+        if df is None or len(df) < 35:
+            return _base_hold(cls, "WAIT_DATA", "Insufficient bars")
+
+        cur_ts = pd.to_datetime(df["timestamp"].iloc[-1], utc=True) if "timestamp" in df.columns else None
+        if cur_ts is None:
+            return _base_hold(cls, "WAIT_TS", "Missing timestamp")
+        mins_utc = int(cur_ts.hour) * 60 + int(cur_ts.minute)
+        # Active ONLY during 19:00-20:55 UTC (1140..1255) and 23:15-05:30 UTC (1395..1439 or 0..330)
+        # HARD BLOCK rollover 21:00-23:15 UTC!
+        in_quiet = (1140 <= mins_utc <= 1255) or (mins_utc >= 1395) or (mins_utc <= 330)
+        if not in_quiet:
+            return _base_hold(cls, "OUTSIDE_ASIAN", f"Outside quiet mean-reversion window ({cur_ts.strftime('%H:%M')} UTC)")
+
+        df_1h = _ensure_closed_htf(df, kwargs.get("df_1h"), "60min")
+        max_adx_1h = float(kwargs.get("max_adx_1h", 25.0) or 25.0)
+        adx1h = _calc_adx_simple(df_1h, 14) if df_1h is not None else 20.0
+        if adx1h > max_adx_1h:
+            return _base_hold(cls, "TRENDING_1H", f"1H ADX {adx1h:.1f} > {max_adx_1h}")
+
+        c = df["close"].astype(float)
+        o = df["open"].astype(float)
+        h = df["high"].astype(float)
+        l = df["low"].astype(float)
+        cur_atr = float(kwargs.get("atr", 0.0) or 0.0)
+        if cur_atr <= 0:
+            tr = pd.concat([h - l, (h - c.shift(1)).abs(), (l - c.shift(1)).abs()], axis=1).max(axis=1)
+            cur_atr = float(tr.rolling(14, min_periods=1).mean().iloc[-1])
+        if cur_atr <= 0:
+            return _base_hold(cls, "WAIT_ATR", "Invalid ATR")
+
+        spread_p = float(kwargs.get("spread_price", 0.0) or 0.0)
+        max_sp_atr = float(kwargs.get("max_spread_atr_ratio", 0.35) or 0.35)
+        if spread_p > 0 and (spread_p / cur_atr) > max_sp_atr:
+            return _base_hold(cls, "SPREAD_HIGH", f"spread/ATR {spread_p / cur_atr:.3f} > {max_sp_atr}")
+
+        bb_std = float(kwargs.get("bb_std", 2.0) or 2.0)
+        sma20 = c.rolling(20).mean()
+        std20 = c.rolling(20).std()
+        bb_up = float((sma20 + bb_std * std20).iloc[-1])
+        bb_lo = float((sma20 - bb_std * std20).iloc[-1])
+
+        rsi7 = float(_calc_rsi_wilder(c, 7).iloc[-1])
+        rsi_thr = float(kwargs.get("rsi7_extreme", 28.0) or 28.0)
+        wick_min = float(kwargs.get("wick_min_ratio", 0.30) or 0.30)
+
+        cur_c, cur_o, cur_h, cur_l = float(c.iloc[-1]), float(o.iloc[-1]), float(h.iloc[-1]), float(l.iloc[-1])
+        rng = max(cur_h - cur_l, 1e-9)
+        l_wick = (min(cur_o, cur_c) - cur_l) / rng
+        u_wick = (cur_h - max(cur_o, cur_c)) / rng
+
+        sl_atr = float(kwargs.get("sl_atr_mult", 1.80) or 1.80)
+        tp1_rr = float(kwargs.get("tp1_rr_mult", 0.60) or 0.60)
+        retr = float(kwargs.get("limit_retrace", 0.25) or 0.25)
+        exp_bars = int(kwargs.get("limit_expiry_bars", 2) or 2)
+        max_hold = int(kwargs.get("max_hold_bars", 18) or 18)
+
+        if cur_l <= bb_lo and rsi7 <= rsi_thr and l_wick >= wick_min:
+            action = "BUY"
+            lim_p = cur_c - retr * (cur_c - cur_l)
+            sl_p = lim_p - sl_atr * cur_atr
+            risk_d = abs(lim_p - sl_p)
+            tp1 = lim_p + tp1_rr * risk_d
+        elif cur_h >= bb_up and rsi7 >= (100.0 - rsi_thr) and u_wick >= wick_min:
+            action = "SELL"
+            lim_p = cur_c + retr * (cur_h - cur_c)
+            sl_p = lim_p + sl_atr * cur_atr
+            risk_d = abs(lim_p - sl_p)
+            tp1 = lim_p - tp1_rr * risk_d
+        else:
+            return _base_hold(cls, "NO_ASIAN_REV", "No outer BB + RSI(7) + wick rejection")
+
+        return {
+            "strategy_key": cls.KEY,
+            "strategy_name": cls.NAME,
+            "category": cls.CATEGORY,
+            "breakeven_mode": cls.BE_MODE,
+            "action": action,
+            "status": "SIGNAL_CONFIRMED",
+            "confidence": 87.0,
+            "trade_setup": {
+                "entry_type": "LIMIT",
+                "limit_price": round(lim_p, 5),
+                "limit_expiry_bars": exp_bars,
+                "entry_price": round(lim_p, 5),
+                "stop_loss": round(sl_p, 5),
+                "tp1": round(tp1, 5),
+                "tp2": round(tp1, 5),
+                "tp3": round(tp1, 5),
+                "atr_used": round(cur_atr, 5),
+                "booking_pcts": (100.0, 0.0, 0.0),
+                "max_hold_bars": max_hold,
+                "be_trigger_r": 999.0,
+            },
+            "reasons": [f"{action} Asian Night Rev Limit @ {lim_p:.5f} (1H ADX={adx1h:.1f}, RSI7={rsi7:.1f})"],
+            "metadata": {"entry_type": "LIMIT", "adx1h": round(adx1h, 2), "rsi7": round(rsi7, 2)},
+        }
+
+
+class NextCandleMicro3M5MStrategy:
+    """
+    Rule-Based Candle-by-Candle Microstructure Predictor (NO lagging oscillators).
+    Uses CLV, body ratio, rejection wick, tick-volume surge, and 2-bar exhaustion
+    to predict the immediate next 1-3 candles via passive LIMIT pullback + 4-bar time stop.
+    """
+    KEY = "NEXT_CANDLE_MICRO_3M5M"
+    NAME = "🕯️ Next-Candle Microstructure Limit (3m/5m)"
+    CATEGORY = "LIMIT_SCALP"
+    ALLOWED_SYMBOLS = {"BTCUSD", "XAUUSD", "XAGUSD", "EURUSD", "GBPUSD", "USDJPY", "GBPJPY", "EURJPY", "AUDJPY"}
+    ALLOWED_TIMEFRAMES = {"3m", "5m"}
+    ALLOWED_SESSIONS_UTC = "SESSION_INDEPENDENT"
+    MAX_SPREAD_POINTS = 0.0
+    BE_MODE = "NO_EARLY_BE"
+
+    @classmethod
+    def evaluate(cls, df: pd.DataFrame, **kwargs) -> Dict[str, Any]:
+        sym = str(kwargs.get("symbol", "") or "")
+        tf = str(kwargs.get("timeframe", "5m") or "5m")
+        guard = _validate_asset_and_tf(cls, sym, tf)
+        if guard:
+            return guard
+        if df is None or len(df) < 30:
+            return _base_hold(cls, "WAIT_DATA", "Insufficient bars")
+
+        c = df["close"].astype(float)
+        o = df["open"].astype(float)
+        h = df["high"].astype(float)
+        l = df["low"].astype(float)
+        cur_atr = float(kwargs.get("atr", 0.0) or 0.0)
+        if cur_atr <= 0:
+            tr = pd.concat([h - l, (h - c.shift(1)).abs(), (l - c.shift(1)).abs()], axis=1).max(axis=1)
+            cur_atr = float(tr.rolling(14, min_periods=1).mean().iloc[-1])
+        if cur_atr <= 0:
+            return _base_hold(cls, "WAIT_ATR", "Invalid ATR")
+
+        spread_p = float(kwargs.get("spread_price", 0.0) or 0.0)
+        max_sp_atr = float(kwargs.get("max_spread_atr_ratio", 0.18) or 0.18)
+        if spread_p > 0 and (spread_p / cur_atr) > max_sp_atr:
+            return _base_hold(cls, "SPREAD_HIGH", f"spread/ATR {spread_p / cur_atr:.3f} > {max_sp_atr}")
+
+        # Pure closed-bar candle anatomy
+        cur_o, cur_h, cur_l, cur_c = float(o.iloc[-1]), float(h.iloc[-1]), float(l.iloc[-1]), float(c.iloc[-1])
+        prv_o, prv_c = float(o.iloc[-2]), float(c.iloc[-2])
+        rng = max(cur_h - cur_l, 1e-9)
+        clv = (cur_c - cur_l) / rng
+        l_wick = (min(cur_o, cur_c) - cur_l) / rng
+        u_wick = (cur_h - max(cur_o, cur_c)) / rng
+        ema20 = float(_calc_ema(c, 20).iloc[-1])
+
+        vol_ratio = 1.0
+        if "volume" in df.columns:
+            v = df["volume"].astype(float)
+            vs = float(v.rolling(20, min_periods=5).mean().iloc[-1])
+            if vs > 0:
+                vol_ratio = float(v.iloc[-1]) / vs
+
+        min_vol = float(kwargs.get("min_vol_ratio", 1.25) or 1.25)
+        wick_min = float(kwargs.get("wick_min_ratio", 0.48) or 0.48)
+        retr = float(kwargs.get("limit_retrace", 0.35) or 0.35)
+        sl_atr = float(kwargs.get("sl_atr_mult", 1.35) or 1.35)
+        tp1_rr = float(kwargs.get("tp1_rr_mult", 0.65) or 0.65)
+        exp_bars = int(kwargs.get("limit_expiry_bars", 2) or 2)
+        max_hold = int(kwargs.get("max_hold_bars", 4) or 4)
+
+        if vol_ratio < min_vol or rng < 0.80 * cur_atr:
+            return _base_hold(cls, "LOW_ENERGY", f"vol={vol_ratio:.2f}x rng/ATR={rng/cur_atr:.2f}")
+
+        # 2-bar exhaustion rejection back toward EMA20
+        bull_exh = (prv_c < prv_o) and (cur_c < ema20) and (l_wick >= wick_min) and (clv >= 0.62)
+        bear_exh = (prv_c > prv_o) and (cur_c > ema20) and (u_wick >= wick_min) and (clv <= 0.38)
+        if bull_exh:
+            action = "BUY"
+            lim_p = cur_c - retr * (cur_c - cur_l)
+            sl_p = min(cur_l - 0.25 * cur_atr, lim_p - sl_atr * cur_atr)
+            risk_d = abs(lim_p - sl_p)
+            tp1 = lim_p + tp1_rr * risk_d
+        elif bear_exh:
+            action = "SELL"
+            lim_p = cur_c + retr * (cur_h - cur_c)
+            sl_p = max(cur_h + 0.25 * cur_atr, lim_p + sl_atr * cur_atr)
+            risk_d = abs(lim_p - sl_p)
+            tp1 = lim_p - tp1_rr * risk_d
+        else:
+            return _base_hold(cls, "NO_MICRO_EXH", "No absorption wick + CLV + vol surge")
+
+        return {
+            "strategy_key": cls.KEY,
+            "strategy_name": cls.NAME,
+            "category": cls.CATEGORY,
+            "breakeven_mode": cls.BE_MODE,
+            "action": action,
+            "status": "SIGNAL_CONFIRMED",
+            "confidence": 86.0,
+            "trade_setup": {
+                "entry_type": "LIMIT",
+                "limit_price": round(lim_p, 5),
+                "limit_expiry_bars": exp_bars,
+                "entry_price": round(lim_p, 5),
+                "stop_loss": round(sl_p, 5),
+                "tp1": round(tp1, 5),
+                "tp2": round(tp1, 5),
+                "tp3": round(tp1, 5),
+                "atr_used": round(cur_atr, 5),
+                "booking_pcts": (100.0, 0.0, 0.0),
+                "max_hold_bars": max_hold,
+                "be_trigger_r": 999.0,
+            },
+            "reasons": [f"{action} Micro Exh Limit @ {lim_p:.5f} (CLV={clv:.2f}, vol={vol_ratio:.2f}x)"],
+            "metadata": {"entry_type": "LIMIT", "clv": round(clv, 3), "vol_ratio": round(vol_ratio, 2)},
+        }
+
+
+# ==============================================================================
 # STRATEGY REGISTRY & METADATA
 # ==============================================================================
 
@@ -2378,6 +3815,15 @@ MICRO_SCALP_STRATEGY_MAP = {
     "QUANT_1M_SQUEEZE_EXPLOSION": Quant1MSqueezeExplosionStrategy,
     "BOOK_1M_PATS_H2L2_SCALPER": Book1MPatsH2L2ScalperStrategy,
     "BOOK_1M_TURTLE_SOUP_SWEEP": Book1MTurtleSoupSweepStrategy,
+    "M5_VWAP_PULLBACK_M1_LIMIT": M5VwapPullbackM1LimitStrategy,
+    "SWEEP_RECLAIM_LIMIT_3M5M": SweepReclaimLimit3M5MStrategy,
+    "CONNORS_MULTI_BAR_RSI2_5M": ConnorsMultiBarRSI2_5MStrategy,
+    "ORB_BREAK_RETEST_LIMIT_5M": ORBBreakRetestLimit5MStrategy,
+    "H1_M5_EMA_STOPLIMIT_1TO1": H1M5EmaStopLimit1to1Strategy,
+    "M5_BB_KC_SQUEEZE_INSIDE": M5BbKcSqueezeInsideStrategy,
+    "M5_RANGE_BB_RSI2_SNAPBACK": M5RangeBbRsi2SnapbackStrategy,
+    "ASIAN_NIGHT_REVERSION_5M": AsianNightReversion5MStrategy,
+    "NEXT_CANDLE_MICRO_3M5M": NextCandleMicro3M5MStrategy,
 }
 
 MICRO_SCALP_METADATA = {
