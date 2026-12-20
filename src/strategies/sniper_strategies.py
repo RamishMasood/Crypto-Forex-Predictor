@@ -172,6 +172,16 @@ class NewsPostT1MPullbackSniperStrategy:
 
     @classmethod
     def evaluate(cls, df: pd.DataFrame, **kwargs) -> Dict[str, Any]:
+        symbol = kwargs.get("symbol")
+        timeframe = str(kwargs.get("timeframe", "1m") or "1m").lower().strip()
+        if timeframe and timeframe not in cls.ALLOWED_TIMEFRAMES:
+            return _hold(cls, "TIMEFRAME_INCOMPATIBLE", f"{cls.KEY} restricted to {sorted(cls.ALLOWED_TIMEFRAMES)} (got {timeframe})")
+        if symbol is not None and not bool(kwargs.get("allow_all_symbols", False)):
+            norm_sym = str(symbol).upper().replace("/", "").replace("_", "").replace("-", "").strip()
+            if norm_sym.endswith(("M", "C")) and len(norm_sym) >= 7:
+                norm_sym = norm_sym[:-1]
+            if norm_sym not in cls.ALLOWED_SYMBOLS:
+                return _hold(cls, "ASSET_INCOMPATIBLE", f"{cls.KEY} restricted strictly to BTC/USD (got {symbol})")
         if df is None or len(df) < 25:
             return _hold(cls, "WAIT_DATA", "Insufficient 1m bars")
         minutes_since_news = kwargs.get("minutes_since_high_impact_news")

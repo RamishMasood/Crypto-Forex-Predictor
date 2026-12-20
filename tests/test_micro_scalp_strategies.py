@@ -1471,9 +1471,13 @@ class TestMicroScalpStrategies(unittest.TestCase):
         rows = [{"open": 90000.0, "high": 90040.0, "low": 89960.0, "close": 90000.0}] * 24
         rows.append({"open": 90000.0, "high": 90300.0, "low": 89990.0, "close": 90260.0})
         df_sn = pd.DataFrame(rows)
-        r_out = NewsPostT1MPullbackSniperStrategy.evaluate(df_sn, minutes_since_high_impact_news=10.0, pre_news_atr=80.0)
+        r_out = NewsPostT1MPullbackSniperStrategy.evaluate(df_sn, symbol="BTC/USD", timeframe="1m", minutes_since_high_impact_news=10.0, pre_news_atr=80.0)
         self.assertEqual(r_out["action"], "HOLD")
-        r_in = NewsPostT1MPullbackSniperStrategy.evaluate(df_sn, minutes_since_high_impact_news=2.0, pre_news_atr=80.0)
+        for blocked_sym in ("AUD/USD", "GBP/USD", "XAU/USD"):
+            r_blk = NewsPostT1MPullbackSniperStrategy.evaluate(df_sn, symbol=blocked_sym, timeframe="1m", minutes_since_high_impact_news=2.0, pre_news_atr=80.0)
+            self.assertEqual(r_blk["action"], "HOLD", f"{blocked_sym} must be blocked by BTC-only guard")
+            self.assertEqual(r_blk["status"], "ASSET_INCOMPATIBLE")
+        r_in = NewsPostT1MPullbackSniperStrategy.evaluate(df_sn, symbol="BTC/USD", timeframe="1m", minutes_since_high_impact_news=2.0, pre_news_atr=80.0)
         self.assertEqual(r_in["action"], "BUY")
         self.assertEqual(r_in["trade_setup"]["entry_type"], "LIMIT")
 

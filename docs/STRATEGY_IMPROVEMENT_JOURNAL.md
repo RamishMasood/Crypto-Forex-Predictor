@@ -1223,6 +1223,27 @@ ightarrow$ 30-day rolling step).
   - *(Note: 1 `VWAP_V2` pending limit order placed prior to blackout filled 1–2 bars later inside the edge of the 10-min window; placement itself remained blocked during news.)*
 - **Verification:** `AST_OK` on all 8 modified files; full 6-module suite **`81/81` passing** (including new `test_full_5_layer_strategy_parity_and_news_sniper_isolation`).
 
+---
+
+### **2026-12-20 (3-Year Real-Friction Verification of `1.00 SL / 0.55 TP1 / 1.20 TP2 / 1.50 TP3 + London/NY` & BTC-Only News Sniper Fix)**
+- **Step 1 — Fixed `NEWS_POST_T1M_PULLBACK_SNIPER` Symbol Guard (`src/strategies/sniper_strategies.py:173-185`):**
+  - Enforced strict `BTC/USD`-only (`BTCUSD`/`BTCUSDm`/`BTCUSDc`) and `1m`-only check inside `evaluate()`; `AUD/USD`, `GBP/USD`, and `XAU/USD` now return `ASSET_INCOMPATIBLE` (`HOLD`) while `BTC/USD` fires `BUY`/`SELL`. Verified by `test_full_5_layer_strategy_parity_and_news_sniper_isolation`.
+- **Step 2 — 11-Slot 3-Year Matrix (`2023-12-18..2026-12-18`, `SL=1.00 / TP1=0.55 / TP2=1.20 / TP3=1.50`, `London+NY`, `BE=0`, `reports/verify_custom_055_geometry_3year.json`):**
+  - *Forensic Audit Note:* Verified trade-by-trade (`task-5966`): exact `SL=1.00*ATR`, `TP1=0.55*ATR`, `TP2=1.20*ATR`, `TP3=1.50*ATR`, `0` premature BE exits, `0` lookahead (`VWAP_V2` retained its native `85/15/0` booking because `65/20/15` matches default UI check).
+  - **A/B Comparison (`BTC/USD 5m VWAP_V2`):**
+    - `S2_STD_FRICTION`: Old `0.65R` (`242T, 64.9% WR, PF 1.14, +$1,186.12, DD 7.2%`) → **New `0.55/L+NY`** (`247T, 71.7% WR, PF 1.21, +$1,646.57, DD 6.8%`, **PASS**)
+    - `S3_RAW_FRICTION`: Old `0.65R` (`1,739T, 65.5% WR, PF 1.12, +$7,311.46, DD 15.8%`) → **New `0.55/L+NY`** (`1,842T, 80.0% WR, PF 1.76, +$30,281.04, DD 3.6%, 34/37 GM`, **PASS**)
+  - **`S2_STD_FRICTION` (Standard Cent) 3/3-Year `PASS` Slots:**
+    - `VWAP_XAU_5m`: `401T (0.5/d) | 74.6% WR | PF 1.46 | +$4,697.63 | DD 5.7% | GW 76/130 | GM 22/35` (`+$503 / +$1,703 / +$2,491`)
+    - `VWAP_BTC_5m`: `247T (0.4/d) | 71.7% WR | PF 1.21 | +$1,646.57 | DD 6.8% | GW 53/86 | GM 19/30` (`+$27 / +$293 / +$1,327`)
+    - `MICRO_XAU_5m`: `1,303T (1.6/d) | 69.4% WR | PF 1.16 | +$6,508.13 | DD 12.7% | GW 86/148 | GM 27/36` (`+$557 / +$2,013 / +$3,939`)
+  - **`S3_RAW_FRICTION` (Raw Spread) 3/3-Year `PASS` Slots:** `VWAP_BTC_5m` (`+$30,281, PF 1.76, DD 3.6%`), `VWAP_BTC_3m` (`+$45,222, PF 1.62, DD 8.1%`), `VWAP_XAU_5m` (`+$9,861, PF 1.69, DD 8.1%`), `SWEEP_BTC_5m` (`+$14,545, PF 1.32, DD 5.5%`), `SWEEP_BTC_3m` (`+$18,812, PF 1.25, DD 8.8%`), `VWAP_BTC_1m` (`+$38,797, PF 1.22, DD 5.8%`).
+  - **Honest Failures:** `GOLD_FVG_XAU_5m` (`-$16,345 Std / -$8,859 Raw`), `RANGE_BTC_3m` (`-$6,352 Std / -$18,609 Raw`), `RANGE_BTC_5m` (`-$550 Std / -$4,783 Raw`), `VWAP_BTC_1m` (`-$5,224 Std`), `SWEEP_BTC_5m` (`-$1,562 Std`), `SWEEP_BTC_3m` (`-$515 Std`), `VWAP_BTC_3m` (`-$1,218 Std`), `MICRO_BTC_5m` (`-$725 Std / DD 15.9% Raw`).
+- **Step 3 — Portfolio A Combined (`S2_STD_FRICTION` Standard Cent Survivors: `VWAP_XAU_5m + VWAP_BTC_5m + MICRO_XAU_5m`):**
+  - **`1,939T (2.5/d) | 70.7% WR | PF 1.21 | +$12,471.39 | DD 13.06% | GW 91/150 | GM 28/36 | WorstM -$537.04`** (`Y1 +$1,087.20 / 1.16` | `Y2 +$3,905.44 / 1.16` | `Y3 +$7,478.75 / 1.27`).
+- **Verification:** `AST_OK` on all modified files; full 6-module test suite **`81/81` passing** (`0` failures, `0` errors). `.autonomous_trader_settings.json` and `.backtest_engine_settings.json` left untouched (read-only audit) pending user approval.
+
+
 
 
 
