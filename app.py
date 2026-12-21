@@ -1114,6 +1114,7 @@ _BT_WIDGET_KEYS = [
     "bt_htf_toggle",
     "bt_smart_solution_toggle",
     "bt_news_guard_toggle",
+    "bt_isolated_news_sniper_toggle",
     "bt_sl_atr_mult_input",
     "bt_tp1_atr_mult_input",
     "bt_tp2_rr_mult_input",
@@ -1153,6 +1154,42 @@ def _on_reset_auto_defaults_clicked():
     _eng = get_engine()
     _eng.settings = _eng.load_settings()
     _trigger_auto_settings_remount(just_reset_defaults=True)
+
+
+def _get_preset_loader_module():
+    import importlib
+    import src.config.preset_loader as _pl
+    if not hasattr(_pl, "VERIFIED_CENT_PRESETS") or not hasattr(_pl, "apply_verified_cent_preset") or not hasattr(_pl, "save_current_as_default_presets"):
+        _pl = importlib.reload(_pl)
+    return _pl
+
+
+def _on_apply_cent_preset_auto(preset_id: str):
+    _pl = _get_preset_loader_module()
+    from src.engine.autonomous_manager import get_engine
+    _eng = get_engine()
+    _cur = _eng.load_settings()
+    _new = _pl.apply_verified_cent_preset(preset_id, current_settings=_cur, is_autonomous=True)
+    _eng.save_settings(_new)
+    _eng.settings = _eng.load_settings()
+    _clear_prefixed_session_keys(_AUTO_WIDGET_KEYS + ["auto_cfg_isolated_news_sniper"])
+    st.session_state["auto_widget_nonce"] = int(st.session_state.get("auto_widget_nonce", 0)) + 1
+    st.session_state["_auto_preset_applied_msg"] = _pl.VERIFIED_CENT_PRESETS[preset_id]["label"]
+    st.session_state["_auto_force_full_rerun"] = True
+
+
+def _on_apply_cent_preset_bt(preset_id: str):
+    _pl = _get_preset_loader_module()
+    from src.engine.backtest_engine import get_backtest_engine
+    _bt = get_backtest_engine()
+    _cur = _bt.load_settings()
+    _new = _pl.apply_verified_cent_preset(preset_id, current_settings=_cur, is_autonomous=False)
+    _bt.save_settings(_new)
+    _bt.settings = _bt.load_settings()
+    _clear_prefixed_session_keys(_BT_WIDGET_KEYS)
+    st.session_state["bt_widget_nonce"] = int(st.session_state.get("bt_widget_nonce", 0)) + 1
+    st.session_state["_bt_preset_applied_msg"] = _pl.VERIFIED_CENT_PRESETS[preset_id]["label"]
+    st.session_state["_bt_force_full_rerun"] = True
 
 
 def _on_reset_bt_defaults_clicked():
@@ -1327,6 +1364,9 @@ def render_mt5_autonomous_engine_view(live_exec):
         _just_reset_auto = bool(st.session_state.pop("_auto_defaults_just_reset", False))
         if _just_reset_auto:
             st.toast("Reset Autonomous Engine to XAU + BTC Dual-Speed Sniper validated defaults.", icon="🔄")
+        _auto_p_msg = st.session_state.pop("_auto_preset_applied_msg", None)
+        if _auto_p_msg:
+            st.toast(f"Loaded {_auto_p_msg} (editable; live enabled state unchanged).", icon="✅")
         state = auto_engine.load_state()
         journal = auto_engine.load_journal()
 
@@ -1497,7 +1537,31 @@ def render_mt5_autonomous_engine_view(live_exec):
             else:
                 st.info("No economic events scheduled for today.")
 
-        from src.config.preset_loader import save_current_as_default_presets
+        _pl_auto = _get_preset_loader_module()
+        VERIFIED_CENT_PRESETS = _pl_auto.VERIFIED_CENT_PRESETS
+        save_current_as_default_presets = _pl_auto.save_current_as_default_presets
+        st.markdown("##### 🏆 Verified Standard Cent Presets (3-Year Real-Friction, Fully Editable)")
+        auto_vp_c1, auto_vp_c2 = st.columns(2)
+        with auto_vp_c1:
+            st.button(
+                VERIFIED_CENT_PRESETS["cent_option1_safest"]["label"],
+                key="btn_auto_preset_cent_opt1",
+                on_click=_on_apply_cent_preset_auto,
+                args=("cent_option1_safest",),
+                use_container_width=True,
+                help=VERIFIED_CENT_PRESETS["cent_option1_safest"]["description"],
+            )
+        with auto_vp_c2:
+            st.button(
+                VERIFIED_CENT_PRESETS["cent_option2_highfreq"]["label"],
+                key="btn_auto_preset_cent_opt2",
+                on_click=_on_apply_cent_preset_auto,
+                args=("cent_option2_highfreq",),
+                use_container_width=True,
+                help=VERIFIED_CENT_PRESETS["cent_option2_highfreq"]["description"],
+            )
+        st.caption("Loading a preset updates all controls below without turning Live Autonomous ON. Edit any field freely afterward.")
+
         auto_rst_c1, auto_rst_c2 = st.columns(2)
         with auto_rst_c1:
             st.button(
@@ -1514,7 +1578,7 @@ def render_mt5_autonomous_engine_view(live_exec):
 
         if settings.get("strategy_pair_whitelist"):
             wl_parts = [f"{k}: {', '.join(f'{p[0]}({p[1]})' for p in v)}" for k, v in settings["strategy_pair_whitelist"].items()]
-            st.caption(f"📌 Pinned Dual-Speed Whitelist Active — {' | '.join(wl_parts)}")
+            st.caption(f"📌 Preset whitelist active: {' | '.join(wl_parts)} — editing pairs/TFs/strategies unlocks custom selection.")
 
         # ── 1.5. Institutional Recommended Auto-Pilot Toggle ─────────────────────
         rec_mode_active = bool(settings.get('recommended_mode', False))
@@ -1941,6 +2005,18 @@ def render_mt5_autonomous_engine_view(live_exec):
                 key=f"auto_cfg_isolated_news_sniper_{_auto_nonce}",
                 help="Runs ONLY on BTC/USD (1m) at T+1m..T+3m after High-Impact news (3/3 positive years: 2024-2026). All other scalpers keep the 30-min news blackout."
             )
+            _exec_opts_auto = ["NATIVE", "MARKET"]
+            _cur_exec_auto = str(settings.get('execution_mode', 'NATIVE') or 'NATIVE').upper().strip()
+            if _cur_exec_auto not in _exec_opts_auto:
+                _cur_exec_auto = "NATIVE"
+            exec_mode_cfg = st.selectbox(
+                "🎯 Order Execution Mode",
+                options=_exec_opts_auto,
+                index=_exec_opts_auto.index(_cur_exec_auto),
+                format_func=lambda m: "Strategy Native (Limit)" if m == "NATIVE" else "Force Instant Market",
+                key=f"auto_cfg_execution_mode_{_auto_nonce}",
+                help="NATIVE keeps each strategy's Limit/Stop-Limit pullback entry. MARKET enters immediately at live bid/ask + spread."
+            )
 
         if smart_solution_cfg:
             st.caption("🧠 **Smart Breathing-Room Breakeven Active**: Precision TP1 Scalp Bank locked, runners protected by 0.25 ATR breathing cushion to capture 1:1+ TP2 expansions.")
@@ -2071,10 +2147,14 @@ def render_mt5_autonomous_engine_view(live_exec):
             or bool(htf_confluence_cfg) != bool(settings.get('htf_filter_enabled', True))
             or bool(smart_solution_cfg) != bool(settings.get('smart_solution_enabled', True))
             or bool(isolated_news_sniper_cfg) != bool(settings.get('isolated_news_sniper_enabled', False))
+            or str(exec_mode_cfg) != str(settings.get('execution_mode', 'NATIVE') or 'NATIVE').upper().strip()
             or bool(rec_toggle) != bool(settings.get('recommended_mode', False))
             or sorted(chosen_strats) != _saved_strats_cmp
         )
         if settings_changed and not _just_reset_auto:
+            _prev_auto_syms = sorted(settings.get('selected_symbols', []))
+            _prev_auto_tfs = sorted(settings.get('timeframes', []))
+            _prev_auto_strats = sorted(settings.get('active_strategies', []))
             if not rec_toggle:
                 settings['manual_selected_symbols'] = chosen_symbols
                 settings['manual_timeframes'] = chosen_tfs
@@ -2104,9 +2184,16 @@ def render_mt5_autonomous_engine_view(live_exec):
             settings['htf_filter_enabled'] = htf_confluence_cfg
             settings['smart_solution_enabled'] = smart_solution_cfg
             settings['isolated_news_sniper_enabled'] = isolated_news_sniper_cfg
+            settings['execution_mode'] = str(exec_mode_cfg)
             settings['recommended_mode'] = rec_toggle
             settings['active_strategies'] = chosen_strats
             settings['active_strategy_mode'] = chosen_strats[0] if chosen_strats else 'DEFAULT'
+            if settings.get('strategy_pair_whitelist') and (
+                sorted(settings.get('selected_symbols', [])) != _prev_auto_syms
+                or sorted(settings.get('timeframes', [])) != _prev_auto_tfs
+                or sorted(chosen_strats) != _prev_auto_strats
+            ):
+                settings['strategy_pair_whitelist'] = {}
             auto_engine.save_settings(settings)
 
             if smart_solution_cfg:
@@ -2128,8 +2215,9 @@ def render_mt5_autonomous_engine_view(live_exec):
 
             st.toast(f"⚙️ Settings Updated: {len(chosen_strats)} Active Strategies Selected!", icon="✅")
 
-        # ── 4. Dynamic Pair Metrics & Independent Win Rate Calculation ────────────
+        # ── 4. Dynamic Pair Metrics, Live Floating PnL & Global 4-Card KPI Row ────
         st.markdown("##### 📊 Target Progress & Independent Pair Win Rates:")
+        from src.engine.autonomous_manager import compute_autonomous_pnl_summary, format_account_amount
         by_sym = state.get('trades_by_symbol', {})
         sym_stats = state.get('symbol_stats', {})
         open_batches = state.get('open_batches', {})
@@ -2150,82 +2238,131 @@ def render_mt5_autonomous_engine_view(live_exec):
                 pass
 
         active_symbols = chosen_symbols if chosen_symbols else DEFAULT_SYMBOLS
-        
+        _magic_num = getattr(getattr(auto_engine, 'executor', None), 'MAGIC_NUMBER', None)
+        _pnl_sum = compute_autonomous_pnl_summary(
+            state=state,
+            active_symbols=active_symbols,
+            magic_number=_magic_num,
+        )
+        _ccy = _pnl_sum['currency']
+        _by_sym_pnl = _pnl_sum['by_symbol']
+
+        # Prominent 4-Card Global KPI Row (Overall W-BE-L, Net Realized, Live Floating, Total PnL)
+        _tot_w = _pnl_sum['wins']
+        _tot_be = _pnl_sum['breakevens']
+        _tot_l = _pnl_sum['losses']
+        _closed_cnt = _pnl_sum['closed_count']
+        _active_cnt = _pnl_sum['active_count']
+        _pending_cnt = _pnl_sum['pending_count']
+        _global_wr = _pnl_sum['win_rate_pct']
+        _net_real = _pnl_sum['net_realized_pnl']
+        _live_pnl = _pnl_sum['live_floating_pnl']
+        _tot_pnl = _pnl_sum['total_pnl']
+        _open_pos_cnt = _pnl_sum['open_positions_count']
+        _open_syms_txt = ", ".join(_pnl_sum['open_symbols']) if _pnl_sum['open_symbols'] else ("MT5 offline" if not _pnl_sum['mt5_connected'] else "No active positions")
+
+        all_risks = [auto_engine.compute_batch_risk(b) for b in all_recorded_batches if auto_engine.compute_batch_risk(b) > 0]
+        avg_risk_global = abs((sum(all_risks) / len(all_risks)) if all_risks else 0.0)
+
+        _real_col = "#10b981" if _net_real >= 0 else "#ef4444"
+        _live_col = "#10b981" if _live_pnl > 0 else ("#ef4444" if _live_pnl < 0 else "#94a3b8")
+        _tot_col = "#10b981" if _tot_pnl >= 0 else "#ef4444"
+
+        render_html(f"""
+        <div style='display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:6px 0 12px 0;'>
+            <div style='background:#0d1527;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;'>
+                <div style='display:flex;justify-content:space-between;align-items:center;'>
+                    <span style='color:#94a3b8;font-size:0.72rem;text-transform:uppercase;font-weight:700;'>Overall Outcome</span>
+                    <span style='background:#1e293b;color:#38bdf8;font-size:0.68rem;font-weight:700;padding:2px 6px;border-radius:99px;'>{_global_wr:.1f}% WR</span>
+                </div>
+                <div style='color:#f8fafc;font-size:1.3rem;font-weight:800;margin:4px 0;'>{_tot_w}W - {_tot_be}BE - {_tot_l}L</div>
+                <div style='color:#64748b;font-size:0.72rem;'>{_closed_cnt} Closed | {_active_cnt} Active | {_pending_cnt} Pending</div>
+            </div>
+            <div style='background:#0d1527;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;'>
+                <div style='color:#94a3b8;font-size:0.72rem;text-transform:uppercase;font-weight:700;'>Net Realized PnL</div>
+                <div style='color:{_real_col};font-size:1.3rem;font-weight:800;margin:4px 0;'>{format_account_amount(_net_real, _ccy, signed=True)}</div>
+                <div style='color:#64748b;font-size:0.72rem;'>Closed: {_closed_cnt} | Avg Risk: {format_account_amount(avg_risk_global, _ccy, signed=False)}</div>
+            </div>
+            <div style='background:#0d1527;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;'>
+                <div style='display:flex;justify-content:space-between;align-items:center;'>
+                    <span style='color:#94a3b8;font-size:0.72rem;text-transform:uppercase;font-weight:700;'>Live PnL (Floating)</span>
+                    <span style='background:#1e293b;color:{_live_col};font-size:0.68rem;font-weight:700;padding:2px 6px;border-radius:99px;'>{_open_pos_cnt} Open</span>
+                </div>
+                <div style='color:{_live_col};font-size:1.3rem;font-weight:800;margin:4px 0;'>{format_account_amount(_live_pnl, _ccy, signed=True)}</div>
+                <div style='color:#64748b;font-size:0.72rem;'>{_open_syms_txt}</div>
+            </div>
+            <div style='background:#0d1527;border:1px solid #1e293b;border-radius:10px;padding:10px 12px;'>
+                <div style='display:flex;justify-content:space-between;align-items:center;'>
+                    <span style='color:#94a3b8;font-size:0.72rem;text-transform:uppercase;font-weight:700;'>Total PnL (Real+Live)</span>
+                    <span style='background:#1e293b;color:#cbd5e1;font-size:0.68rem;font-weight:700;padding:2px 6px;border-radius:99px;'>{_ccy}</span>
+                </div>
+                <div style='color:{_tot_col};font-size:1.3rem;font-weight:800;margin:4px 0;'>{format_account_amount(_tot_pnl, _ccy, signed=True)}</div>
+                <div style='color:#64748b;font-size:0.72rem;'>Realized + Floating ({_ccy})</div>
+            </div>
+        </div>
+        """)
+
         # Display selected pair cards dynamically
         num_pairs = len(active_symbols)
-        if num_pairs == 1:
-            sym_cols = st.columns([2, 2])
-        elif num_pairs == 2:
-            sym_cols = st.columns([1.5, 1.5, 1.5])
-        elif num_pairs == 3:
-            sym_cols = st.columns([1.2, 1.2, 1.2, 1.4])
-        else:
-            sym_cols = []
+        sym_cols = st.columns(min(3, num_pairs)) if num_pairs > 0 else []
 
         for idx, sym in enumerate(active_symbols):
             norm_target = sym.replace('/', '').replace('m', '').upper()
+            if len(norm_target) >= 7 and norm_target.endswith('C'):
+                norm_target = norm_target[:-1]
 
-            # 1. Match all batches belonging to this symbol (open or closed)
             sym_all_b = [
                 b for b in all_recorded_batches
                 if (b.get('symbol', '').replace('/', '').replace('m', '').upper() == norm_target
                     or b.get('broker_sym', '').replace('/', '').replace('m', '').upper().startswith(norm_target)
                     or norm_target in b.get('broker_sym', '').replace('/', '').replace('m', '').upper())
             ]
-
-            # 2. Compute dynamic trades taken count
             batch_count = len(sym_all_b)
             dict_count = by_sym.get(sym, 0)
             for k, v in by_sym.items():
                 if k.replace('/', '').replace('m', '').upper() == norm_target or norm_target in k.replace('/', '').replace('m', '').upper():
                     dict_count = max(dict_count, v)
+            c_taken = max(batch_count, dict_count)
 
-            legacy_count = 0
-            if 'XAU' in norm_target:
-                legacy_count = state.get('xau_trades_taken', 0)
-            elif 'BTC' in norm_target:
-                legacy_count = state.get('btc_trades_taken', 0)
-            elif 'ETH' in norm_target:
-                legacy_count = state.get('eth_trades_taken', 0)
-
-            c_taken = max(batch_count, dict_count, legacy_count)
-
-            # 3. Match symbol stats with normalized symbol fallback
-            s_info = sym_stats.get(sym, {})
-            if not s_info:
-                for k, v in sym_stats.items():
-                    if k.replace('/', '').replace('m', '').upper() == norm_target or norm_target in k.replace('/', '').replace('m', '').upper():
-                        s_info = v
-                        break
-
-            w = s_info.get('wins', 0)
-            be = s_info.get('breakevens', 0)
-            l = s_info.get('losses', 0)
-            pnl = s_info.get('total_profit', 0.0)
+            s_info = _by_sym_pnl.get(norm_target, {})
+            w = int(s_info.get('wins', 0))
+            be = int(s_info.get('breakevens', 0))
+            l = int(s_info.get('losses', 0))
+            pnl = float(s_info.get('realized_pnl', 0.0))
+            sym_live = float(s_info.get('live_pnl', 0.0))
+            sym_tot = pnl + sym_live
+            sym_open_pos = int(s_info.get('open_pos', 0))
             comp = w + be + l
             wr = (w / comp * 100.0) if comp > 0 else 0.0
 
-            # Calculate symbol dollar risk
             sym_risks = [auto_engine.compute_batch_risk(b) for b in sym_all_b if auto_engine.compute_batch_risk(b) > 0]
-            avg_risk_sym = (sum(sym_risks) / len(sym_risks)) if sym_risks else 0.0
+            avg_risk_sym = abs((sum(sym_risks) / len(sym_risks)) if sym_risks else 0.0)
 
-            # Target status badge
             is_target_reached = c_taken >= target_trades
             pct_prog = min(100.0, (c_taken / target_trades * 100.0)) if target_trades > 0 else 0.0
-            badge = " 🎯 TARGET REACHED" if is_target_reached else ""
+            badge = " 🎯" if is_target_reached else ""
+            active_pill = f" <span style='background:#064e3b;color:#34d399;font-size:0.65rem;padding:1px 6px;border-radius:99px;font-weight:700;'>{sym_open_pos} Active</span>" if sym_open_pos > 0 else ""
 
             target_label = f"{sym} Trades{badge}"
             target_val = f"{c_taken} / {target_trades} Target"
-            stats_sub = f"{w}W - {be}BE - {l}L ({wr:.0f}% WR) | ${pnl:+,.2f}"
+            stats_sub = f"{w}W - {be}BE - {l}L ({wr:.0f}% WR) | {format_account_amount(pnl, _ccy, signed=True)}"
             pnl_col = "#34d399" if pnl >= 0 else "#f87171"
+            sym_live_col = "#34d399" if sym_live > 0 else ("#f87171" if sym_live < 0 else "#94a3b8")
+            sym_tot_col = "#34d399" if sym_tot >= 0 else "#f87171"
 
             def _render_sym_card(col_target):
                 with col_target:
                     st.metric(target_label, target_val, delta=stats_sub if comp > 0 else f"{pct_prog:.0f}% progress")
                     render_html(f"""
-                    <div style='display:flex;justify-content:space-between;align-items:center;background:#0d1527;border:1px solid #1e293b;border-radius:6px;padding:3px 8px;margin-top:2px;font-size:0.75rem;'>
-                        <span><b style='color:#94a3b8;'>Profit:</b> <b style='color:{pnl_col};'>${pnl:+,.2f}</b></span>
-                        <span><b style='color:#94a3b8;'>Avg Risk:</b> <b style='color:#f87171;'>-${avg_risk_sym:,.2f}</b></span>
+                    <div style='background:#0d1527;border:1px solid #1e293b;border-radius:6px;padding:4px 8px;margin-top:2px;font-size:0.74rem;'>
+                        <div style='display:flex;justify-content:space-between;align-items:center;'>
+                            <span><b style='color:#94a3b8;'>Realized:</b> <b style='color:{pnl_col};'>{format_account_amount(pnl, _ccy, signed=True)}</b>{active_pill}</span>
+                            <span><b style='color:#94a3b8;'>Avg Risk:</b> <b style='color:#cbd5e1;'>{format_account_amount(avg_risk_sym, _ccy, signed=False)}</b></span>
+                        </div>
+                        <div style='display:flex;justify-content:space-between;align-items:center;margin-top:2px;border-top:1px solid #1e293b;padding-top:2px;'>
+                            <span><b style='color:#94a3b8;'>Live:</b> <b style='color:{sym_live_col};'>{format_account_amount(sym_live, _ccy, signed=True)}</b></span>
+                            <span><b style='color:#94a3b8;'>Total:</b> <b style='color:{sym_tot_col};'>{format_account_amount(sym_tot, _ccy, signed=True)}</b></span>
+                        </div>
                     </div>
                     """)
 
@@ -2235,49 +2372,6 @@ def render_mt5_autonomous_engine_view(live_exec):
                 if idx % 3 == 0:
                     grid_cols = st.columns(min(3, num_pairs - idx))
                 _render_sym_card(grid_cols[idx % 3])
-
-        # Global Aggregate Summary Card
-        tot_w = state.get('wins', 0)
-        tot_l = state.get('losses', 0)
-        tot_be = state.get('breakevens', 0)
-        completed_total = tot_w + tot_l + tot_be
-        global_wr = (tot_w / completed_total * 100.0) if completed_total > 0 else 0.0
-        tot_trades = state.get('total_trades_taken', 0)
-        tot_pnl = sum(s.get('total_profit', 0.0) for s in sym_stats.values()) if sym_stats else 0.0
-        active_batches_count = len(open_batches)
-
-        all_risks = [auto_engine.compute_batch_risk(b) for b in all_recorded_batches if auto_engine.compute_batch_risk(b) > 0]
-        avg_risk_global = (sum(all_risks) / len(all_risks)) if all_risks else 0.0
-        tot_pnl_col = "#34d399" if tot_pnl >= 0 else "#f87171"
-
-        if num_pairs <= 3:
-            with sym_cols[-1]:
-                st.metric(
-                    "Global Win Rate & PnL",
-                    f"{tot_w}W - {tot_be}BE - {tot_l}L ({completed_total} Closed | {active_batches_count} Active)",
-                    delta=f"{global_wr:.0f}% WR | ${tot_pnl:+,.2f} (Total: {tot_trades})" if completed_total > 0 else f"{tot_trades} Batches Executed"
-                )
-                render_html(f"""
-                <div style='display:flex;justify-content:space-between;align-items:center;background:#0d1527;border:1px solid #1e293b;border-radius:6px;padding:3px 8px;margin-top:2px;font-size:0.75rem;'>
-                    <span><b style='color:#94a3b8;'>Net Realized:</b> <b style='color:{tot_pnl_col};'>${tot_pnl:+,.2f}</b></span>
-                    <span><b style='color:#94a3b8;'>Avg Risk / Batch:</b> <b style='color:#f87171;'>-${avg_risk_global:,.2f}</b></span>
-                </div>
-                """)
-        else:
-            st.divider()
-            c_g1, c_g2, c_g3 = st.columns(3)
-            with c_g1:
-                st.metric("Total Batches Executed", f"{tot_trades} Total ({active_batches_count} Active, {completed_total} Closed)")
-            with c_g2:
-                st.metric("Overall Outcome", f"{tot_w}W - {tot_be}BE - {tot_l}L", delta=f"{global_wr:.0f}% Win Rate" if completed_total > 0 else None)
-            with c_g3:
-                st.metric("Net Realized PnL", f"${tot_pnl:+,.2f}")
-                render_html(f"""
-                <div style='display:flex;justify-content:space-between;align-items:center;background:#0d1527;border:1px solid #1e293b;border-radius:6px;padding:3px 8px;margin-top:2px;font-size:0.75rem;'>
-                    <span><b style='color:#94a3b8;'>Net Realized:</b> <b style='color:{tot_pnl_col};'>${tot_pnl:+,.2f}</b></span>
-                    <span><b style='color:#94a3b8;'>Avg Risk / Batch:</b> <b style='color:#f87171;'>-${avg_risk_global:,.2f}</b></span>
-                </div>
-                """)
 
         # ── 5. Live Scanning Activity Terminal & Console (Requirement 6) ──────────
         st.markdown("---")
@@ -3134,6 +3228,9 @@ def render_mt5_backtest_engine_view():
     _bt_nonce = int(st.session_state.setdefault("bt_widget_nonce", 0))
     if st.session_state.pop("_bt_defaults_just_reset", False):
         st.toast("Reset Backtest Engine to XAU + BTC Dual-Speed Sniper validated defaults.", icon="🔄")
+    _bt_p_msg = st.session_state.pop("_bt_preset_applied_msg", None)
+    if _bt_p_msg:
+        st.toast(f"Loaded {_bt_p_msg} into Backtesting (fully editable).", icon="✅")
 
     # Ultra-resilient state loading with multiple fallbacks
     bt_state = {}
@@ -3348,7 +3445,31 @@ def render_mt5_backtest_engine_view():
             _trigger_bt_settings_remount()
             st.rerun(scope="app")
 
-    from src.config.preset_loader import save_current_as_default_presets
+    _pl_bt = _get_preset_loader_module()
+    VERIFIED_CENT_PRESETS = _pl_bt.VERIFIED_CENT_PRESETS
+    save_current_as_default_presets = _pl_bt.save_current_as_default_presets
+    st.markdown("##### 🏆 Verified Standard Cent Presets (3-Year Real-Friction, Fully Editable)")
+    bt_vp_c1, bt_vp_c2 = st.columns(2)
+    with bt_vp_c1:
+        st.button(
+            VERIFIED_CENT_PRESETS["cent_option1_safest"]["label"],
+            key="btn_bt_preset_cent_opt1",
+            on_click=_on_apply_cent_preset_bt,
+            args=("cent_option1_safest",),
+            use_container_width=True,
+            help=VERIFIED_CENT_PRESETS["cent_option1_safest"]["description"],
+        )
+    with bt_vp_c2:
+        st.button(
+            VERIFIED_CENT_PRESETS["cent_option2_highfreq"]["label"],
+            key="btn_bt_preset_cent_opt2",
+            on_click=_on_apply_cent_preset_bt,
+            args=("cent_option2_highfreq",),
+            use_container_width=True,
+            help=VERIFIED_CENT_PRESETS["cent_option2_highfreq"]["description"],
+        )
+    st.caption("Loading a preset updates all Backtesting controls below. You can freely tweak pairs, timeframes, risk, or targets afterward.")
+
     bt_rst_c1, bt_rst_c2 = st.columns(2)
     with bt_rst_c1:
         st.button(
@@ -3365,7 +3486,7 @@ def render_mt5_backtest_engine_view():
 
     if bt_settings.get("strategy_pair_whitelist"):
         bt_wl_parts = [f"{k}: {', '.join(f'{p[0]}({p[1]})' for p in v)}" for k, v in bt_settings["strategy_pair_whitelist"].items()]
-        st.caption(f"📌 Pinned Dual-Speed Whitelist Active (worst_case_sl_first={bool(bt_settings.get('worst_case_sl_first', False))}) — {' | '.join(bt_wl_parts)}")
+        st.caption(f"📌 Preset whitelist active (worst_case_sl_first={bool(bt_settings.get('worst_case_sl_first', False))}): {' | '.join(bt_wl_parts)} — editing pairs/TFs/strategies unlocks custom selection.")
 
     # Parse current date_from and date_to
     min_bt_date = date(2015, 1, 1)
@@ -3695,6 +3816,18 @@ def render_mt5_backtest_engine_view():
         key=f"bt_isolated_news_sniper_toggle_{_bt_nonce}",
         help="Runs ONLY on BTC/USD (1m) at T+1m..T+3m after High-Impact news (3/3 positive years: 2024-2026). All other scalpers keep the 30-min news blackout."
     )
+    _exec_opts_bt = ["NATIVE", "MARKET"]
+    _cur_exec_bt = str(bt_settings.get('execution_mode', 'NATIVE') or 'NATIVE').upper().strip()
+    if _cur_exec_bt not in _exec_opts_bt:
+        _cur_exec_bt = "NATIVE"
+    sel_exec_mode_bt = st.selectbox(
+        "🎯 Order Execution Mode",
+        options=_exec_opts_bt,
+        index=_exec_opts_bt.index(_cur_exec_bt),
+        format_func=lambda m: "Strategy Native (Limit)" if m == "NATIVE" else "Force Instant Market",
+        key=f"bt_execution_mode_select_{_bt_nonce}",
+        help="NATIVE keeps each strategy's Limit/Stop-Limit pullback entry. MARKET enters immediately at candle close + spread + slippage."
+    )
 
     st.markdown("##### 🎯 Dynamic Target & Stop Geometry (ATR & R:R Multipliers):")
     bt_geom1, bt_geom2, bt_geom3, bt_geom4 = st.columns(4)
@@ -3856,10 +3989,17 @@ def render_mt5_backtest_engine_view():
             st.rerun()
 
         if run_bt_btn:
-            # Save configured settings
+            # Save configured settings (relax stale preset whitelist if user edited pairs/TFs/strategies)
+            _new_bt_strats = sel_strategies if sel_strategies else list(AVAILABLE_STRATEGIES.keys())
+            if bt_settings.get('strategy_pair_whitelist') and (
+                sorted(sel_symbols) != sorted(bt_settings.get('selected_symbols', []))
+                or sorted(sel_tfs) != sorted(bt_settings.get('timeframes', []))
+                or sorted(_new_bt_strats) != sorted(bt_settings.get('active_strategies', []))
+            ):
+                bt_settings['strategy_pair_whitelist'] = {}
             bt_settings['selected_symbols'] = sel_symbols
             bt_settings['timeframes'] = sel_tfs
-            bt_settings['active_strategies'] = sel_strategies if sel_strategies else list(AVAILABLE_STRATEGIES.keys())
+            bt_settings['active_strategies'] = _new_bt_strats
             bt_settings['date_from'] = sel_date_from.isoformat()
             bt_settings['date_to'] = sel_date_to.isoformat()
             bt_settings['initial_balance'] = sel_initial_bal
@@ -3877,6 +4017,7 @@ def render_mt5_backtest_engine_view():
             bt_settings['smart_solution_enabled'] = sel_smart_sol
             bt_settings['news_filter_enabled'] = sel_news_guard
             bt_settings['isolated_news_sniper_enabled'] = sel_isolated_news_sniper
+            bt_settings['execution_mode'] = str(sel_exec_mode_bt)
             bt_settings['sl_atr_mult'] = round(sel_sl_mult, 2)
             bt_settings['tp1_atr_mult'] = round(sel_tp1_mult, 2)
             bt_settings['tp2_rr_mult'] = round(sel_tp2_mult, 2)

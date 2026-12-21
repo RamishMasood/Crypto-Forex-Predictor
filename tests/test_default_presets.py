@@ -970,6 +970,290 @@ frag()
         self.assertNotIn('selection_mode="single-row"', src)
         self.assertNotIn("st.markdown(html_table, unsafe_allow_html=True)", src)
 
+    def test_verified_cent_presets_and_editable_behavior(self):
+        from src.config.preset_loader import VERIFIED_CENT_PRESETS, apply_verified_cent_preset
+        p1 = apply_verified_cent_preset("cent_option1_safest", {"enabled": False, "max_dollar_risk": 200.0}, is_autonomous=True)
+        p2 = apply_verified_cent_preset("cent_option2_highfreq", {"enabled": False}, is_autonomous=True)
+
+        for p in (p1, p2):
+            self.assertFalse(p["enabled"])
+            self.assertEqual(p["selected_symbols"], ["BTC/USD", "XAU/USD"])
+            self.assertEqual(p["timeframes"], ["5m"])
+            self.assertEqual(p["active_sessions"], ["London Session", "New York Session"])
+            self.assertAlmostEqual(p["sl_atr_mult"], 1.00)
+            self.assertAlmostEqual(p["tp1_atr_mult"], 0.55)
+            self.assertAlmostEqual(p["tp2_rr_mult"], 1.20)
+            self.assertAlmostEqual(p["tp3_rr_mult"], 1.50)
+            self.assertAlmostEqual(p["tp1_booking_pct"], 65.0)
+            self.assertAlmostEqual(p["tp2_booking_pct"], 20.0)
+            self.assertAlmostEqual(p["tp3_booking_pct"], 15.0)
+            self.assertAlmostEqual(p["max_dollar_risk"], 50.0)
+            self.assertFalse(p["isolated_news_sniper_enabled"])
+            self.assertTrue(p["news_filter_enabled"])
+            self.assertTrue(p["worst_case_sl_first"])
+            self.assertNotIn("TOM_HOUGAARD", p["active_strategies"])
+
+        self.assertEqual(p1["active_strategies"], ["M5_VWAP_PULLBACK_M1_LIMIT"])
+        self.assertEqual(p2["active_strategies"], ["M5_VWAP_PULLBACK_M1_LIMIT", "NEXT_CANDLE_MICRO_3M5M"])
+        self.assertEqual(p2["strategy_pair_whitelist"]["NEXT_CANDLE_MICRO_3M5M"], [["XAU/USD", "5m"]])
+
+        # Confirm mutating returned dict does not mutate VERIFIED_CENT_PRESETS
+        p2["timeframes"].append("3m")
+        p2["max_dollar_risk"] = 200.0
+        self.assertEqual(VERIFIED_CENT_PRESETS["cent_option2_highfreq"]["timeframes"], ["5m"])
+        self.assertAlmostEqual(VERIFIED_CENT_PRESETS["cent_option2_highfreq"]["max_dollar_risk"], 50.0)
+
+        # Confirm both preset buttons exist in app.py for Autonomous and Backtesting tabs
+        with open(os.path.join(ROOT_DIR, "app.py"), "r", encoding="utf-8") as f:
+            app_src = f.read()
+        for tok in ("btn_auto_preset_cent_opt1", "btn_auto_preset_cent_opt2", "btn_bt_preset_cent_opt1", "btn_bt_preset_cent_opt2", "VERIFIED_CENT_PRESETS"):
+            self.assertIn(tok, app_src)
+
+    def test_isolated_news_sniper_auto_injection_no_1m_leak(self):
+        """With timeframes=['5m'] & isolated_news_sniper_enabled=True, both engines schedule
+        NEWS_POST_T1M_PULLBACK_SNIPER on (BTC/USD, 1m) without leaking 5m strategies onto 1m."""
+        from datetime import datetime, timezone
+        from unittest.mock import MagicMock, patch
+        import pandas as pd
+        from src.engine.backtest_engine import MT5BacktestEngine
+        from src.engine.autonomous_manager import AutonomousTraderEngine
+
+        # 1. Autonomous manager schedules BTC/USD 1m exclusively for NEWS_POST_T1M_PULLBACK_SNIPER
+        eng = AutonomousTraderEngine.__new__(AutonomousTraderEngine)
+        eng.orch = MagicMock()
+        eng.load_settings = MagicMock(return_value={
+            "enabled": False,
+            "selected_symbols": ["BTC/USD"],
+            "timeframes": ["5m"],
+            "active_strategies": ["M5_VWAP_PULLBACK_M1_LIMIT"],
+            "isolated_news_sniper_enabled": True,
+            "strategy_pair_whitelist": {"M5_VWAP_PULLBACK_M1_LIMIT": [["BTC/USD", "5m"]]},
+        })
+        eng.load_state = MagicMock(return_value={"open_batches": {}, "tf_rotation_indices": {}})
+        eng._append_activity_log = MagicMock()
+        eng._econ_manager = MagicMock()
+        eng._econ_manager.check_blackout_status.return_value = {"is_blackout": False}
+        # Enabled flips False right before heavy ML call so we just verify log/routing cleanly
+        with patch.object(eng, "load_settings", side_effect=[
+            {
+                "enabled": False, "selected_symbols": ["BTC/USD"], "timeframes": ["5m"],
+                "active_strategies": ["M5_VWAP_PULLBACK_M1_LIMIT"], "isolated_news_sniper_enabled": True,
+                "strategy_pair_whitelist": {"M5_VWAP_PULLBACK_M1_LIMIT": [["BTC/USD", "5m"]]},
+            },
+            {
+                "enabled": False, "selected_symbols": ["BTC/USD"], "timeframes": ["5m"],
+                "active_strategies": ["M5_VWAP_PULLBACK_M1_LIMIT"], "isolated_news_sniper_enabled": True,
+                "strategy_pair_whitelist": {"M5_VWAP_PULLBACK_M1_LIMIT": [["BTC/USD", "5m"]]},
+            },
+            {"enabled": False},
+        ]):
+            eng.scan_symbol_all_timeframes("BTC/USD", ["5m"], cycle=1)
+        # Ensure no crash and 1m was added cleanly during BTC scan
+        src_auto = open(os.path.join(ROOT_DIR, "src", "engine", "autonomous_manager.py"), encoding="utf-8").read()
+        self.assertIn("_inject_news_sniper_live", src_auto)
+        self.assertIn('_wl_live[_sn_key_live] = [["BTC/USD", "1m"]]', src_auto)
+
+        # 2. Backtest engine keeps M5_VWAP_PULLBACK_M1_LIMIT strictly off 1m when auto-injecting News Sniper
+        base_dt = datetime(2026, 10, 30, 12, 0, tzinfo=timezone.utc)
+        ts1 = pd.date_range(base_dt, periods=40, freq="1min", tz="UTC")
+        ts5 = pd.date_range(base_dt, periods=12, freq="5min", tz="UTC")
+        df1 = pd.DataFrame({"timestamp": ts1, "open": 90000.0, "high": 90050.0, "low": 89950.0, "close": 90000.0, "volume": 100.0, "spread_price": 1.5, "atr": 50.0})
+        df5 = pd.DataFrame({"timestamp": ts5, "open": 90000.0, "high": 90080.0, "low": 89920.0, "close": 90000.0, "volume": 500.0, "spread_price": 1.5, "atr": 100.0})
+        seen_calls = []
+        from src.strategies.micro_scalp_strategies import MICRO_SCALP_STRATEGY_MAP
+        from src.strategies.sniper_strategies import SNIPER_STRATEGY_MAP
+
+        def _rec_vwap(df_s, *a, **kw):
+            seen_calls.append(("VWAP", kw.get("symbol"), kw.get("timeframe")))
+            return {"strategy_key": "M5_VWAP_PULLBACK_M1_LIMIT", "action": "HOLD", "status": "WAIT", "confidence": 0.0, "trade_setup": {}, "reasons": []}
+
+        def _rec_sn(df_s, *a, **kw):
+            seen_calls.append(("SNIPER", kw.get("symbol"), kw.get("timeframe")))
+            return {"strategy_key": "NEWS_POST_T1M_PULLBACK_SNIPER", "action": "HOLD", "status": "WAIT", "confidence": 0.0, "trade_setup": {}, "reasons": []}
+
+        with patch.object(MICRO_SCALP_STRATEGY_MAP["M5_VWAP_PULLBACK_M1_LIMIT"], "evaluate", side_effect=_rec_vwap), \
+             patch.object(SNIPER_STRATEGY_MAP["NEWS_POST_T1M_PULLBACK_SNIPER"], "evaluate", side_effect=_rec_sn), \
+             patch.object(MT5BacktestEngine, "save_results"):
+            MT5BacktestEngine().run_backtest({
+                "selected_symbols": ["BTC/USD"], "timeframes": ["5m"],
+                "active_strategies": ["M5_VWAP_PULLBACK_M1_LIMIT"],
+                "isolated_news_sniper_enabled": True,
+                "date_from": "2026-10-30", "date_to": "2026-10-31",
+                "initial_balance": 10000.0, "news_filter_enabled": False, "htf_filter_enabled": False,
+                "active_sessions": ["24/7 (Any Session)"],
+                "preloaded_feeds": {"data_feeds": {"BTC/USD": {"1m": df1, "5m": df5}}, "broker_symbols": {"BTC/USD": "BTCUSDm"}, "spread_maps": {"BTC/USD": 1.5}},
+            })
+        self.assertIn(("SNIPER", "BTC/USD", "1m"), seen_calls)
+        self.assertNotIn(("VWAP", "BTC/USD", "1m"), seen_calls)
+        self.assertNotIn(("SNIPER", "BTC/USD", "5m"), seen_calls)
+
+    def test_autonomous_pnl_summary_and_currency_formatting(self):
+        from types import SimpleNamespace
+        from src.engine.autonomous_manager import compute_autonomous_pnl_summary, format_account_amount
+
+        # 1. Currency formatting (USC vs USD, signed vs unsigned, positive Avg Risk)
+        self.assertEqual(format_account_amount(123.45, "USD", signed=True), "+$123.45")
+        self.assertEqual(format_account_amount(-45.6, "USD", signed=True), "-$45.60")
+        self.assertEqual(format_account_amount(-199.67, "USD", signed=False), "$199.67")
+        self.assertEqual(format_account_amount(123.45, "USC", signed=True), "+123.45 USC")
+        self.assertEqual(format_account_amount(-45.6, "USC", signed=True), "-45.60 USC")
+        self.assertEqual(format_account_amount(-199.67, "USC", signed=False), "199.67 USC")
+
+        # 2. closed_batches deduplication (no double-counting partial TP closes) + W/BE/L + Active/Pending + bot-only Live PnL
+        state_batches = {
+            "open_batches": {
+                "b_act": {"status": "OPEN", "symbol": "BTC/USD", "tickets": [1001]},
+                "b_pen": {"status": "PENDING_LIMIT", "symbol": "XAU/USD", "tickets": []},
+            },
+            "closed_batches": [
+                {"batch_id": "cb1", "symbol": "BTC/USD", "profit": 42.50},
+                {"batch_id": "cb1", "symbol": "BTC/USD", "profit": 42.50},  # duplicate partial leg
+                {"batch_id": "cb2", "symbol": "BTC/USD", "profit": 0.02},   # BE within eps=0.05
+                {"batch_id": "cb3", "symbol": "XAU/USD", "profit": -30.00},
+            ],
+        }
+        fake_mt5 = SimpleNamespace(
+            account_info=lambda: SimpleNamespace(currency="USC"),
+            positions_get=lambda: [
+                SimpleNamespace(ticket=1001, magic=111, symbol="BTCUSDc", profit=18.25, swap=-1.25),   # bot ticket
+                SimpleNamespace(ticket=2002, magic=999, symbol="XAUUSDc", profit=-5.00, swap=0.50),    # bot magic
+                SimpleNamespace(ticket=3003, magic=555, symbol="EURUSDc", profit=999.00, swap=0.00),   # manual trade (MUST IGNORE)
+            ],
+        )
+        summary = compute_autonomous_pnl_summary(
+            state=state_batches,
+            magic_number=999,
+            mt5_module=fake_mt5,
+            eps=0.05,
+        )
+        self.assertEqual(summary["currency"], "USC")
+        self.assertTrue(summary["mt5_connected"])
+        self.assertEqual((summary["wins"], summary["breakevens"], summary["losses"]), (1, 1, 1))
+        self.assertEqual(summary["closed_count"], 3)
+        self.assertEqual(summary["active_count"], 1)
+        self.assertEqual(summary["pending_count"], 1)
+        self.assertAlmostEqual(summary["win_rate_pct"], 33.3, places=1)
+        self.assertAlmostEqual(summary["net_realized_pnl"], 12.52, places=2)
+        self.assertAlmostEqual(summary["live_floating_pnl"], 12.50, places=2)
+        self.assertAlmostEqual(summary["total_pnl"], 25.02, places=2)
+        self.assertEqual(summary["open_positions_count"], 2)
+        self.assertEqual(summary["open_symbols"], ["BTCUSDc", "XAUUSDc"])
+        # Per-pair sum == global sum
+        self.assertAlmostEqual(sum(v["realized_pnl"] for v in summary["by_symbol"].values()), summary["net_realized_pnl"], places=2)
+        self.assertAlmostEqual(sum(v["live_pnl"] for v in summary["by_symbol"].values()), summary["live_floating_pnl"], places=2)
+        self.assertAlmostEqual(sum(v["total_pnl"] for v in summary["by_symbol"].values()), summary["total_pnl"], places=2)
+
+        # 3. symbol_stats path + MT5 offline safe fallback
+        state_stats = {
+            "symbol_stats": {
+                "BTC/USD": {"wins": 2, "breakevens": 0, "losses": 1, "total_profit": 15.0},
+                "XAU/USD": {"wins": 0, "breakevens": 1, "losses": 1, "total_profit": -10.0},
+            },
+            "open_batches": {},
+        }
+        class _OfflineMT5:
+            @staticmethod
+            def account_info():
+                raise RuntimeError("MT5 disconnected")
+            @staticmethod
+            def positions_get():
+                raise RuntimeError("MT5 disconnected")
+        off_summary = compute_autonomous_pnl_summary(state=state_stats, magic_number=999, mt5_module=_OfflineMT5())
+        self.assertFalse(off_summary["mt5_connected"])
+        self.assertEqual(off_summary["currency"], "USD")
+        self.assertEqual(off_summary["live_floating_pnl"], 0.0)
+        self.assertEqual(off_summary["net_realized_pnl"], 5.0)
+        self.assertEqual(off_summary["total_pnl"], 5.0)
+        self.assertEqual((off_summary["wins"], off_summary["breakevens"], off_summary["losses"]), (2, 1, 2))
+        self.assertAlmostEqual(off_summary["win_rate_pct"], 40.0, places=1)
+
+        # 4. Verify app.py wires helper + positive Avg Risk + dynamic currency labels
+        app_src = open(os.path.join(ROOT_DIR, "app.py"), encoding="utf-8").read()
+        for tok in (
+            "compute_autonomous_pnl_summary",
+            "format_account_amount",
+            "Overall Outcome",
+            "Net Realized PnL",
+            "Live PnL (Floating)",
+            "Total PnL (Real+Live)",
+        ):
+            self.assertIn(tok, app_src)
+
+    def test_live_execution_guards_dedup_tp1_ratio_sl_floor_and_exec_mode(self):
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock, patch
+        from src.engine.mt5_executor import MT5TradeExecutor
+
+        # 1. Duplicate live MT5 position/order guard blocks 2nd-5th calls on same symbol
+        ex = MT5TradeExecutor.__new__(MT5TradeExecutor)
+        ex.MAGIC_NUMBER = 999888
+        ex._ensure_connection = MagicMock(return_value=True)
+        ex.get_symbol_trade_specs = MagicMock(return_value={
+            "digits": 2, "point": 0.01, "volume_min": 0.01, "volume_step": 0.01,
+            "volume_max": 100.0, "filling_mode": 2, "min_stop_distance_price": 0.10,
+        })
+        fake_mt5 = MagicMock()
+        fake_mt5.ORDER_TYPE_BUY = 0
+        fake_mt5.ORDER_TYPE_SELL = 1
+        fake_mt5.TRADE_ACTION_DEAL = 1
+        fake_mt5.ORDER_FILLING_IOC = 1
+        fake_mt5.ORDER_TIME_GTC = 0
+        fake_mt5.TRADE_RETCODE_DONE = 10009
+        fake_mt5.terminal_info.return_value = SimpleNamespace(trade_allowed=True)
+        fake_mt5.symbol_info_tick.return_value = SimpleNamespace(bid=2650.0, ask=2650.20)
+        # First call: no open positions; subsequent calls: 1 open bot position on XAUUSDm
+        pos_state = {"open": []}
+        fake_mt5.positions_get.side_effect = lambda symbol=None: list(pos_state["open"])
+        fake_mt5.orders_get.return_value = []
+        def _send(req):
+            pos_state["open"].append(SimpleNamespace(ticket=5001, magic=999888, comment=req["comment"]))
+            return SimpleNamespace(retcode=10009, order=5001, price=req["price"], comment="ok")
+        fake_mt5.order_send.side_effect = _send
+
+        with patch.dict(sys.modules, {"MetaTrader5": fake_mt5}):
+            results = [
+                ex.execute_multi_target_trade(
+                    broker_symbol="XAUUSDm", action="SELL",
+                    sl_price=2652.0, tp1_price=2648.9, tp2_price=2647.6, tp3_price=2647.0,
+                    lot_split={"tp1_lots": 0.02, "tp2_lots": 0.0, "tp3_lots": 0.0},
+                    timeframe="5m", strategy_tag="M5VWAP", max_open_per_symbol=1,
+                    min_sl_spread_mult=4.0, preserve_single_tp1=True,
+                )
+                for _ in range(5)
+            ]
+        self.assertEqual(sum(1 for r in results if r.get("success")), 1)
+        self.assertEqual(sum(1 for r in results if r.get("blocked_reason") == "BLOCKED_DUPLICATE_OR_MAX_OPEN"), 4)
+
+        # 2. Razor-thin BTC stop (< 4x spread) rejected cleanly
+        fake_mt5_btc = MagicMock()
+        fake_mt5_btc.ORDER_TYPE_BUY = 0
+        fake_mt5_btc.ORDER_TYPE_SELL = 1
+        fake_mt5_btc.terminal_info.return_value = SimpleNamespace(trade_allowed=True)
+        fake_mt5_btc.symbol_info_tick.return_value = SimpleNamespace(bid=45900.0, ask=45915.0)  # spread = $15
+        fake_mt5_btc.positions_get.return_value = []
+        fake_mt5_btc.orders_get.return_value = []
+        with patch.dict(sys.modules, {"MetaTrader5": fake_mt5_btc}):
+            btc_res = ex.execute_multi_target_trade(
+                broker_symbol="BTCUSDm", action="SELL",
+                sl_price=45944.0, tp1_price=45875.0, tp2_price=45847.0, tp3_price=45834.0,  # SL dist=$44 < 4*15=$60
+                lot_split={"tp1_lots": 0.02, "tp2_lots": 0.0, "tp3_lots": 0.0},
+                timeframe="5m", strategy_tag="M5VWAP", max_open_per_symbol=1,
+                min_sl_spread_mult=4.0,
+            )
+        self.assertFalse(btc_res.get("success"))
+        self.assertEqual(btc_res.get("blocked_reason"), "SL_BELOW_MIN_SPREAD_FLOOR")
+
+        # 3. Verify execution_mode & TP1/SL ratio guard wired across all 3 layers
+        am_src = open(os.path.join(ROOT_DIR, "src", "engine", "autonomous_manager.py"), encoding="utf-8").read()
+        bt_src = open(os.path.join(ROOT_DIR, "src", "engine", "backtest_engine.py"), encoding="utf-8").read()
+        app_src = open(os.path.join(ROOT_DIR, "app.py"), encoding="utf-8").read()
+        self.assertIn("with _TRADE_EXEC_LOCK:", am_src)
+        self.assertIn("executed_candle_keys", am_src)
+        self.assertIn("execution_mode", am_src)
+        self.assertIn("execution_mode", bt_src)
+        self.assertIn("auto_cfg_execution_mode_", app_src)
+        self.assertIn("bt_execution_mode_select_", app_src)
+
 
 if __name__ == "__main__":
     unittest.main()

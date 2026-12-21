@@ -2501,7 +2501,27 @@ class AutonomousTraderEngine:
 
         # Check Institutional Recommended Auto-Pilot Mode
         curr_settings = self.load_settings()
-        active_strats_check = curr_settings.get('active_strategies', [])
+        active_strats_check = list(curr_settings.get('active_strategies', []))
+        _orig_tfs_norm = {str(t).lower().strip() for t in timeframes}
+        _sn_key_live = 'NEWS_POST_T1M_PULLBACK_SNIPER'
+        _inject_news_sniper_live = bool(
+            curr_settings.get('isolated_news_sniper_enabled', False)
+            and normalize_micro_symbol(symbol) == 'BTCUSD'
+        )
+        if _inject_news_sniper_live:
+            if '1m' not in [str(t).lower().strip() for t in ordered_tfs]:
+                ordered_tfs = list(ordered_tfs) + ['1m']
+            if _sn_key_live not in active_strats_check:
+                active_strats_check.append(_sn_key_live)
+            _wl_live = dict(curr_settings.get('strategy_pair_whitelist') or {})
+            if '1m' not in _orig_tfs_norm:
+                for _us in list(active_strats_check):
+                    if _us != _sn_key_live and _us not in _wl_live:
+                        _wl_live[_us] = [[self._canonical_pair_symbol(symbol), _t] for _t in _orig_tfs_norm]
+            _wl_live[_sn_key_live] = [["BTC/USD", "1m"]]
+            curr_settings = dict(curr_settings)
+            curr_settings['active_strategies'] = active_strats_check
+            curr_settings['strategy_pair_whitelist'] = _wl_live
         strat_desc = f"Min Pillars: {min_pillars_required}/5" if ('DEFAULT' in active_strats_check) else f"{len(active_strats_check)} Strats Active"
         logger.info(f"Scanning {symbol} across timeframes: {ordered_tfs} (Rotated Start: {timeframes[start_idx]}, {strat_desc})")
         is_rec_mode = bool(curr_settings.get('recommended_mode', False))
@@ -3258,6 +3278,10 @@ class AutonomousTraderEngine:
         return found_setup
 
     def execute_trade_batch(self, setup_data: Dict[str, Any], risk_pct: float = 1.0, max_dollar_risk: float = 0.0, batch_lot_size: Optional[float] = None) -> bool:
+        with _TRADE_EXEC_LOCK:
+            return self._execute_trade_batch_locked(setup_data, risk_pct=risk_pct, max_dollar_risk=max_dollar_risk, batch_lot_size=batch_lot_size)
+
+    def _execute_trade_batch_locked(self, setup_data: Dict[str, Any], risk_pct: float = 1.0, max_dollar_risk: float = 0.0, batch_lot_size: Optional[float] = None) -> bool:
         try:
             symbol = setup_data['symbol']
             tf = setup_data['timeframe']
@@ -3354,42 +3378,33 @@ class AutonomousTraderEngine:
             raw_action = str(setup_data.get('action') or setup.get('action') or conf.get('action', 'BUY')).upper()
             action = 'BUY' if 'BUY' in raw_action else 'SELL'
 
-            # Load Dynamic Custom Multipliers & Booking Percentages
+            # Load Dynamic Custom Multipliers & Booking Percentages — ALWAYS apply UI settings unconditionally
+            from src.engine.trade_geometry import compute_ui_levels, format_ui_config_log
             sl_atr_mult = float(settings.get('sl_atr_mult', 1.80) or 1.80)
             tp1_atr_mult = float(settings.get('tp1_atr_mult', 0.55) or 0.55)
-            tp2_rr_mult = float(settings.get('tp2_rr_mult', 1.15) or 1.15)
-            tp3_rr_mult = float(settings.get('tp3_rr_mult', 2.20) or 2.20)
+            tp2_rr_mult = float(settings.get('tp2_rr_mult', settings.get('tp2_rr', 1.15)) or 1.15)
+            tp3_rr_mult = float(settings.get('tp3_rr_mult', settings.get('tp3_rr', 2.20)) or 2.20)
             tp1_bk = float(settings['tp1_booking_pct']) if settings.get('tp1_booking_pct') is not None else 65.0
             tp2_bk = float(settings['tp2_booking_pct']) if settings.get('tp2_booking_pct') is not None else 20.0
             tp3_bk = float(settings['tp3_booking_pct']) if settings.get('tp3_booking_pct') is not None else 15.0
-            has_custom_booking = (
-                abs(tp1_bk - 65.0) > 0.1 or
-                abs(tp2_bk - 20.0) > 0.1 or
-                abs(tp3_bk - 15.0) > 0.1
-            )
-            if (not has_custom_booking) and strategy_used in MICRO_SCALP_KEYS and isinstance(setup.get('booking_pcts'), (tuple, list)) and len(setup.get('booking_pcts')) == 3:
-                tp1_bk, tp2_bk, tp3_bk = [float(x) for x in setup['booking_pcts']]
 
-            effective_atr = float(pred.get('market_data', {}).get('atr') or ((abs(entry_price - sl_price) / 1.8) if sl_price > 0 else 0.0))
-            has_custom_geom = (
-                abs(sl_atr_mult - 1.80) > 0.01 or
-                abs(tp1_atr_mult - 0.55) > 0.01 or
-                abs(tp2_rr_mult - 1.15) > 0.01 or
-                abs(tp3_rr_mult - 2.20) > 0.01
-            )
-            if has_custom_geom and effective_atr > 0 and entry_price > 0:
-                c_sl_dist = sl_atr_mult * effective_atr
-                c_tp1_dist = tp1_atr_mult * effective_atr
-                if action == 'BUY':
-                    sl_price = round(entry_price - c_sl_dist, 5)
-                    tp1_price = round(entry_price + c_tp1_dist, 5)
-                    tp2_price = round(entry_price + (tp2_rr_mult * c_sl_dist), 5)
-                    tp3_price = round(entry_price + (tp3_rr_mult * c_sl_dist), 5)
-                else:
-                    sl_price = round(entry_price + c_sl_dist, 5)
-                    tp1_price = round(max(entry_price * 0.001, entry_price - c_tp1_dist), 5)
-                    tp2_price = round(max(entry_price * 0.001, entry_price - (tp2_rr_mult * c_sl_dist)), 5)
-                    tp3_price = round(max(entry_price * 0.001, entry_price - (tp3_rr_mult * c_sl_dist)), 5)
+            effective_atr = float(pred.get('market_data', {}).get('atr') or ((abs(entry_price - sl_price) / max(0.01, sl_atr_mult)) if sl_price > 0 else 0.0))
+            if effective_atr > 0 and entry_price > 0:
+                _ui_lvls = compute_ui_levels(
+                    action=action,
+                    entry_price=entry_price,
+                    atr=effective_atr,
+                    sl_atr_mult=sl_atr_mult,
+                    tp1_atr_mult=tp1_atr_mult,
+                    tp2_rr=tp2_rr_mult,
+                    tp3_rr=tp3_rr_mult,
+                    digits=5,
+                )
+                sl_price = _ui_lvls['sl']
+                tp1_price = _ui_lvls['tp1']
+                tp2_price = _ui_lvls['tp2']
+                tp3_price = _ui_lvls['tp3']
+            logger.info(format_ui_config_log(settings))
 
             # ── SMART SOLUTION: ONLY BREATHING-ROOM BREAKEVEN (0.25 ATR CUSHION) ──
             # Validated across 167 real MT5 trades: 0.25 ATR breathing cushion preserves 79.5% win rate,
@@ -3443,7 +3458,7 @@ class AutonomousTraderEngine:
                 logger.warning(f"BLOCKED EXECUTION: Broker symbol '{broker_sym}' is a 24/7 instrument but user selected '{symbol}'. Aborting cross-instrument contamination.")
                 return False
 
-            # HARD GUARD 4: Strict 1 Active Batch Per Symbol Limit & Capital Guard
+            # HARD GUARD 4: Strict 1 Active Batch Per Symbol Limit & Candle Deduplication Ledger
             curr_st = self.load_state()
             curr_open_batches = curr_st.get('open_batches', {})
             active_on_sym = [
@@ -3452,7 +3467,20 @@ class AutonomousTraderEngine:
                 or self.normalize_symbol(b.get('broker_sym', '')).replace('/', '').upper() == norm_symbol
             ]
             if active_on_sym:
-                logger.warning(f"BLOCKED EXECUTION: Symbol '{symbol}' already has active batch running (Tickets: {[b.get('tickets') for b in active_on_sym]}). Multi-batch stacking blocked.")
+                logger.warning(f"BLOCKED_DUPLICATE_OR_MAX_OPEN: Symbol '{symbol}' already has active batch running (Tickets: {[b.get('tickets') for b in active_on_sym]}). Multi-batch stacking blocked.")
+                return False
+
+            # Candle-level deduplication (persisted in state to survive reruns/restarts)
+            _candle_ts_key = str(
+                setup_data.get('candle_ts')
+                or setup.get('candle_ts')
+                or pred.get('market_data', {}).get('timestamp')
+                or ''
+            ).strip()
+            _dedup_key = f"{norm_symbol}|{tf}|{strategy_used}|{_candle_ts_key}" if _candle_ts_key else ""
+            _recent_dedup = list(curr_st.get('executed_candle_keys') or [])
+            if _dedup_key and _dedup_key in _recent_dedup:
+                logger.warning(f"BLOCKED_DUPLICATE_OR_MAX_OPEN: Signal '{_dedup_key}' already executed. Skipping duplicate fire.")
                 return False
 
             # 2. Get live account balance from MT5
@@ -3558,12 +3586,18 @@ class AutonomousTraderEngine:
                 return False
 
             _tf_mins_live = {'1m': 1, '3m': 3, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '4h': 240, '1d': 1440}.get(str(tf).lower().strip(), 5)
-            _live_entry_type = str(setup.get('entry_type', 'MARKET')).upper().strip()
+            _exec_mode_cfg = str(settings.get('execution_mode', 'NATIVE') or 'NATIVE').upper().strip()
+            _live_entry_type = 'MARKET' if _exec_mode_cfg == 'MARKET' else str(setup.get('entry_type', 'MARKET')).upper().strip()
             _live_stop_price = float(setup.get('stop_price', 0.0) or 0.0) if _live_entry_type == 'STOP_LIMIT' else None
             _live_limit_price = float(setup.get('limit_price', 0.0) or 0.0) if _live_entry_type in ('LIMIT', 'STOP_LIMIT') else None
             _live_exp_bars = int(setup.get('limit_expiry_bars', 0) or 0)
             _live_exp_mins = (_live_exp_bars * _tf_mins_live) if (_live_entry_type in ('LIMIT', 'STOP_LIMIT') and _live_exp_bars > 0) else None
-            logger.info(f"EXECUTING AUTONOMOUS TRADE ({strategy_name}): {action} {symbol} ({tf}) [{_live_entry_type}] on {broker_sym} | Total Lots: {total_lots} {lot_split}")
+            _tp1_r_log = (abs(tp1_price - entry_price) / abs(entry_price - sl_price)) if abs(entry_price - sl_price) > 0 else 0.0
+            logger.info(
+                f"EXECUTING AUTONOMOUS TRADE ({strategy_name}): {action} {symbol} ({tf}) [{_live_entry_type}] on {broker_sym} "
+                f"| entry={entry_price} sl={sl_price} tp1={tp1_price} tp2={tp2_price} tp1_R={_tp1_r_log:.2f}R "
+                f"| Total Lots: {total_lots} {lot_split}"
+            )
             exec_res = self.executor.execute_multi_target_trade(
                 broker_symbol=broker_sym,
                 action=action,
@@ -3578,6 +3612,9 @@ class AutonomousTraderEngine:
                 limit_price=_live_limit_price,
                 limit_expiry_minutes=_live_exp_mins,
                 stop_price=_live_stop_price,
+                max_open_per_symbol=int(settings.get('max_open_per_symbol', 1) or 1),
+                min_sl_spread_mult=4.0,
+                preserve_single_tp1=True,
             )
 
             if exec_res.get('success'):
@@ -3587,6 +3624,11 @@ class AutonomousTraderEngine:
                 logger.info(f"Executed Batch #{batch_id}: Tickets: {ticket_ids}")
 
                 state = self.load_state()
+                if _dedup_key:
+                    _dd = list(state.get('executed_candle_keys') or [])
+                    if _dedup_key not in _dd:
+                        _dd.append(_dedup_key)
+                    state['executed_candle_keys'] = _dd[-200:]
                 state['total_trades_taken'] = state.get('total_trades_taken', 0) + 1
                 
                 by_sym = state.get('trades_by_symbol', {})
@@ -4001,6 +4043,171 @@ class AutonomousTraderEngine:
     def is_running(self) -> bool:
         return self.is_scan_active()
 
+
+
+def format_account_amount(amount: float, currency: str = "USD", signed: bool = False) -> str:
+    """Format monetary values cleanly in account currency (e.g. USC vs USD)."""
+    val = float(amount or 0.0)
+    ccy = str(currency or "USD").upper().strip()
+    if ccy == "USC":
+        return f"{val:+,.2f} USC" if signed else f"{abs(val):,.2f} USC"
+    if ccy in ("USD", "USDT", "USDC", ""):
+        if signed:
+            sign = "+" if val >= 0 else "-"
+            return f"{sign}${abs(val):,.2f}"
+        return f"${abs(val):,.2f}"
+    return f"{val:+,.2f} {ccy}" if signed else f"{abs(val):,.2f} {ccy}"
+
+
+def compute_autonomous_pnl_summary(
+    state: Optional[Dict[str, Any]],
+    active_symbols: Optional[List[str]] = None,
+    magic_number: Optional[int] = None,
+    mt5_module: Any = None,
+    eps: float = 0.05,
+) -> Dict[str, Any]:
+    """Strictly read-only telemetry summary for Autonomous UI:
+      - Closed W / BE / L outcome & WR %
+      - Net Realized PnL (zero double-counting on partial TP closes)
+      - Live (Floating) PnL from bot-managed MT5 positions only (profit + swap)
+      - Combined Total PnL = Net Realized + Live Floating
+      - Account currency detection (USC on Cent vs USD on Standard/Raw)
+    """
+    st_dict = state or {}
+    sym_stats = st_dict.get("symbol_stats") or {}
+    open_batches = st_dict.get("open_batches") or {}
+    closed_batches = st_dict.get("closed_batches") or []
+
+    # 1. Collect bot-managed ticket IDs and active/pending batch counts
+    tracked_tickets = set()
+    active_count = 0
+    pending_count = 0
+    for b in open_batches.values():
+        if not isinstance(b, dict):
+            continue
+        b_status = str(b.get("status", "OPEN")).upper()
+        if "PENDING" in b_status:
+            pending_count += 1
+        else:
+            active_count += 1
+        for tk in (b.get("tickets") or []):
+            try:
+                tracked_tickets.add(int(tk))
+            except Exception:
+                pass
+        if b.get("ticket") is not None:
+            try:
+                tracked_tickets.add(int(b["ticket"]))
+            except Exception:
+                pass
+
+    # 2. Compute closed W-BE-L and Net Realized PnL (reconciled with symbol_stats or closed_batches)
+    def _norm_key(raw_s: str) -> str:
+        s = str(raw_s or "").upper().replace("/", "").replace("_", "").replace("-", "").strip()
+        if len(s) >= 7 and s.endswith(("M", "C")):
+            s = s[:-1]
+        return s
+
+    by_symbol: Dict[str, Dict[str, Any]] = {}
+    if sym_stats:
+        for raw_k, v in sym_stats.items():
+            if not isinstance(v, dict):
+                continue
+            nk = _norm_key(raw_k)
+            slot = by_symbol.setdefault(nk, {"wins": 0, "breakevens": 0, "losses": 0, "realized_pnl": 0.0, "live_pnl": 0.0, "open_pos": 0})
+            slot["wins"] += int(v.get("wins", 0) or 0)
+            slot["breakevens"] += int(v.get("breakevens", 0) or 0)
+            slot["losses"] += int(v.get("losses", 0) or 0)
+            slot["realized_pnl"] += float(v.get("total_profit", 0.0) or 0.0)
+    elif closed_batches:
+        seen_bids = set()
+        for b in closed_batches:
+            if not isinstance(b, dict):
+                continue
+            bid = b.get("batch_id")
+            if bid is not None:
+                if bid in seen_bids:
+                    continue
+                seen_bids.add(bid)
+            nk = _norm_key(b.get("symbol") or b.get("broker_sym") or "")
+            p = float(b.get("profit", b.get("pnl", 0.0)) or 0.0)
+            slot = by_symbol.setdefault(nk, {"wins": 0, "breakevens": 0, "losses": 0, "realized_pnl": 0.0, "live_pnl": 0.0, "open_pos": 0})
+            if p > eps:
+                slot["wins"] += 1
+            elif p < -eps:
+                slot["losses"] += 1
+            else:
+                slot["breakevens"] += 1
+            slot["realized_pnl"] += p
+
+    # 3. Read-only MT5 live floating PnL + account currency
+    currency = "USD"
+    mt5_connected = False
+    open_positions_count = 0
+    open_symbols_list: List[str] = []
+    live_total = 0.0
+    try:
+        mt5_mod = mt5_module
+        if mt5_mod is None:
+            import MetaTrader5 as mt5_mod  # type: ignore
+        acct = mt5_mod.account_info() if hasattr(mt5_mod, "account_info") else None
+        if acct is not None:
+            mt5_connected = True
+            ccy_raw = getattr(acct, "currency", None)
+            if ccy_raw:
+                currency = str(ccy_raw).upper().strip()
+        positions = mt5_mod.positions_get() if hasattr(mt5_mod, "positions_get") else None
+        if positions is not None:
+            mt5_connected = True
+            for pos in positions:
+                p_ticket = int(getattr(pos, "ticket", -1) or -1)
+                p_magic = getattr(pos, "magic", None)
+                is_bot = (p_ticket in tracked_tickets) or (magic_number is not None and p_magic == magic_number)
+                if not is_bot:
+                    continue
+                p_pnl = float(getattr(pos, "profit", 0.0) or 0.0) + float(getattr(pos, "swap", 0.0) or 0.0)
+                p_sym = str(getattr(pos, "symbol", "") or "")
+                nk = _norm_key(p_sym)
+                slot = by_symbol.setdefault(nk, {"wins": 0, "breakevens": 0, "losses": 0, "realized_pnl": 0.0, "live_pnl": 0.0, "open_pos": 0})
+                slot["live_pnl"] += p_pnl
+                slot["open_pos"] += 1
+                live_total += p_pnl
+                open_positions_count += 1
+                if p_sym and p_sym not in open_symbols_list:
+                    open_symbols_list.append(p_sym)
+    except Exception:
+        pass
+
+    tot_w = sum(v["wins"] for v in by_symbol.values())
+    tot_be = sum(v["breakevens"] for v in by_symbol.values())
+    tot_l = sum(v["losses"] for v in by_symbol.values())
+    closed_count = tot_w + tot_be + tot_l
+    net_realized = sum(v["realized_pnl"] for v in by_symbol.values())
+    total_pnl = net_realized + live_total
+    wr_pct = (tot_w / closed_count * 100.0) if closed_count > 0 else 0.0
+
+    for nk, slot in by_symbol.items():
+        slot["realized_pnl"] = round(slot["realized_pnl"], 2)
+        slot["live_pnl"] = round(slot["live_pnl"], 2)
+        slot["total_pnl"] = round(slot["realized_pnl"] + slot["live_pnl"], 2)
+
+    return {
+        "currency": currency,
+        "mt5_connected": mt5_connected,
+        "wins": tot_w,
+        "breakevens": tot_be,
+        "losses": tot_l,
+        "closed_count": closed_count,
+        "active_count": active_count,
+        "pending_count": pending_count,
+        "win_rate_pct": round(wr_pct, 1),
+        "net_realized_pnl": round(net_realized, 2),
+        "live_floating_pnl": round(live_total, 2),
+        "total_pnl": round(total_pnl, 2),
+        "open_positions_count": open_positions_count,
+        "open_symbols": open_symbols_list,
+        "by_symbol": by_symbol,
+    }
 
 
 _ENGINE_INSTANCE: Optional[AutonomousTraderEngine] = None

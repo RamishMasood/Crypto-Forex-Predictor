@@ -1243,6 +1243,18 @@ ightarrow$ 30-day rolling step).
   - **`1,939T (2.5/d) | 70.7% WR | PF 1.21 | +$12,471.39 | DD 13.06% | GW 91/150 | GM 28/36 | WorstM -$537.04`** (`Y1 +$1,087.20 / 1.16` | `Y2 +$3,905.44 / 1.16` | `Y3 +$7,478.75 / 1.27`).
 - **Verification:** `AST_OK` on all modified files; full 6-module test suite **`81/81` passing** (`0` failures, `0` errors). `.autonomous_trader_settings.json` and `.backtest_engine_settings.json` left untouched (read-only audit) pending user approval.
 
+---
+
+### **2026-12-20 (One-Click Editable Verified Standard Cent Presets in Autonomous & Backtesting UI)**
+- Added single-source-of-truth `VERIFIED_CENT_PRESETS` & `apply_verified_cent_preset()` in `src/config/preset_loader.py`:
+  - **`🛡️ Preset 1: Cent Safest Core (BTC+XAU 5m VWAP + News)`** (`cent_option1_safest`): `BTC/USD + XAU/USD (5m)`, `M5_VWAP_PULLBACK_M1_LIMIT`, `isolated_news_sniper_enabled=True`, `London + NY`, `SL=1.00 / TP1=0.55 / TP2=1.20 / TP3=1.50 (65/20/15)`, `max_dollar_risk=50.0 USC`, `TOM_HOUGAARD` OFF.
+  - **`⚡ Preset 2: Cent High-Freq (Portfolio A: + XAU 5m Micro)`** (`cent_option2_highfreq`): Same settings + `NEXT_CANDLE_MICRO_3M5M` strictly whitelisted to `[["XAU/USD", "5m"]]`.
+- Wired two side-by-side `on_click` preset buttons in **both** the Autonomous Trader tab and Backtesting tab of `app.py` (nonce-based remount, never flips Autonomous `enabled` ON, fully editable afterward with automatic `strategy_pair_whitelist` relaxation when user edits pairs/TFs/strategies).
+- Verified via `test_verified_cent_presets_and_editable_behavior` + full 6-module regression suite (**`82/82` passing**).
+- **2026-12-20 Update:** Switched `isolated_news_sniper_enabled` to `False` by default in both Verified Cent presets and disk configs after `NEWS_POST_T1M_PULLBACK_SNIPER` lost `-$1,029.95` (`34T, 50.0% WR, PF 0.62`) in the 19-month production `S2_STD_FRICTION` smoke proof (`M5_VWAP_PULLBACK_M1_LIMIT` earned `+$5,371.45`). Toggle & isolated `BTC/USD 1m` auto-injection remain fully wired for manual opt-in.
+
+
+
 
 
 

@@ -1,0 +1,629 @@
+{
+  "total_trades_taken": 0,
+  "trades_by_symbol": {},
+  "symbol_stats": {},
+  "open_batches": {},
+  "closed_batches": [],
+  "wins": 0,
+  "losses": 0,
+  "breakevens": 0,
+  "last_scan_time": "2026-12-21T18:54:50.658752+00:00",
+  "last_scanned_symbol": null,
+  "engine_status": "RUNNING",
+  "cycle_count": 114,
+  "current_scan": {
+    "cycle": 114,
+    "symbol": "XAU/USD",
+    "timeframe": "5m",
+    "time": "18:54:54 UTC"
+  },
+  "scan_activity_log": [
+    {
+      "timestamp": "18:55:00 UTC",
+      "cycle": 114,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: Choppiness > 61."
+    },
+    {
+      "timestamp": "18:54:57 UTC",
+      "cycle": 114,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:54:24 UTC",
+      "cycle": 113,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: Choppiness > 61."
+    },
+    {
+      "timestamp": "18:54:19 UTC",
+      "cycle": 113,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:53:53 UTC",
+      "cycle": 112,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: Choppiness > 61."
+    },
+    {
+      "timestamp": "18:53:48 UTC",
+      "cycle": 112,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:53:20 UTC",
+      "cycle": 111,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: Choppiness > 61."
+    },
+    {
+      "timestamp": "18:53:16 UTC",
+      "cycle": 111,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:52:48 UTC",
+      "cycle": 110,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: Choppiness > 61."
+    },
+    {
+      "timestamp": "18:52:44 UTC",
+      "cycle": 110,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:52:19 UTC",
+      "cycle": 109,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: Choppiness > 61."
+    },
+    {
+      "timestamp": "18:52:14 UTC",
+      "cycle": 109,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:51:46 UTC",
+      "cycle": 108,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: Choppiness > 61."
+    },
+    {
+      "timestamp": "18:51:42 UTC",
+      "cycle": 108,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:51:15 UTC",
+      "cycle": 107,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: Choppiness > 61."
+    },
+    {
+      "timestamp": "18:51:10 UTC",
+      "cycle": 107,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:50:46 UTC",
+      "cycle": 106,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: Choppiness > 61."
+    },
+    {
+      "timestamp": "18:50:41 UTC",
+      "cycle": 106,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:50:13 UTC",
+      "cycle": 105,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: Choppiness > 61."
+    },
+    {
+      "timestamp": "18:50:08 UTC",
+      "cycle": 105,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:49:45 UTC",
+      "cycle": 104,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:49:40 UTC",
+      "cycle": 104,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:49:14 UTC",
+      "cycle": 103,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:49:10 UTC",
+      "cycle": 103,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:48:45 UTC",
+      "cycle": 102,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:48:40 UTC",
+      "cycle": 102,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:48:13 UTC",
+      "cycle": 101,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "SELL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:48:09 UTC",
+      "cycle": 101,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:47:39 UTC",
+      "cycle": 100,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "SELL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:47:36 UTC",
+      "cycle": 100,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:47:10 UTC",
+      "cycle": 99,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "SELL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:47:06 UTC",
+      "cycle": 99,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:46:38 UTC",
+      "cycle": 98,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "SELL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:46:33 UTC",
+      "cycle": 98,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:46:05 UTC",
+      "cycle": 97,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "SELL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:46:01 UTC",
+      "cycle": 97,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:45:34 UTC",
+      "cycle": 96,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:45:30 UTC",
+      "cycle": 96,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:45:01 UTC",
+      "cycle": 95,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:44:56 UTC",
+      "cycle": 95,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:44:31 UTC",
+      "cycle": 94,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:44:26 UTC",
+      "cycle": 94,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:43:57 UTC",
+      "cycle": 93,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:43:52 UTC",
+      "cycle": 93,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:43:26 UTC",
+      "cycle": 92,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:43:21 UTC",
+      "cycle": 92,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:42:55 UTC",
+      "cycle": 91,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:42:50 UTC",
+      "cycle": 91,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:42:20 UTC",
+      "cycle": 90,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:42:16 UTC",
+      "cycle": 90,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: BB Squeeze await"
+    },
+    {
+      "timestamp": "18:41:46 UTC",
+      "cycle": 89,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:41:42 UTC",
+      "cycle": 89,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: BB Squeeze await"
+    },
+    {
+      "timestamp": "18:41:14 UTC",
+      "cycle": 88,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:41:10 UTC",
+      "cycle": 88,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: BB Squeeze await"
+    },
+    {
+      "timestamp": "18:40:43 UTC",
+      "cycle": 87,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:40:38 UTC",
+      "cycle": 87,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: BB Squeeze await"
+    },
+    {
+      "timestamp": "18:40:14 UTC",
+      "cycle": 86,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "STRONG SELL",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:40:10 UTC",
+      "cycle": 86,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL",
+      "pillars": "-",
+      "status": "SKIPPED (Chop Gate)",
+      "details": "CHOP: CHOP CONSOLIDATION DETECTED: BB Squeeze await"
+    },
+    {
+      "timestamp": "18:39:44 UTC",
+      "cycle": 85,
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    },
+    {
+      "timestamp": "18:39:40 UTC",
+      "cycle": 85,
+      "symbol": "XAU/USD",
+      "timeframe": "5m",
+      "action": "NEUTRAL (FILTERED)",
+      "pillars": "-",
+      "status": "No Trade (Waiting Setup)",
+      "details": "Active: [M5_VWAP_PULLBACK_M1_LIMIT] | Monitoring price action for valid trigger"
+    }
+  ],
+  "next_scan_time": "00:09 remaining",
+  "reset_at": null,
+  "strategy_daily_sl_lockout": {},
+  "tf_rotation_indices": {
+    "XAU/USD": 0,
+    "BTC/USD": 0
+  }
+}

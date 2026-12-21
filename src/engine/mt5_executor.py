@@ -421,7 +421,10 @@ class MT5TradeExecutor:
         entry_type: str = 'MARKET',
         limit_price: Optional[float] = None,
         limit_expiry_minutes: Optional[int] = None,
-        stop_price: Optional[float] = None
+        stop_price: Optional[float] = None,
+        max_open_per_symbol: Optional[int] = None,
+        min_sl_spread_mult: float = 0.0,
+        preserve_single_tp1: bool = False,
     ) -> Dict[str, Any]:
         """
         Executes multi-target orders on Exness MT5:
@@ -453,8 +456,48 @@ class MT5TradeExecutor:
             if tick is None:
                 return {'success': False, 'error': f'Cannot get live tick for {broker_symbol}'}
 
+            # ── Live MT5 Open Position / Pending Order Duplicate Guard ──────────
+            target_magic = custom_magic if custom_magic is not None else self.MAGIC_NUMBER
+            if max_open_per_symbol is not None and int(max_open_per_symbol) > 0:
+                try:
+                    live_pos = mt5.positions_get(symbol=broker_symbol) or []
+                    live_ord = mt5.orders_get(symbol=broker_symbol) or []
+                    bot_pos_batches = set()
+                    for _p in live_pos:
+                        if int(getattr(_p, 'magic', -1) or -1) == int(target_magic):
+                            _c = str(getattr(_p, 'comment', '') or '')
+                            _parts = _c.split('_')
+                            _bid = _parts[1] if len(_parts) >= 2 and _parts[0] in ('QS', 'AX', 'APEX') else str(getattr(_p, 'ticket', ''))
+                            bot_pos_batches.add(_bid)
+                    for _o in live_ord:
+                        if int(getattr(_o, 'magic', -1) or -1) == int(target_magic):
+                            _c = str(getattr(_o, 'comment', '') or '')
+                            _parts = _c.split('_')
+                            _bid = _parts[1] if len(_parts) >= 2 and _parts[0] in ('QS', 'AX', 'APEX') else str(getattr(_o, 'ticket', ''))
+                            bot_pos_batches.add(_bid)
+                    if len(bot_pos_batches) >= int(max_open_per_symbol):
+                        return {
+                            'success': False,
+                            'blocked_reason': 'BLOCKED_DUPLICATE_OR_MAX_OPEN',
+                            'error': f'BLOCKED_DUPLICATE_OR_MAX_OPEN: {broker_symbol} already has {len(bot_pos_batches)} active/pending bot batch(es) ({sorted(bot_pos_batches)}).'
+                        }
+                except Exception:
+                    pass
+
             # Get current market price for validation
             current_market_price = tick.ask if is_buy else tick.bid
+
+            # ── Minimum SL Floor (prevents razor-thin SL slippage blowups) ───────
+            sl_raw_check = abs(float(current_market_price) - float(sl_price))
+            live_spread_est = max(0.0, float(getattr(tick, 'ask', 0.0) or 0.0) - float(getattr(tick, 'bid', 0.0) or 0.0))
+            if min_sl_spread_mult > 0 and live_spread_est > 0:
+                min_floor = float(min_sl_spread_mult) * live_spread_est
+                if sl_raw_check < min_floor:
+                    return {
+                        'success': False,
+                        'blocked_reason': 'SL_BELOW_MIN_SPREAD_FLOOR',
+                        'error': f'SL_BELOW_MIN_SPREAD_FLOOR: SL dist {sl_raw_check:.5f} < {min_sl_spread_mult:.1f}x spread ({min_floor:.5f}) on {broker_symbol}.'
+                    }
 
             # ── Minimum Stop Distance Guard ─────────────────────────────────────
             # Prevents "Invalid stops (Code: 10016)": SL/TP must be at least
@@ -492,9 +535,11 @@ class MT5TradeExecutor:
                 return {'success': False, 'error': f'Invalid stops after adjustment: SELL but SL={sl}<={current_market_price} or TP1={tp1}>={current_market_price}'}
 
             import logging as _log
+            _eff_sl_d = abs(current_market_price - sl)
+            _eff_tp1_r = (abs(tp1 - current_market_price) / _eff_sl_d) if _eff_sl_d > 0 else 0.0
             _log.getLogger("MT5Executor").info(
                 f"[StopGuard] {broker_symbol} {action} | Market={current_market_price} | min_dist={min_dist_safe} | "
-                f"SL: {sl_raw}->{sl} | TP1: {tp1_raw}->{tp1} | TP2: {tp2_raw}->{tp2} | TP3: {tp3_raw}->{tp3}"
+                f"SL: {sl_raw}->{sl} | TP1: {tp1_raw}->{tp1} ({_eff_tp1_r:.2f}R) | TP2: {tp2_raw}->{tp2} | TP3: {tp3_raw}->{tp3}"
             )
 
             filling_mode = specs.get('filling_mode', 3)
@@ -503,11 +548,11 @@ class MT5TradeExecutor:
             batch_id = int(time.time()) % 1000000  # Unique 6-digit trade batch ID
 
             # If only a single order is placed (e.g. broker minimum lot constraint where volume cannot be split),
-            # its target must be the 1:1.15+ R:R target (tp2) rather than a microscopic scalp, ensuring positive expectancy!
+            # preserve TP1 when explicitly requested (e.g. custom 0.55R scalp geometry), otherwise use TP2.
             single_order_mode = (lot_split.get('tp2_lots', 0.0) <= 0 and lot_split.get('tp3_lots', 0.0) <= 0)
             if single_order_mode:
                 orders_to_place = [
-                    ('TP1', lot_split.get('tp1_lots', 0.0), tp2),
+                    ('TP1', lot_split.get('tp1_lots', 0.0), tp1 if preserve_single_tp1 else tp2),
                 ]
             else:
                 orders_to_place = [

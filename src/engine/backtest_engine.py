@@ -913,9 +913,12 @@ class MT5BacktestEngine:
         cfg = settings or self.load_settings()
         self.settings = cfg
 
-        symbols = cfg.get('selected_symbols', ["BTC/USD", "EUR/USD", "XAU/USD"])
-        timeframes = cfg.get('timeframes', ["15m", "1h"])
-        strategies = cfg.get('active_strategies', ALL_PLAYBOOK_STRATEGIES)
+        symbols = list(cfg.get('selected_symbols', ["BTC/USD", "EUR/USD", "XAU/USD"]))
+        timeframes = list(cfg.get('timeframes', ["15m", "1h"]))
+        strategies = list(cfg.get('active_strategies', ALL_PLAYBOOK_STRATEGIES))
+        orig_symbols_for_wl = list(symbols)
+        orig_tfs_for_wl = [str(t).lower().strip() for t in timeframes]
+        isolated_news_sniper_enabled = bool(cfg.get('isolated_news_sniper_enabled', False))
         date_from_str = cfg.get('date_from')
         date_to_str = cfg.get('date_to')
         initial_balance = float(cfg.get('initial_balance', 10000.0))
@@ -948,6 +951,27 @@ class MT5BacktestEngine:
                     _norm_set.add((_wsym, _wtf))
                     _norm_set.add((_wsym.upper().replace('/', ''), _wtf))
             strategy_pair_whitelist[str(_wsk)] = _norm_set
+        if isolated_news_sniper_enabled:
+            _sn_key = "NEWS_POST_T1M_PULLBACK_SNIPER"
+            _need_btc = not any(str(s).upper().replace('/', '') == 'BTCUSD' for s in symbols)
+            _need_1m = '1m' not in orig_tfs_for_wl
+            if _need_btc or _need_1m:
+                # Prevent user's regular strategies from leaking onto the injected BTC/USD 1m sniper feed
+                for _us in list(strategies):
+                    if _us != _sn_key and _us not in strategy_pair_whitelist:
+                        _u_set = set()
+                        for _osym in orig_symbols_for_wl:
+                            for _otf in orig_tfs_for_wl:
+                                _u_set.add((str(_osym).strip(), _otf))
+                                _u_set.add((str(_osym).upper().replace('/', ''), _otf))
+                        strategy_pair_whitelist[_us] = _u_set
+            if _need_btc:
+                symbols.append("BTC/USD")
+            if _need_1m:
+                timeframes.append("1m")
+            if _sn_key not in strategies:
+                strategies.append(_sn_key)
+            strategy_pair_whitelist[_sn_key] = {("BTC/USD", "1m"), ("BTCUSD", "1m")}
         symbol_strategy_overrides = cfg.get('symbol_strategy_overrides') or {}
         risk_pct_by_strategy = cfg.get('risk_pct_by_strategy') or {}
         dynamic_risk_pct = float(cfg.get('dynamic_risk_pct', 0.0) or 0.0)
@@ -962,7 +986,7 @@ class MT5BacktestEngine:
         regime_filter_enabled = bool(cfg.get('regime_filter_enabled', True))
         if smart_solution_enabled:
             breakeven_mode = 'smart_breathing_be'
-        econ_manager = EconomicCalendarManager() if news_filter_enabled else None
+        econ_manager = EconomicCalendarManager() if (news_filter_enabled or isolated_news_sniper_enabled) else None
 
         # Parse date range
         now_dt = datetime.now(timezone.utc)
@@ -2267,7 +2291,7 @@ class MT5BacktestEngine:
 
                         cand_rng = cur_high - cur_low
                         slippage_dist = self.compute_slippage_distance(sym, slippage_pips, candle_range=cand_rng, atr=cur_atr)
-                        setup_entry_type = str(setup.get('entry_type', 'MARKET')).upper().strip()
+                        setup_entry_type = 'MARKET' if str(settings.get('execution_mode', 'NATIVE') or 'NATIVE').upper().strip() == 'MARKET' else str(setup.get('entry_type', 'MARKET')).upper().strip()
                         setup_stop_price = float(setup.get('stop_price', 0.0) or 0.0)
                         setup_limit_price = float(setup.get('limit_price', 0.0) or 0.0)
                         is_limit_order = (setup_entry_type == 'LIMIT' and setup_limit_price > 0)
@@ -2326,13 +2350,20 @@ class MT5BacktestEngine:
                             elif c_strat_key in MOMENTUM_1M_SNIPER_KEYS and setup.get('session_cap_id'):
                                 sk_cap = (c_strat_key, sym, setup.get('session_cap_id'))
                                 mom_1m_session_counts[sk_cap] = mom_1m_session_counts.get(sk_cap, 0) + 1
-                            if not has_custom_booking:
+                            # Strict UI authority: if UI/cfg explicitly supplies booking_pcts, ALWAYS honor them unconditionally.
+                            if ('tp1_booking_pct' not in cfg) and ('tp2_booking_pct' not in cfg) and ('tp3_booking_pct' not in cfg):
                                 if isinstance(setup.get('booking_pcts'), (tuple, list)) and len(setup.get('booking_pcts')) == 3:
                                     booking_pcts = tuple(float(x) for x in setup['booking_pcts'])
-                                else:
-                                    booking_pcts = (65.0, 35.0, 0.0)
 
-                        if c_strat_key == 'DEFAULT' or setup_sl <= 0 or has_custom_geom:
+                        if c_strat_key == 'NEWS_POST_T1M_PULLBACK_SNIPER' and setup_sl > 0:
+                            # Isolated Post-News Sniper always preserves its verified 1.0R TP / 100% booking
+                            c_sl = setup_sl
+                            sl_dist = abs(c_entry - c_sl) or cur_atr
+                            c_tp1 = setup_tp1 if setup_tp1 > 0 else ((c_entry + sl_dist) if c_act == 'BUY' else (c_entry - sl_dist))
+                            c_tp2 = c_tp1
+                            c_tp3 = c_tp1
+                            booking_pcts = (100.0, 0.0, 0.0)
+                        elif c_strat_key == 'DEFAULT' or setup_sl <= 0 or has_custom_geom:
                             # Institutional Golden SL Geometry with customizable multiplier support (applies to ALL strategies incl. MICRO_SCALP_KEYS)
                             eff_atr_geom = cur_atr if cur_atr > 0 else (abs(c_entry - setup_sl) / 1.80 if setup_sl > 0 else 0.0)
                             sl_dist = bt_sl_mult * eff_atr_geom

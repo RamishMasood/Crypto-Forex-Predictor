@@ -6,6 +6,115 @@ from typing import Any, Dict, Optional
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFAULT_PRESETS_PATH = os.path.join(ROOT_DIR, "config", "default_engine_presets.json")
 
+_VERIFIED_VWAP_V2_OVERRIDE: Dict[str, Any] = {
+    "min_adx_15m": 22.0,
+    "vol_regime_mult": 1.0,
+    "wick_min_ratio": 0.45,
+    "limit_retrace": 0.6,
+    "tp1_rr_mult": 0.65,
+    "tp1_pct": 85.0,
+}
+
+VERIFIED_CENT_PRESETS: Dict[str, Dict[str, Any]] = {
+    "cent_option1_safest": {
+        "label": "🛡️ Preset 1: Cent Safest Core (BTC+XAU 5m VWAP)",
+        "description": "3Y S2_STD Verified: VWAP_XAU_5m (74.6% WR, PF 1.46) + VWAP_BTC_5m (71.7% WR, PF 1.21) with 30-min News Guard ON (Post-News Sniper OFF by default)",
+        "selected_symbols": ["BTC/USD", "XAU/USD"],
+        "timeframes": ["5m"],
+        "active_strategies": ["M5_VWAP_PULLBACK_M1_LIMIT"],
+        "isolated_news_sniper_enabled": False,
+        "strategy_pair_whitelist": {
+            "M5_VWAP_PULLBACK_M1_LIMIT": [["BTC/USD", "5m"], ["XAU/USD", "5m"]],
+        },
+        "symbol_strategy_overrides": {
+            "BTC/USD::M5_VWAP_PULLBACK_M1_LIMIT": dict(_VERIFIED_VWAP_V2_OVERRIDE),
+            "XAU/USD::M5_VWAP_PULLBACK_M1_LIMIT": dict(_VERIFIED_VWAP_V2_OVERRIDE),
+        },
+        "active_sessions": ["London Session", "New York Session"],
+        "sl_atr_mult": 1.00,
+        "tp1_atr_mult": 0.55,
+        "tp2_rr_mult": 1.20,
+        "tp3_rr_mult": 1.50,
+        "tp1_booking_pct": 65.0,
+        "tp2_booking_pct": 20.0,
+        "tp3_booking_pct": 15.0,
+        "use_dynamic_risk_sizing": False,
+        "max_dollar_risk": 50.0,
+        "max_daily_loss_pct": 3.0,
+        "max_consecutive_sl_per_strategy_day": 3,
+        "news_filter_enabled": True,
+        "worst_case_sl_first": True,
+        "breakeven_mode": "tight",
+        "tom_allow_all_assets": False,
+    },
+    "cent_option2_highfreq": {
+        "label": "⚡ Preset 2: Cent High-Freq (Portfolio A: + XAU 5m Micro)",
+        "description": "3Y S2_STD Portfolio A (1,939T, 70.7% WR, PF 1.21, +$12,471, DD 13.1%): Preset 1 + NEXT_CANDLE_MICRO_3M5M (XAU/USD 5m ONLY)",
+        "selected_symbols": ["BTC/USD", "XAU/USD"],
+        "timeframes": ["5m"],
+        "active_strategies": ["M5_VWAP_PULLBACK_M1_LIMIT", "NEXT_CANDLE_MICRO_3M5M"],
+        "isolated_news_sniper_enabled": False,
+        "strategy_pair_whitelist": {
+            "M5_VWAP_PULLBACK_M1_LIMIT": [["BTC/USD", "5m"], ["XAU/USD", "5m"]],
+            "NEXT_CANDLE_MICRO_3M5M": [["XAU/USD", "5m"]],
+        },
+        "symbol_strategy_overrides": {
+            "BTC/USD::M5_VWAP_PULLBACK_M1_LIMIT": dict(_VERIFIED_VWAP_V2_OVERRIDE),
+            "XAU/USD::M5_VWAP_PULLBACK_M1_LIMIT": dict(_VERIFIED_VWAP_V2_OVERRIDE),
+        },
+        "active_sessions": ["London Session", "New York Session"],
+        "sl_atr_mult": 1.00,
+        "tp1_atr_mult": 0.55,
+        "tp2_rr_mult": 1.20,
+        "tp3_rr_mult": 1.50,
+        "tp1_booking_pct": 65.0,
+        "tp2_booking_pct": 20.0,
+        "tp3_booking_pct": 15.0,
+        "use_dynamic_risk_sizing": False,
+        "max_dollar_risk": 50.0,
+        "max_daily_loss_pct": 3.0,
+        "max_consecutive_sl_per_strategy_day": 3,
+        "news_filter_enabled": True,
+        "worst_case_sl_first": True,
+        "breakeven_mode": "tight",
+        "tom_allow_all_assets": False,
+    },
+}
+
+
+def apply_verified_cent_preset(
+    preset_id: str,
+    current_settings: Optional[Dict[str, Any]] = None,
+    is_autonomous: bool = False,
+) -> Dict[str, Any]:
+    """Return a new settings dict with the verified Cent preset applied.
+
+    Never enables autonomous live trading (preserves existing `enabled` state,
+    defaulting to False). Deep-copies mutable containers to prevent aliasing.
+    """
+    if preset_id not in VERIFIED_CENT_PRESETS:
+        raise KeyError(f"Unknown preset_id: {preset_id}")
+    preset = VERIFIED_CENT_PRESETS[preset_id]
+    out = dict(current_settings or {})
+    prev_enabled = bool(out.get("enabled", False)) if is_autonomous else False
+
+    for k, v in preset.items():
+        if k in ("label", "description"):
+            continue
+        if isinstance(v, list):
+            out[k] = list(v)
+        elif isinstance(v, dict):
+            out[k] = json.loads(json.dumps(v))
+        else:
+            out[k] = v
+
+    if is_autonomous:
+        out["enabled"] = prev_enabled
+        out["manual_selected_symbols"] = list(out["selected_symbols"])
+        out["manual_timeframes"] = list(out["timeframes"])
+        out["active_strategy_mode"] = out["active_strategies"][0]
+    return out
+
 
 def load_default_presets(path: Optional[str] = None) -> Dict[str, Any]:
     """Load the single-source-of-truth default presets JSON."""
