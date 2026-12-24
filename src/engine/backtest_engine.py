@@ -49,6 +49,7 @@ from ..strategies.micro_scalp_strategies import (
     check_micro_1m_spread_and_vol_gate,
     check_spread_resistant_1m_gate,
 )
+from ..strategies.swarm_scalp_strategies import SWARM_SCALP_KEYS, SWARM_SCALP_METADATA
 from ..engine.session_manager import SessionManager
 from ..engine.strategy_daily_lockout import classify_batch_sl_lockout_outcome
 from ..engine.htf_confluence import HTFConfluenceChecker
@@ -65,7 +66,7 @@ MICRO_SCALP_STRATEGIES = list(MICRO_SCALP_KEYS)
 MICRO_SCALP_ELITE_STRATEGIES = list(MICRO_SCALP_ELITE_KEYS)
 QUANT_1M_HIGH_WR_STRATEGIES = list(QUANT_1M_HIGH_WR_KEYS)
 MOMENTUM_1M_SNIPER_STRATEGIES = list(MOMENTUM_1M_SNIPER_KEYS)
-STRATEGY_METADATA = dict(MICRO_SCALP_METADATA)
+STRATEGY_METADATA = {**MICRO_SCALP_METADATA, **SWARM_SCALP_METADATA}
 
 logger = logging.getLogger("MT5BacktestEngine")
 if not logger.handlers:

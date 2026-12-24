@@ -1560,6 +1560,25 @@ def render_mt5_autonomous_engine_view(live_exec):
                 use_container_width=True,
                 help=VERIFIED_CENT_PRESETS["cent_option2_highfreq"]["description"],
             )
+        auto_sp_c1, auto_sp_c2 = st.columns(2)
+        with auto_sp_c1:
+            st.button(
+                VERIFIED_CENT_PRESETS["swarm_raw_dual_regime"]["label"],
+                key="btn_auto_preset_swarm_raw",
+                on_click=_on_apply_cent_preset_auto,
+                args=("swarm_raw_dual_regime",),
+                use_container_width=True,
+                help=VERIFIED_CENT_PRESETS["swarm_raw_dual_regime"]["description"],
+            )
+        with auto_sp_c2:
+            st.button(
+                VERIFIED_CENT_PRESETS["swarm_cent_gold_core"]["label"],
+                key="btn_auto_preset_swarm_gold",
+                on_click=_on_apply_cent_preset_auto,
+                args=("swarm_cent_gold_core",),
+                use_container_width=True,
+                help=VERIFIED_CENT_PRESETS["swarm_cent_gold_core"]["description"],
+            )
         st.caption("Loading a preset updates all controls below without turning Live Autonomous ON. Edit any field freely afterward.")
 
         auto_rst_c1, auto_rst_c2 = st.columns(2)
@@ -3467,6 +3486,25 @@ def render_mt5_backtest_engine_view():
             args=("cent_option2_highfreq",),
             use_container_width=True,
             help=VERIFIED_CENT_PRESETS["cent_option2_highfreq"]["description"],
+        )
+    bt_sp_c1, bt_sp_c2 = st.columns(2)
+    with bt_sp_c1:
+        st.button(
+            VERIFIED_CENT_PRESETS["swarm_raw_dual_regime"]["label"],
+            key="btn_bt_preset_swarm_raw",
+            on_click=_on_apply_cent_preset_bt,
+            args=("swarm_raw_dual_regime",),
+            use_container_width=True,
+            help=VERIFIED_CENT_PRESETS["swarm_raw_dual_regime"]["description"],
+        )
+    with bt_sp_c2:
+        st.button(
+            VERIFIED_CENT_PRESETS["swarm_cent_gold_core"]["label"],
+            key="btn_bt_preset_swarm_gold",
+            on_click=_on_apply_cent_preset_bt,
+            args=("swarm_cent_gold_core",),
+            use_container_width=True,
+            help=VERIFIED_CENT_PRESETS["swarm_cent_gold_core"]["description"],
         )
     st.caption("Loading a preset updates all Backtesting controls below. You can freely tweak pairs, timeframes, risk, or targets afterward.")
 

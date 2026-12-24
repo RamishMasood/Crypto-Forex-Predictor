@@ -1,0 +1,16 @@
+{
+  "name": "sr_btc5m_s4_base_only",
+  "slots": [
+    {
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "strategy": "SWEEP_RECLAIM_LIMIT_3M5M",
+      "overrides": {
+        "wick_min_ratio": 0.55,
+        "tp1_rr_mult": 0.65,
+        "tp1_pct": 100.0
+      }
+    }
+  ],
+  "extra_cfg": {}
+}

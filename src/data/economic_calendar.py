@@ -209,6 +209,8 @@ class EconomicCalendarManager:
     Manages live economic events, local caching, and high-impact trading blackouts.
     """
 
+    _PARSED_DT_CACHE: Dict[str, Optional[datetime]] = {}
+
     def __init__(self, cache_ttl: int = CACHE_TTL_SECONDS):
         self.cache_ttl = cache_ttl
         os.makedirs(CACHE_DIR, exist_ok=True)
@@ -216,6 +218,8 @@ class EconomicCalendarManager:
         self._last_fetch_time: float = 0.0
         self._sorted_events: Optional[List[Tuple[float, datetime, Dict[str, Any]]]] = None
         self._sorted_timestamps: Optional[List[float]] = None
+        self._sorted_events_source_id: Optional[int] = None
+        self._sorted_events_source_len: int = -1
 
     @classmethod
     def _normalize_event_key(cls, country: str, title: str, date_str: str) -> tuple:
@@ -391,17 +395,22 @@ class EconomicCalendarManager:
                 ev['_dt_parsed'] = self._parse_event_datetime(ev.get('date', ''))
         return self._cached_events
 
-    @staticmethod
-    def _parse_event_datetime(date_str: str) -> Optional[datetime]:
+    @classmethod
+    def _parse_event_datetime(cls, date_str: str) -> Optional[datetime]:
         """
         Parses various date strings into an aware UTC datetime object.
         ForexFactory CSV formats without timezone offsets are standard US Eastern Time.
+        Uses pure-compute memoization so repeated backtest checks avoid re-running pd.to_datetime.
         """
         if not date_str:
             return None
+        key = str(date_str)
+        if key in cls._PARSED_DT_CACHE:
+            return cls._PARSED_DT_CACHE[key]
+        parsed: Optional[datetime] = None
         try:
             # ISO 8601 with timezone (e.g. 2026-09-10T08:15:00-04:00 or 2026-09-10T12:15:00Z)
-            dt = pd.to_datetime(date_str)
+            dt = pd.to_datetime(key)
             if dt.tzinfo is None:
                 try:
                     dt = dt.tz_localize('America/New_York').tz_convert('UTC')
@@ -409,22 +418,21 @@ class EconomicCalendarManager:
                     dt = dt.tz_localize('UTC')
             else:
                 dt = dt.tz_convert('UTC')
-            return dt.to_pydatetime()
+            parsed = dt.to_pydatetime()
         except Exception:
-            pass
-
-        # Fallback date + time e.g. 09-10-2026 8:30am (ForexFactory CSV standard)
-        try:
-            dt = pd.to_datetime(date_str, format='%m-%d-%Y %I:%M%p')
+            # Fallback date + time e.g. 09-10-2026 8:30am (ForexFactory CSV standard)
             try:
-                dt = dt.tz_localize('America/New_York').tz_convert('UTC')
+                dt = pd.to_datetime(key, format='%m-%d-%Y %I:%M%p')
+                try:
+                    dt = dt.tz_localize('America/New_York').tz_convert('UTC')
+                except Exception:
+                    dt = dt.tz_localize('UTC')
+                parsed = dt.to_pydatetime()
             except Exception:
-                dt = dt.tz_localize('UTC')
-            return dt.to_pydatetime()
-        except Exception:
-            pass
+                parsed = None
 
-        return None
+        cls._PARSED_DT_CACHE[key] = parsed
+        return parsed
 
     @staticmethod
     def get_affected_currencies(symbol: str, asset_type: str = 'crypto') -> List[str]:
@@ -469,11 +477,16 @@ class EconomicCalendarManager:
         events = self.fetch_live_calendar()
         affected_ccys = self.get_affected_currencies(symbol, asset_type)
 
-        if self._sorted_events is None or len(self._sorted_events) != len(events):
+        if (
+            self._sorted_events is None
+            or self._sorted_events_source_id != id(events)
+            or self._sorted_events_source_len != len(events)
+        ):
             parsed_list = []
             for e in events:
-                dt = e.get('_dt_parsed')
-                if dt is None:
+                if '_dt_parsed' in e:
+                    dt = e['_dt_parsed']
+                else:
                     dt = self._parse_event_datetime(e.get('date', ''))
                     e['_dt_parsed'] = dt
                 if dt is not None:
@@ -481,6 +494,8 @@ class EconomicCalendarManager:
             parsed_list.sort(key=lambda x: x[0])
             self._sorted_events = parsed_list
             self._sorted_timestamps = [x[0] for x in parsed_list]
+            self._sorted_events_source_id = id(events)
+            self._sorted_events_source_len = len(events)
 
         now_ts = now_utc.timestamp()
         # Fast bisect slice: +/- 24 hours around now_utc

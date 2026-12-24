@@ -1,0 +1,3564 @@
+{
+  "generated_at_utc": "2026-12-24T11:52:11.229721+00:00",
+  "mode": "full3y",
+  "config_path": "d:\\softwareProjects\\Crypto-Forex-Predictor\\reports\\gatekeeper_2asset_portfolio.json",
+  "portfolio_name": "swarm_2asset_btc_reclaim_v3_plus_gold_pullback",
+  "slots": [
+    {
+      "symbol": "BTC/USD",
+      "timeframe": "15m",
+      "strategy": "SWARM_PDH_PDL_LIQ_RECLAIM",
+      "overrides": {
+        "wick_min_ratio": 0.55,
+        "tp1_rr_mult": 0.6
+      }
+    },
+    {
+      "symbol": "XAU/USD",
+      "timeframe": "15m",
+      "strategy": "SWARM_GOLD_SESSION_PULLBACK_LIMIT",
+      "overrides": {}
+    }
+  ],
+  "risk_profile": {
+    "initial_balance": 10000.0,
+    "max_dollar_risk": 100.0,
+    "max_daily_loss_pct": 3.0,
+    "max_consecutive_sl_per_strategy_day": 3,
+    "worst_case_sl_first": true,
+    "news_filter_enabled": true,
+    "smart_solution_enabled": false
+  },
+  "scenarios": {
+    "S3_RAW_FRICTION": {
+      "full_3year": {
+        "trades": 1381,
+        "wins": 952,
+        "losses": 429,
+        "breakevens": 0,
+        "wr_pct": 68.94,
+        "pf": 1.325,
+        "net_pnl": 13708.63,
+        "roi_pct": 137.09,
+        "max_dd_usd": 1083.88,
+        "max_dd_pct": 7.33,
+        "avg_win": 58.75,
+        "avg_loss": -98.42,
+        "expectancy": 9.93,
+        "green_weeks": 106,
+        "total_weeks": 157,
+        "green_weeks_pct": 67.52,
+        "worst_week": {
+          "period": "2023-W51",
+          "pnl": -481.63
+        },
+        "best_week": {
+          "period": "2025-W29",
+          "pnl": 632.98
+        },
+        "green_months": 27,
+        "total_months": 37,
+        "green_months_pct": 72.97,
+        "worst_month": {
+          "period": "2026-01",
+          "pnl": -469.61
+        },
+        "best_month": {
+          "period": "2026-11",
+          "pnl": 1517.65
+        },
+        "weekly": [
+          {
+            "period": "2023-W51",
+            "trades": 9,
+            "wins": 3,
+            "losses": 6,
+            "pnl": -481.63,
+            "cum_pnl": -481.63
+          },
+          {
+            "period": "2023-W52",
+            "trades": 6,
+            "wins": 5,
+            "losses": 1,
+            "pnl": 181.09,
+            "cum_pnl": -300.54
+          },
+          {
+            "period": "2024-W01",
+            "trades": 7,
+            "wins": 6,
+            "losses": 1,
+            "pnl": 234.42,
+            "cum_pnl": -66.12
+          },
+          {
+            "period": "2024-W02",
+            "trades": 7,
+            "wins": 3,
+            "losses": 4,
+            "pnl": -245.84,
+            "cum_pnl": -311.96
+          },
+          {
+            "period": "2024-W03",
+            "trades": 11,
+            "wins": 8,
+            "losses": 3,
+            "pnl": 121.77,
+            "cum_pnl": -190.19
+          },
+          {
+            "period": "2024-W04",
+            "trades": 9,
+            "wins": 5,
+            "losses": 4,
+            "pnl": -147.41,
+            "cum_pnl": -337.6
+          },
+          {
+            "period": "2024-W05",
+            "trades": 7,
+            "wins": 4,
+            "losses": 3,
+            "pnl": -81.78,
+            "cum_pnl": -419.38
+          },
+          {
+            "period": "2024-W06",
+            "trades": 6,
+            "wins": 3,
+            "losses": 3,
+            "pnl": -152.4,
+            "cum_pnl": -571.78
+          },
+          {
+            "period": "2024-W07",
+            "trades": 8,
+            "wins": 8,
+            "losses": 0,
+            "pnl": 471.81,
+            "cum_pnl": -99.97
+          },
+          {
+            "period": "2024-W08",
+            "trades": 7,
+            "wins": 5,
+            "losses": 2,
+            "pnl": 76.75,
+            "cum_pnl": -23.22
+          },
+          {
+            "period": "2024-W09",
+            "trades": 6,
+            "wins": 4,
+            "losses": 2,
+            "pnl": 26.63,
+            "cum_pnl": 3.41
+          },
+          {
+            "period": "2024-W10",
+            "trades": 8,
+            "wins": 5,
+            "losses": 3,
+            "pnl": -11.62,
+            "cum_pnl": -8.21
+          },
+          {
+            "period": "2024-W11",
+            "trades": 8,
+            "wins": 6,
+            "losses": 2,
+            "pnl": 154.63,
+            "cum_pnl": 146.42
+          },
+          {
+            "period": "2024-W12",
+            "trades": 16,
+            "wins": 11,
+            "losses": 5,
+            "pnl": 145.94,
+            "cum_pnl": 292.36
+          },
+          {
+            "period": "2024-W13",
+            "trades": 10,
+            "wins": 8,
+            "losses": 2,
+            "pnl": 257.69,
+            "cum_pnl": 550.05
+          },
+          {
+            "period": "2024-W14",
+            "trades": 9,
+            "wins": 6,
+            "losses": 3,
+            "pnl": 54.08,
+            "cum_pnl": 604.13
+          },
+          {
+            "period": "2024-W15",
+            "trades": 14,
+            "wins": 10,
+            "losses": 4,
+            "pnl": 193.24,
+            "cum_pnl": 797.37
+          },
+          {
+            "period": "2024-W16",
+            "trades": 6,
+            "wins": 5,
+            "losses": 1,
+            "pnl": 193.6,
+            "cum_pnl": 990.97
+          },
+          {
+            "period": "2024-W17",
+            "trades": 7,
+            "wins": 7,
+            "losses": 0,
+            "pnl": 413.82,
+            "cum_pnl": 1404.79
+          },
+          {
+            "period": "2024-W18",
+            "trades": 11,
+            "wins": 7,
+            "losses": 4,
+            "pnl": 60.83,
+            "cum_pnl": 1465.62
+          },
+          {
+            "period": "2024-W19",
+            "trades": 5,
+            "wins": 4,
+            "losses": 1,
+            "pnl": 131.94,
+            "cum_pnl": 1597.56
+          },
+          {
+            "period": "2024-W20",
+            "trades": 4,
+            "wins": 1,
+            "losses": 3,
+            "pnl": -249.91,
+            "cum_pnl": 1347.65
+          },
+          {
+            "period": "2024-W21",
+            "trades": 8,
+            "wins": 4,
+            "losses": 4,
+            "pnl": -182.88,
+            "cum_pnl": 1164.77
+          },
+          {
+            "period": "2024-W22",
+            "trades": 12,
+            "wins": 8,
+            "losses": 4,
+            "pnl": 52.81,
+            "cum_pnl": 1217.58
+          },
+          {
+            "period": "2024-W23",
+            "trades": 6,
+            "wins": 5,
+            "losses": 1,
+            "pnl": 136.57,
+            "cum_pnl": 1354.15
+          },
+          {
+            "period": "2024-W24",
+            "trades": 4,
+            "wins": 4,
+            "losses": 0,
+            "pnl": 237.15,
+            "cum_pnl": 1591.3
+          },
+          {
+            "period": "2024-W25",
+            "trades": 11,
+            "wins": 10,
+            "losses": 1,
+            "pnl": 452.95,
+            "cum_pnl": 2044.25
+          },
+          {
+            "period": "2024-W26",
+            "trades": 11,
+            "wins": 6,
+            "losses": 5,
+            "pnl": -166.42,
+            "cum_pnl": 1877.83
+          },
+          {
+            "period": "2024-W27",
+            "trades": 8,
+            "wins": 7,
+            "losses": 1,
+            "pnl": 314.16,
+            "cum_pnl": 2191.99
+          },
+          {
+            "period": "2024-W28",
+            "trades": 10,
+            "wins": 8,
+            "losses": 2,
+            "pnl": 269.12,
+            "cum_pnl": 2461.11
+          },
+          {
+            "period": "2024-W29",
+            "trades": 5,
+            "wins": 4,
+            "losses": 1,
+            "pnl": 130.55,
+            "cum_pnl": 2591.66
+          },
+          {
+            "period": "2024-W30",
+            "trades": 11,
+            "wins": 9,
+            "losses": 2,
+            "pnl": 333.94,
+            "cum_pnl": 2925.6
+          },
+          {
+            "period": "2024-W31",
+            "trades": 14,
+            "wins": 10,
+            "losses": 4,
+            "pnl": 197.69,
+            "cum_pnl": 3123.29
+          },
+          {
+            "period": "2024-W32",
+            "trades": 13,
+            "wins": 10,
+            "losses": 3,
+            "pnl": 304.93,
+            "cum_pnl": 3428.22
+          },
+          {
+            "period": "2024-W33",
+            "trades": 6,
+            "wins": 4,
+            "losses": 2,
+            "pnl": 37.71,
+            "cum_pnl": 3465.93
+          },
+          {
+            "period": "2024-W34",
+            "trades": 10,
+            "wins": 7,
+            "losses": 3,
+            "pnl": 94.61,
+            "cum_pnl": 3560.54
+          },
+          {
+            "period": "2024-W35",
+            "trades": 12,
+            "wins": 8,
+            "losses": 4,
+            "pnl": 49.17,
+            "cum_pnl": 3609.71
+          },
+          {
+            "period": "2024-W36",
+            "trades": 12,
+            "wins": 9,
+            "losses": 3,
+            "pnl": 296.47,
+            "cum_pnl": 3906.18
+          },
+          {
+            "period": "2024-W37",
+            "trades": 12,
+            "wins": 10,
+            "losses": 2,
+            "pnl": 383.24,
+            "cum_pnl": 4289.42
+          },
+          {
+            "period": "2024-W38",
+            "trades": 9,
+            "wins": 7,
+            "losses": 2,
+            "pnl": 145.47,
+            "cum_pnl": 4434.89
+          },
+          {
+            "period": "2024-W39",
+            "trades": 11,
+            "wins": 8,
+            "losses": 3,
+            "pnl": 162.48,
+            "cum_pnl": 4597.37
+          },
+          {
+            "period": "2024-W40",
+            "trades": 8,
+            "wins": 4,
+            "losses": 4,
+            "pnl": -203.4,
+            "cum_pnl": 4393.97
+          },
+          {
+            "period": "2024-W41",
+            "trades": 15,
+            "wins": 11,
+            "losses": 4,
+            "pnl": 228.02,
+            "cum_pnl": 4621.99
+          },
+          {
+            "period": "2024-W42",
+            "trades": 11,
+            "wins": 7,
+            "losses": 4,
+            "pnl": -44.22,
+            "cum_pnl": 4577.77
+          },
+          {
+            "period": "2024-W43",
+            "trades": 13,
+            "wins": 9,
+            "losses": 4,
+            "pnl": 116.65,
+            "cum_pnl": 4694.42
+          },
+          {
+            "period": "2024-W44",
+            "trades": 8,
+            "wins": 5,
+            "losses": 3,
+            "pnl": -8.84,
+            "cum_pnl": 4685.58
+          },
+          {
+            "period": "2024-W45",
+            "trades": 14,
+            "wins": 11,
+            "losses": 3,
+            "pnl": 340.27,
+            "cum_pnl": 5025.85
+          },
+          {
+            "period": "2024-W46",
+            "trades": 10,
+            "wins": 6,
+            "losses": 4,
+            "pnl": -36.17,
+            "cum_pnl": 4989.68
+          },
+          {
+            "period": "2024-W47",
+            "trades": 10,
+            "wins": 7,
+            "losses": 3,
+            "pnl": 127.71,
+            "cum_pnl": 5117.39
+          },
+          {
+            "period": "2024-W48",
+            "trades": 5,
+            "wins": 2,
+            "losses": 3,
+            "pnl": -192.22,
+            "cum_pnl": 4925.17
+          },
+          {
+            "period": "2024-W49",
+            "trades": 3,
+            "wins": 1,
+            "losses": 2,
+            "pnl": -141.9,
+            "cum_pnl": 4783.27
+          },
+          {
+            "period": "2024-W50",
+            "trades": 12,
+            "wins": 7,
+            "losses": 5,
+            "pnl": -83.55,
+            "cum_pnl": 4699.72
+          },
+          {
+            "period": "2024-W51",
+            "trades": 9,
+            "wins": 7,
+            "losses": 2,
+            "pnl": 205.15,
+            "cum_pnl": 4904.87
+          },
+          {
+            "period": "2024-W52",
+            "trades": 8,
+            "wins": 5,
+            "losses": 3,
+            "pnl": -18.12,
+            "cum_pnl": 4886.75
+          },
+          {
+            "period": "2025-W01",
+            "trades": 11,
+            "wins": 9,
+            "losses": 2,
+            "pnl": 322.76,
+            "cum_pnl": 5209.51
+          },
+          {
+            "period": "2025-W02",
+            "trades": 6,
+            "wins": 3,
+            "losses": 3,
+            "pnl": 98.07,
+            "cum_pnl": 5307.58
+          },
+          {
+            "period": "2025-W03",
+            "trades": 9,
+            "wins": 6,
+            "losses": 3,
+            "pnl": 34.99,
+            "cum_pnl": 5342.57
+          },
+          {
+            "period": "2025-W04",
+            "trades": 11,
+            "wins": 8,
+            "losses": 3,
+            "pnl": 270.58,
+            "cum_pnl": 5613.15
+          },
+          {
+            "period": "2025-W05",
+            "trades": 6,
+            "wins": 3,
+            "losses": 3,
+            "pnl": -139.73,
+            "cum_pnl": 5473.42
+          },
+          {
+            "period": "2025-W06",
+            "trades": 6,
+            "wins": 3,
+            "losses": 3,
+            "pnl": -44.24,
+            "cum_pnl": 5429.18
+          },
+          {
+            "period": "2025-W07",
+            "trades": 8,
+            "wins": 4,
+            "losses": 4,
+            "pnl": -173.51,
+            "cum_pnl": 5255.67
+          },
+          {
+            "period": "2025-W08",
+            "trades": 7,
+            "wins": 3,
+            "losses": 4,
+            "pnl": -238.09,
+            "cum_pnl": 5017.58
+          },
+          {
+            "period": "2025-W09",
+            "trades": 11,
+            "wins": 9,
+            "losses": 2,
+            "pnl": 326.51,
+            "cum_pnl": 5344.09
+          },
+          {
+            "period": "2025-W10",
+            "trades": 3,
+            "wins": 2,
+            "losses": 1,
+            "pnl": 15.69,
+            "cum_pnl": 5359.78
+          },
+          {
+            "period": "2025-W11",
+            "trades": 8,
+            "wins": 6,
+            "losses": 2,
+            "pnl": 152.36,
+            "cum_pnl": 5512.14
+          },
+          {
+            "period": "2025-W12",
+            "trades": 10,
+            "wins": 6,
+            "losses": 4,
+            "pnl": -76.85,
+            "cum_pnl": 5435.29
+          },
+          {
+            "period": "2025-W13",
+            "trades": 8,
+            "wins": 6,
+            "losses": 2,
+            "pnl": 150.31,
+            "cum_pnl": 5585.6
+          },
+          {
+            "period": "2025-W14",
+            "trades": 10,
+            "wins": 6,
+            "losses": 4,
+            "pnl": 30.55,
+            "cum_pnl": 5616.15
+          },
+          {
+            "period": "2025-W15",
+            "trades": 14,
+            "wins": 10,
+            "losses": 4,
+            "pnl": 194.53,
+            "cum_pnl": 5810.68
+          },
+          {
+            "period": "2025-W16",
+            "trades": 6,
+            "wins": 4,
+            "losses": 2,
+            "pnl": 33.07,
+            "cum_pnl": 5843.75
+          },
+          {
+            "period": "2025-W17",
+            "trades": 7,
+            "wins": 7,
+            "losses": 0,
+            "pnl": 410.31,
+            "cum_pnl": 6254.06
+          },
+          {
+            "period": "2025-W18",
+            "trades": 9,
+            "wins": 9,
+            "losses": 0,
+            "pnl": 524.67,
+            "cum_pnl": 6778.73
+          },
+          {
+            "period": "2025-W19",
+            "trades": 8,
+            "wins": 4,
+            "losses": 4,
+            "pnl": -154.24,
+            "cum_pnl": 6624.49
+          },
+          {
+            "period": "2025-W20",
+            "trades": 11,
+            "wins": 8,
+            "losses": 3,
+            "pnl": 180.93,
+            "cum_pnl": 6805.42
+          },
+          {
+            "period": "2025-W21",
+            "trades": 12,
+            "wins": 9,
+            "losses": 3,
+            "pnl": 233.1,
+            "cum_pnl": 7038.52
+          },
+          {
+            "period": "2025-W22",
+            "trades": 7,
+            "wins": 4,
+            "losses": 3,
+            "pnl": -77.43,
+            "cum_pnl": 6961.09
+          },
+          {
+            "period": "2025-W23",
+            "trades": 6,
+            "wins": 3,
+            "losses": 3,
+            "pnl": -132.7,
+            "cum_pnl": 6828.39
+          },
+          {
+            "period": "2025-W24",
+            "trades": 9,
+            "wins": 3,
+            "losses": 6,
+            "pnl": -430.71,
+            "cum_pnl": 6397.68
+          },
+          {
+            "period": "2025-W25",
+            "trades": 5,
+            "wins": 3,
+            "losses": 2,
+            "pnl": -23.51,
+            "cum_pnl": 6374.17
+          },
+          {
+            "period": "2025-W26",
+            "trades": 10,
+            "wins": 7,
+            "losses": 3,
+            "pnl": 213.02,
+            "cum_pnl": 6587.19
+          },
+          {
+            "period": "2025-W27",
+            "trades": 9,
+            "wins": 5,
+            "losses": 4,
+            "pnl": -95.45,
+            "cum_pnl": 6491.74
+          },
+          {
+            "period": "2025-W28",
+            "trades": 15,
+            "wins": 10,
+            "losses": 5,
+            "pnl": 84.34,
+            "cum_pnl": 6576.08
+          },
+          {
+            "period": "2025-W29",
+            "trades": 16,
+            "wins": 14,
+            "losses": 2,
+            "pnl": 632.98,
+            "cum_pnl": 7209.06
+          },
+          {
+            "period": "2025-W30",
+            "trades": 7,
+            "wins": 5,
+            "losses": 2,
+            "pnl": 89.98,
+            "cum_pnl": 7299.04
+          },
+          {
+            "period": "2025-W31",
+            "trades": 6,
+            "wins": 6,
+            "losses": 0,
+            "pnl": 352.54,
+            "cum_pnl": 7651.58
+          },
+          {
+            "period": "2025-W32",
+            "trades": 6,
+            "wins": 5,
+            "losses": 1,
+            "pnl": 190.92,
+            "cum_pnl": 7842.5
+          },
+          {
+            "period": "2025-W33",
+            "trades": 7,
+            "wins": 6,
+            "losses": 1,
+            "pnl": 252.97,
+            "cum_pnl": 8095.47
+          },
+          {
+            "period": "2025-W34",
+            "trades": 7,
+            "wins": 5,
+            "losses": 2,
+            "pnl": 135.28,
+            "cum_pnl": 8230.75
+          },
+          {
+            "period": "2025-W35",
+            "trades": 6,
+            "wins": 4,
+            "losses": 2,
+            "pnl": 23.52,
+            "cum_pnl": 8254.27
+          },
+          {
+            "period": "2025-W36",
+            "trades": 8,
+            "wins": 6,
+            "losses": 2,
+            "pnl": 162.66,
+            "cum_pnl": 8416.93
+          },
+          {
+            "period": "2025-W37",
+            "trades": 9,
+            "wins": 8,
+            "losses": 1,
+            "pnl": 385.51,
+            "cum_pnl": 8802.44
+          },
+          {
+            "period": "2025-W38",
+            "trades": 6,
+            "wins": 5,
+            "losses": 1,
+            "pnl": 187.03,
+            "cum_pnl": 8989.47
+          },
+          {
+            "period": "2025-W39",
+            "trades": 11,
+            "wins": 7,
+            "losses": 4,
+            "pnl": 4.17,
+            "cum_pnl": 8993.64
+          },
+          {
+            "period": "2025-W40",
+            "trades": 9,
+            "wins": 7,
+            "losses": 2,
+            "pnl": 212.4,
+            "cum_pnl": 9206.04
+          },
+          {
+            "period": "2025-W41",
+            "trades": 17,
+            "wins": 12,
+            "losses": 5,
+            "pnl": 208.98,
+            "cum_pnl": 9415.02
+          },
+          {
+            "period": "2025-W42",
+            "trades": 14,
+            "wins": 10,
+            "losses": 4,
+            "pnl": 264.41,
+            "cum_pnl": 9679.43
+          },
+          {
+            "period": "2025-W43",
+            "trades": 6,
+            "wins": 3,
+            "losses": 3,
+            "pnl": -107.76,
+            "cum_pnl": 9571.67
+          },
+          {
+            "period": "2025-W44",
+            "trades": 7,
+            "wins": 7,
+            "losses": 0,
+            "pnl": 368.1,
+            "cum_pnl": 9939.77
+          },
+          {
+            "period": "2025-W45",
+            "trades": 10,
+            "wins": 7,
+            "losses": 3,
+            "pnl": 102.42,
+            "cum_pnl": 10042.19
+          },
+          {
+            "period": "2025-W46",
+            "trades": 8,
+            "wins": 5,
+            "losses": 3,
+            "pnl": 0.07,
+            "cum_pnl": 10042.26
+          },
+          {
+            "period": "2025-W47",
+            "trades": 11,
+            "wins": 9,
+            "losses": 2,
+            "pnl": 347.04,
+            "cum_pnl": 10389.3
+          },
+          {
+            "period": "2025-W48",
+            "trades": 5,
+            "wins": 3,
+            "losses": 2,
+            "pnl": -15.35,
+            "cum_pnl": 10373.95
+          },
+          {
+            "period": "2025-W49",
+            "trades": 3,
+            "wins": 2,
+            "losses": 1,
+            "pnl": 13.84,
+            "cum_pnl": 10387.79
+          },
+          {
+            "period": "2025-W50",
+            "trades": 7,
+            "wins": 4,
+            "losses": 3,
+            "pnl": -69.29,
+            "cum_pnl": 10318.5
+          },
+          {
+            "period": "2025-W51",
+            "trades": 6,
+            "wins": 4,
+            "losses": 2,
+            "pnl": 37.03,
+            "cum_pnl": 10355.53
+          },
+          {
+            "period": "2025-W52",
+            "trades": 8,
+            "wins": 6,
+            "losses": 2,
+            "pnl": 158.35,
+            "cum_pnl": 10513.88
+          },
+          {
+            "period": "2026-W01",
+            "trades": 4,
+            "wins": 2,
+            "losses": 2,
+            "pnl": -85.51,
+            "cum_pnl": 10428.37
+          },
+          {
+            "period": "2026-W02",
+            "trades": 12,
+            "wins": 9,
+            "losses": 3,
+            "pnl": 239.7,
+            "cum_pnl": 10668.07
+          },
+          {
+            "period": "2026-W03",
+            "trades": 5,
+            "wins": 2,
+            "losses": 3,
+            "pnl": -154.76,
+            "cum_pnl": 10513.31
+          },
+          {
+            "period": "2026-W04",
+            "trades": 21,
+            "wins": 11,
+            "losses": 10,
+            "pnl": -234.01,
+            "cum_pnl": 10279.3
+          },
+          {
+            "period": "2026-W05",
+            "trades": 16,
+            "wins": 8,
+            "losses": 8,
+            "pnl": -261.27,
+            "cum_pnl": 10018.03
+          },
+          {
+            "period": "2026-W06",
+            "trades": 14,
+            "wins": 9,
+            "losses": 5,
+            "pnl": 12.88,
+            "cum_pnl": 10030.91
+          },
+          {
+            "period": "2026-W07",
+            "trades": 13,
+            "wins": 10,
+            "losses": 3,
+            "pnl": 282.42,
+            "cum_pnl": 10313.33
+          },
+          {
+            "period": "2026-W08",
+            "trades": 7,
+            "wins": 5,
+            "losses": 2,
+            "pnl": 148.42,
+            "cum_pnl": 10461.75
+          },
+          {
+            "period": "2026-W09",
+            "trades": 10,
+            "wins": 9,
+            "losses": 1,
+            "pnl": 424.42,
+            "cum_pnl": 10886.17
+          },
+          {
+            "period": "2026-W10",
+            "trades": 7,
+            "wins": 4,
+            "losses": 3,
+            "pnl": -46.03,
+            "cum_pnl": 10840.14
+          },
+          {
+            "period": "2026-W11",
+            "trades": 8,
+            "wins": 2,
+            "losses": 6,
+            "pnl": -470.03,
+            "cum_pnl": 10370.11
+          },
+          {
+            "period": "2026-W12",
+            "trades": 14,
+            "wins": 10,
+            "losses": 4,
+            "pnl": 174.69,
+            "cum_pnl": 10544.8
+          },
+          {
+            "period": "2026-W13",
+            "trades": 5,
+            "wins": 5,
+            "losses": 0,
+            "pnl": 294.03,
+            "cum_pnl": 10838.83
+          },
+          {
+            "period": "2026-W14",
+            "trades": 7,
+            "wins": 5,
+            "losses": 2,
+            "pnl": 84.0,
+            "cum_pnl": 10922.83
+          },
+          {
+            "period": "2026-W15",
+            "trades": 5,
+            "wins": 3,
+            "losses": 2,
+            "pnl": -11.94,
+            "cum_pnl": 10910.89
+          },
+          {
+            "period": "2026-W16",
+            "trades": 7,
+            "wins": 2,
+            "losses": 5,
+            "pnl": -388.26,
+            "cum_pnl": 10522.63
+          },
+          {
+            "period": "2026-W17",
+            "trades": 8,
+            "wins": 5,
+            "losses": 3,
+            "pnl": -22.26,
+            "cum_pnl": 10500.37
+          },
+          {
+            "period": "2026-W18",
+            "trades": 4,
+            "wins": 2,
+            "losses": 2,
+            "pnl": -77.49,
+            "cum_pnl": 10422.88
+          },
+          {
+            "period": "2026-W19",
+            "trades": 8,
+            "wins": 7,
+            "losses": 1,
+            "pnl": 330.72,
+            "cum_pnl": 10753.6
+          },
+          {
+            "period": "2026-W20",
+            "trades": 6,
+            "wins": 3,
+            "losses": 3,
+            "pnl": -129.6,
+            "cum_pnl": 10624.0
+          },
+          {
+            "period": "2026-W21",
+            "trades": 6,
+            "wins": 3,
+            "losses": 3,
+            "pnl": -127.08,
+            "cum_pnl": 10496.92
+          },
+          {
+            "period": "2026-W22",
+            "trades": 17,
+            "wins": 14,
+            "losses": 3,
+            "pnl": 609.71,
+            "cum_pnl": 11106.63
+          },
+          {
+            "period": "2026-W23",
+            "trades": 6,
+            "wins": 6,
+            "losses": 0,
+            "pnl": 356.74,
+            "cum_pnl": 11463.37
+          },
+          {
+            "period": "2026-W24",
+            "trades": 11,
+            "wins": 7,
+            "losses": 4,
+            "pnl": 11.26,
+            "cum_pnl": 11474.63
+          },
+          {
+            "period": "2026-W25",
+            "trades": 12,
+            "wins": 8,
+            "losses": 4,
+            "pnl": 67.3,
+            "cum_pnl": 11541.93
+          },
+          {
+            "period": "2026-W26",
+            "trades": 9,
+            "wins": 6,
+            "losses": 3,
+            "pnl": 50.42,
+            "cum_pnl": 11592.35
+          },
+          {
+            "period": "2026-W27",
+            "trades": 4,
+            "wins": 4,
+            "losses": 0,
+            "pnl": 229.03,
+            "cum_pnl": 11821.38
+          },
+          {
+            "period": "2026-W28",
+            "trades": 7,
+            "wins": 6,
+            "losses": 1,
+            "pnl": 265.76,
+            "cum_pnl": 12087.14
+          },
+          {
+            "period": "2026-W29",
+            "trades": 10,
+            "wins": 7,
+            "losses": 3,
+            "pnl": 118.79,
+            "cum_pnl": 12205.93
+          },
+          {
+            "period": "2026-W30",
+            "trades": 7,
+            "wins": 5,
+            "losses": 2,
+            "pnl": 76.4,
+            "cum_pnl": 12282.33
+          },
+          {
+            "period": "2026-W31",
+            "trades": 13,
+            "wins": 6,
+            "losses": 7,
+            "pnl": -291.98,
+            "cum_pnl": 11990.35
+          },
+          {
+            "period": "2026-W32",
+            "trades": 5,
+            "wins": 4,
+            "losses": 1,
+            "pnl": 234.44,
+            "cum_pnl": 12224.79
+          },
+          {
+            "period": "2026-W33",
+            "trades": 8,
+            "wins": 3,
+            "losses": 5,
+            "pnl": -408.46,
+            "cum_pnl": 11816.33
+          },
+          {
+            "period": "2026-W34",
+            "trades": 11,
+            "wins": 8,
+            "losses": 3,
+            "pnl": 166.38,
+            "cum_pnl": 11982.71
+          },
+          {
+            "period": "2026-W35",
+            "trades": 6,
+            "wins": 4,
+            "losses": 2,
+            "pnl": 50.53,
+            "cum_pnl": 12033.24
+          },
+          {
+            "period": "2026-W36",
+            "trades": 10,
+            "wins": 6,
+            "losses": 4,
+            "pnl": -48.23,
+            "cum_pnl": 11985.01
+          },
+          {
+            "period": "2026-W37",
+            "trades": 9,
+            "wins": 6,
+            "losses": 3,
+            "pnl": 27.98,
+            "cum_pnl": 12012.99
+          },
+          {
+            "period": "2026-W38",
+            "trades": 9,
+            "wins": 4,
+            "losses": 5,
+            "pnl": -221.11,
+            "cum_pnl": 11791.88
+          },
+          {
+            "period": "2026-W39",
+            "trades": 5,
+            "wins": 4,
+            "losses": 1,
+            "pnl": 136.51,
+            "cum_pnl": 11928.39
+          },
+          {
+            "period": "2026-W40",
+            "trades": 10,
+            "wins": 7,
+            "losses": 3,
+            "pnl": 70.19,
+            "cum_pnl": 11998.58
+          },
+          {
+            "period": "2026-W41",
+            "trades": 5,
+            "wins": 2,
+            "losses": 3,
+            "pnl": -182.8,
+            "cum_pnl": 11815.78
+          },
+          {
+            "period": "2026-W42",
+            "trades": 6,
+            "wins": 4,
+            "losses": 2,
+            "pnl": 49.14,
+            "cum_pnl": 11864.92
+          },
+          {
+            "period": "2026-W43",
+            "trades": 13,
+            "wins": 11,
+            "losses": 2,
+            "pnl": 444.13,
+            "cum_pnl": 12309.05
+          },
+          {
+            "period": "2026-W44",
+            "trades": 5,
+            "wins": 3,
+            "losses": 2,
+            "pnl": -47.08,
+            "cum_pnl": 12261.97
+          },
+          {
+            "period": "2026-W45",
+            "trades": 12,
+            "wins": 11,
+            "losses": 1,
+            "pnl": 559.24,
+            "cum_pnl": 12821.21
+          },
+          {
+            "period": "2026-W46",
+            "trades": 9,
+            "wins": 8,
+            "losses": 1,
+            "pnl": 373.9,
+            "cum_pnl": 13195.11
+          },
+          {
+            "period": "2026-W47",
+            "trades": 13,
+            "wins": 11,
+            "losses": 2,
+            "pnl": 461.28,
+            "cum_pnl": 13656.39
+          },
+          {
+            "period": "2026-W48",
+            "trades": 9,
+            "wins": 6,
+            "losses": 3,
+            "pnl": 65.06,
+            "cum_pnl": 13721.45
+          },
+          {
+            "period": "2026-W49",
+            "trades": 9,
+            "wins": 5,
+            "losses": 4,
+            "pnl": -116.41,
+            "cum_pnl": 13605.04
+          },
+          {
+            "period": "2026-W50",
+            "trades": 6,
+            "wins": 4,
+            "losses": 2,
+            "pnl": 112.34,
+            "cum_pnl": 13717.38
+          },
+          {
+            "period": "2026-W51",
+            "trades": 4,
+            "wins": 2,
+            "losses": 2,
+            "pnl": -8.75,
+            "cum_pnl": 13708.63
+          }
+        ],
+        "monthly": [
+          {
+            "period": "2023-12",
+            "trades": 15,
+            "wins": 8,
+            "losses": 7,
+            "pnl": -300.54,
+            "cum_pnl": -300.54
+          },
+          {
+            "period": "2024-01",
+            "trades": 39,
+            "wins": 25,
+            "losses": 14,
+            "pnl": -74.79,
+            "cum_pnl": -375.33
+          },
+          {
+            "period": "2024-02",
+            "trades": 26,
+            "wins": 20,
+            "losses": 6,
+            "pnl": 531.86,
+            "cum_pnl": 156.53
+          },
+          {
+            "period": "2024-03",
+            "trades": 45,
+            "wins": 31,
+            "losses": 14,
+            "pnl": 393.52,
+            "cum_pnl": 550.05
+          },
+          {
+            "period": "2024-04",
+            "trades": 41,
+            "wins": 30,
+            "losses": 11,
+            "pnl": 726.96,
+            "cum_pnl": 1277.01
+          },
+          {
+            "period": "2024-05",
+            "trades": 33,
+            "wins": 20,
+            "losses": 13,
+            "pnl": -172.24,
+            "cum_pnl": 1104.77
+          },
+          {
+            "period": "2024-06",
+            "trades": 34,
+            "wins": 27,
+            "losses": 7,
+            "pnl": 773.06,
+            "cum_pnl": 1877.83
+          },
+          {
+            "period": "2024-07",
+            "trades": 41,
+            "wins": 34,
+            "losses": 7,
+            "pnl": 1308.47,
+            "cum_pnl": 3186.3
+          },
+          {
+            "period": "2024-08",
+            "trades": 48,
+            "wins": 33,
+            "losses": 15,
+            "pnl": 423.41,
+            "cum_pnl": 3609.71
+          },
+          {
+            "period": "2024-09",
+            "trades": 44,
+            "wins": 34,
+            "losses": 10,
+            "pnl": 987.66,
+            "cum_pnl": 4597.37
+          },
+          {
+            "period": "2024-10",
+            "trades": 54,
+            "wins": 35,
+            "losses": 19,
+            "pnl": 26.5,
+            "cum_pnl": 4623.87
+          },
+          {
+            "period": "2024-11",
+            "trades": 39,
+            "wins": 27,
+            "losses": 12,
+            "pnl": 402.62,
+            "cum_pnl": 5026.49
+          },
+          {
+            "period": "2024-12",
+            "trades": 36,
+            "wins": 23,
+            "losses": 13,
+            "pnl": 39.37,
+            "cum_pnl": 5065.86
+          },
+          {
+            "period": "2025-01",
+            "trades": 37,
+            "wins": 24,
+            "losses": 13,
+            "pnl": 398.82,
+            "cum_pnl": 5464.68
+          },
+          {
+            "period": "2025-02",
+            "trades": 33,
+            "wins": 19,
+            "losses": 14,
+            "pnl": -237.15,
+            "cum_pnl": 5227.53
+          },
+          {
+            "period": "2025-03",
+            "trades": 34,
+            "wins": 23,
+            "losses": 11,
+            "pnl": 214.76,
+            "cum_pnl": 5442.29
+          },
+          {
+            "period": "2025-04",
+            "trades": 39,
+            "wins": 31,
+            "losses": 8,
+            "pnl": 1102.32,
+            "cum_pnl": 6544.61
+          },
+          {
+            "period": "2025-05",
+            "trades": 40,
+            "wins": 28,
+            "losses": 12,
+            "pnl": 464.31,
+            "cum_pnl": 7008.92
+          },
+          {
+            "period": "2025-06",
+            "trades": 32,
+            "wins": 17,
+            "losses": 15,
+            "pnl": -421.73,
+            "cum_pnl": 6587.19
+          },
+          {
+            "period": "2025-07",
+            "trades": 51,
+            "wins": 38,
+            "losses": 13,
+            "pnl": 945.44,
+            "cum_pnl": 7532.63
+          },
+          {
+            "period": "2025-08",
+            "trades": 28,
+            "wins": 22,
+            "losses": 6,
+            "pnl": 721.64,
+            "cum_pnl": 8254.27
+          },
+          {
+            "period": "2025-09",
+            "trades": 36,
+            "wins": 27,
+            "losses": 9,
+            "pnl": 694.88,
+            "cum_pnl": 8949.15
+          },
+          {
+            "period": "2025-10",
+            "trades": 50,
+            "wins": 37,
+            "losses": 13,
+            "pnl": 979.26,
+            "cum_pnl": 9928.41
+          },
+          {
+            "period": "2025-11",
+            "trades": 35,
+            "wins": 25,
+            "losses": 10,
+            "pnl": 445.54,
+            "cum_pnl": 10373.95
+          },
+          {
+            "period": "2025-12",
+            "trades": 27,
+            "wins": 17,
+            "losses": 10,
+            "pnl": -2.41,
+            "cum_pnl": 10371.54
+          },
+          {
+            "period": "2026-01",
+            "trades": 53,
+            "wins": 29,
+            "losses": 24,
+            "pnl": -469.61,
+            "cum_pnl": 9901.93
+          },
+          {
+            "period": "2026-02",
+            "trades": 45,
+            "wins": 34,
+            "losses": 11,
+            "pnl": 927.38,
+            "cum_pnl": 10829.31
+          },
+          {
+            "period": "2026-03",
+            "trades": 39,
+            "wins": 25,
+            "losses": 14,
+            "pnl": 82.35,
+            "cum_pnl": 10911.66
+          },
+          {
+            "period": "2026-04",
+            "trades": 26,
+            "wins": 14,
+            "losses": 12,
+            "pnl": -382.57,
+            "cum_pnl": 10529.09
+          },
+          {
+            "period": "2026-05",
+            "trades": 38,
+            "wins": 27,
+            "losses": 11,
+            "pnl": 577.54,
+            "cum_pnl": 11106.63
+          },
+          {
+            "period": "2026-06",
+            "trades": 39,
+            "wins": 28,
+            "losses": 11,
+            "pnl": 542.92,
+            "cum_pnl": 11649.55
+          },
+          {
+            "period": "2026-07",
+            "trades": 38,
+            "wins": 27,
+            "losses": 11,
+            "pnl": 562.76,
+            "cum_pnl": 12212.31
+          },
+          {
+            "period": "2026-08",
+            "trades": 35,
+            "wins": 20,
+            "losses": 15,
+            "pnl": -313.89,
+            "cum_pnl": 11898.42
+          },
+          {
+            "period": "2026-09",
+            "trades": 35,
+            "wins": 24,
+            "losses": 11,
+            "pnl": 320.83,
+            "cum_pnl": 12219.25
+          },
+          {
+            "period": "2026-10",
+            "trades": 34,
+            "wins": 22,
+            "losses": 12,
+            "pnl": 42.72,
+            "cum_pnl": 12261.97
+          },
+          {
+            "period": "2026-11",
+            "trades": 44,
+            "wins": 37,
+            "losses": 7,
+            "pnl": 1517.65,
+            "cum_pnl": 13779.62
+          },
+          {
+            "period": "2026-12",
+            "trades": 18,
+            "wins": 10,
+            "losses": 8,
+            "pnl": -70.99,
+            "cum_pnl": 13708.63
+          }
+        ],
+        "years": {
+          "year1": {
+            "trades": 481,
+            "wins": 336,
+            "losses": 145,
+            "breakevens": 0,
+            "wr_pct": 69.85,
+            "pf": 1.317,
+            "net_pnl": 4733.0,
+            "roi_pct": 47.33,
+            "max_dd_usd": 850.45,
+            "max_dd_pct": 7.33,
+            "avg_win": 58.59,
+            "avg_loss": -103.12,
+            "expectancy": 9.84,
+            "green_weeks": 37,
+            "total_weeks": 53,
+            "green_weeks_pct": 69.81,
+            "worst_week": {
+              "period": "2023-W51",
+              "pnl": -481.63
+            },
+            "best_week": {
+              "period": "2024-W07",
+              "pnl": 471.81
+            },
+            "green_months": 9,
+            "total_months": 13,
+            "green_months_pct": 69.23,
+            "worst_month": {
+              "period": "2023-12",
+              "pnl": -300.54
+            },
+            "best_month": {
+              "period": "2024-07",
+              "pnl": 1308.47
+            }
+          },
+          "year2": {
+            "trades": 445,
+            "wins": 312,
+            "losses": 133,
+            "breakevens": 0,
+            "wr_pct": 70.11,
+            "pf": 1.442,
+            "net_pnl": 5622.53,
+            "roi_pct": 56.23,
+            "max_dd_usd": 973.33,
+            "max_dd_pct": 7.8,
+            "avg_win": 58.82,
+            "avg_loss": -95.7,
+            "expectancy": 12.63,
+            "green_weeks": 38,
+            "total_weeks": 53,
+            "green_weeks_pct": 71.7,
+            "worst_week": {
+              "period": "2025-W24",
+              "pnl": -430.71
+            },
+            "best_week": {
+              "period": "2025-W29",
+              "pnl": 632.98
+            },
+            "green_months": 10,
+            "total_months": 13,
+            "green_months_pct": 76.92,
+            "worst_month": {
+              "period": "2025-06",
+              "pnl": -421.73
+            },
+            "best_month": {
+              "period": "2025-04",
+              "pnl": 1102.32
+            }
+          },
+          "year3_blind": {
+            "trades": 455,
+            "wins": 304,
+            "losses": 151,
+            "breakevens": 0,
+            "wr_pct": 66.81,
+            "pf": 1.231,
+            "net_pnl": 3353.1,
+            "roi_pct": 33.53,
+            "max_dd_usd": 1083.88,
+            "max_dd_pct": 10.31,
+            "avg_win": 58.87,
+            "avg_loss": -96.31,
+            "expectancy": 7.37,
+            "green_weeks": 32,
+            "total_weeks": 52,
+            "green_weeks_pct": 61.54,
+            "worst_week": {
+              "period": "2026-W11",
+              "pnl": -470.03
+            },
+            "best_week": {
+              "period": "2026-W22",
+              "pnl": 609.71
+            },
+            "green_months": 9,
+            "total_months": 13,
+            "green_months_pct": 69.23,
+            "worst_month": {
+              "period": "2026-01",
+              "pnl": -469.61
+            },
+            "best_month": {
+              "period": "2026-11",
+              "pnl": 1517.65
+            }
+          }
+        },
+        "slots": {
+          "BTC/USD|15m|SWARM_PDH_PDL_LIQ_RECLAIM": {
+            "trades": 793,
+            "wins": 560,
+            "losses": 233,
+            "breakevens": 0,
+            "wr_pct": 70.62,
+            "pf": 1.349,
+            "net_pnl": 8320.0,
+            "roi_pct": 83.2,
+            "max_dd_usd": 1154.91,
+            "max_dd_pct": 6.54,
+            "avg_win": 57.45,
+            "avg_loss": -102.36,
+            "expectancy": 10.49,
+            "green_weeks": 101,
+            "total_weeks": 157,
+            "green_weeks_pct": 64.33,
+            "worst_week": {
+              "period": "2026-W33",
+              "pnl": -471.46
+            },
+            "best_week": {
+              "period": "2024-W45",
+              "pnl": 418.82
+            },
+            "green_months": 26,
+            "total_months": 37,
+            "green_months_pct": 70.27,
+            "worst_month": {
+              "period": "2026-08",
+              "pnl": -666.94
+            },
+            "best_month": {
+              "period": "2026-11",
+              "pnl": 1062.75
+            }
+          },
+          "XAU/USD|15m|SWARM_GOLD_SESSION_PULLBACK_LIMIT": {
+            "trades": 588,
+            "wins": 392,
+            "losses": 196,
+            "breakevens": 0,
+            "wr_pct": 66.67,
+            "pf": 1.293,
+            "net_pnl": 5388.63,
+            "roi_pct": 53.89,
+            "max_dd_usd": 1016.58,
+            "max_dd_pct": 7.62,
+            "avg_win": 60.62,
+            "avg_loss": -93.74,
+            "expectancy": 9.16,
+            "green_weeks": 93,
+            "total_weeks": 151,
+            "green_weeks_pct": 61.59,
+            "worst_week": {
+              "period": "2026-W05",
+              "pnl": -447.67
+            },
+            "best_week": {
+              "period": "2026-W22",
+              "pnl": 496.66
+            },
+            "green_months": 23,
+            "total_months": 37,
+            "green_months_pct": 62.16,
+            "worst_month": {
+              "period": "2026-01",
+              "pnl": -533.45
+            },
+            "best_month": {
+              "period": "2024-07",
+              "pnl": 747.15
+            }
+          }
+        },
+        "data_warnings": [],
+        "engine_stats": {
+          "total_trades": 1381,
+          "news_blackout_blocks": 445,
+          "strategy_daily_sl_lockouts": {
+            "SWARM_PDH_PDL_LIQ_RECLAIM": 1
+          }
+        }
+      },
+      "gates": {
+        "tier1_weekly": {
+          "pass": false,
+          "wr_ge_70": false,
+          "green_weeks_ge_75": false,
+          "green_weeks_ge_85_stretch": false,
+          "worst_week_ge_neg350": false
+        },
+        "tier2_monthly": {
+          "pass": false,
+          "green_months_ge_85": false,
+          "green_months_ge_90_stretch": false,
+          "worst_month_ge_neg500": true
+        },
+        "tier3_3year_blind": {
+          "pass": false,
+          "year1_positive": true,
+          "year2_positive": true,
+          "year3_blind_positive": true,
+          "pf_3y_ge_1_35": false,
+          "pf_each_year_ge_1_25": false,
+          "max_dd_le_12pct": true,
+          "year3_wr_ge_68": false,
+          "year3_pf_ge_1_25": false
+        }
+      }
+    },
+    "S2_STD_FRICTION": {
+      "full_3year": {
+        "trades": 620,
+        "wins": 404,
+        "losses": 216,
+        "breakevens": 0,
+        "wr_pct": 65.16,
+        "pf": 1.22,
+        "net_pnl": 4429.71,
+        "roi_pct": 44.3,
+        "max_dd_usd": 1097.17,
+        "max_dd_pct": 9.3,
+        "avg_win": 60.71,
+        "avg_loss": -93.04,
+        "expectancy": 7.14,
+        "green_weeks": 85,
+        "total_weeks": 145,
+        "green_weeks_pct": 58.62,
+        "worst_week": {
+          "period": "2026-W05",
+          "pnl": -336.21
+        },
+        "best_week": {
+          "period": "2026-W45",
+          "pnl": 448.09
+        },
+        "green_months": 23,
+        "total_months": 36,
+        "green_months_pct": 63.89,
+        "worst_month": {
+          "period": "2026-01",
+          "pnl": -521.26
+        },
+        "best_month": {
+          "period": "2026-11",
+          "pnl": 1070.92
+        },
+        "weekly": [
+          {
+            "period": "2023-W52",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 64.84,
+            "cum_pnl": 64.84
+          },
+          {
+            "period": "2024-W02",
+            "trades": 1,
+            "wins": 0,
+            "losses": 1,
+            "pnl": -98.61,
+            "cum_pnl": -33.77
+          },
+          {
+            "period": "2024-W03",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 64.18,
+            "cum_pnl": 30.41
+          },
+          {
+            "period": "2024-W04",
+            "trades": 1,
+            "wins": 0,
+            "losses": 1,
+            "pnl": -103.85,
+            "cum_pnl": -73.44
+          },
+          {
+            "period": "2024-W10",
+            "trades": 4,
+            "wins": 3,
+            "losses": 1,
+            "pnl": 84.41,
+            "cum_pnl": 10.97
+          },
+          {
+            "period": "2024-W11",
+            "trades": 3,
+            "wins": 3,
+            "losses": 0,
+            "pnl": 190.96,
+            "cum_pnl": 201.93
+          },
+          {
+            "period": "2024-W12",
+            "trades": 4,
+            "wins": 3,
+            "losses": 1,
+            "pnl": 90.51,
+            "cum_pnl": 292.44
+          },
+          {
+            "period": "2024-W13",
+            "trades": 2,
+            "wins": 2,
+            "losses": 0,
+            "pnl": 127.73,
+            "cum_pnl": 420.17
+          },
+          {
+            "period": "2024-W14",
+            "trades": 3,
+            "wins": 2,
+            "losses": 1,
+            "pnl": 23.55,
+            "cum_pnl": 443.72
+          },
+          {
+            "period": "2024-W15",
+            "trades": 6,
+            "wins": 4,
+            "losses": 2,
+            "pnl": 38.69,
+            "cum_pnl": 482.41
+          },
+          {
+            "period": "2024-W16",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 60.9,
+            "cum_pnl": 543.31
+          },
+          {
+            "period": "2024-W17",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 62.62,
+            "cum_pnl": 605.93
+          },
+          {
+            "period": "2024-W19",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 62.89,
+            "cum_pnl": 668.82
+          },
+          {
+            "period": "2024-W22",
+            "trades": 3,
+            "wins": 2,
+            "losses": 1,
+            "pnl": 19.63,
+            "cum_pnl": 688.45
+          },
+          {
+            "period": "2024-W23",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 8.93,
+            "cum_pnl": 697.38
+          },
+          {
+            "period": "2024-W24",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 62.24,
+            "cum_pnl": 759.62
+          },
+          {
+            "period": "2024-W25",
+            "trades": 2,
+            "wins": 2,
+            "losses": 0,
+            "pnl": 129.07,
+            "cum_pnl": 888.69
+          },
+          {
+            "period": "2024-W26",
+            "trades": 4,
+            "wins": 3,
+            "losses": 1,
+            "pnl": 88.01,
+            "cum_pnl": 976.7
+          },
+          {
+            "period": "2024-W27",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 63.64,
+            "cum_pnl": 1040.34
+          },
+          {
+            "period": "2024-W28",
+            "trades": 1,
+            "wins": 0,
+            "losses": 1,
+            "pnl": -101.05,
+            "cum_pnl": 939.29
+          },
+          {
+            "period": "2024-W29",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 63.26,
+            "cum_pnl": 1002.55
+          },
+          {
+            "period": "2024-W30",
+            "trades": 5,
+            "wins": 4,
+            "losses": 1,
+            "pnl": 145.68,
+            "cum_pnl": 1148.23
+          },
+          {
+            "period": "2024-W31",
+            "trades": 6,
+            "wins": 4,
+            "losses": 2,
+            "pnl": 52.23,
+            "cum_pnl": 1200.46
+          },
+          {
+            "period": "2024-W32",
+            "trades": 9,
+            "wins": 6,
+            "losses": 3,
+            "pnl": 79.1,
+            "cum_pnl": 1279.56
+          },
+          {
+            "period": "2024-W33",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 64.44,
+            "cum_pnl": 1344.0
+          },
+          {
+            "period": "2024-W34",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 63.04,
+            "cum_pnl": 1407.04
+          },
+          {
+            "period": "2024-W35",
+            "trades": 2,
+            "wins": 1,
+            "losses": 1,
+            "pnl": -40.22,
+            "cum_pnl": 1366.82
+          },
+          {
+            "period": "2024-W36",
+            "trades": 5,
+            "wins": 3,
+            "losses": 2,
+            "pnl": 51.81,
+            "cum_pnl": 1418.63
+          },
+          {
+            "period": "2024-W37",
+            "trades": 6,
+            "wins": 5,
+            "losses": 1,
+            "pnl": 200.14,
+            "cum_pnl": 1618.77
+          },
+          {
+            "period": "2024-W38",
+            "trades": 2,
+            "wins": 2,
+            "losses": 0,
+            "pnl": 74.2,
+            "cum_pnl": 1692.97
+          },
+          {
+            "period": "2024-W39",
+            "trades": 2,
+            "wins": 1,
+            "losses": 1,
+            "pnl": -36.86,
+            "cum_pnl": 1656.11
+          },
+          {
+            "period": "2024-W41",
+            "trades": 3,
+            "wins": 1,
+            "losses": 2,
+            "pnl": -140.66,
+            "cum_pnl": 1515.45
+          },
+          {
+            "period": "2024-W42",
+            "trades": 4,
+            "wins": 2,
+            "losses": 2,
+            "pnl": -127.73,
+            "cum_pnl": 1387.72
+          },
+          {
+            "period": "2024-W43",
+            "trades": 6,
+            "wins": 4,
+            "losses": 2,
+            "pnl": 48.32,
+            "cum_pnl": 1436.04
+          },
+          {
+            "period": "2024-W44",
+            "trades": 4,
+            "wins": 2,
+            "losses": 2,
+            "pnl": -82.05,
+            "cum_pnl": 1353.99
+          },
+          {
+            "period": "2024-W45",
+            "trades": 5,
+            "wins": 2,
+            "losses": 3,
+            "pnl": -185.37,
+            "cum_pnl": 1168.62
+          },
+          {
+            "period": "2024-W46",
+            "trades": 6,
+            "wins": 3,
+            "losses": 3,
+            "pnl": -115.62,
+            "cum_pnl": 1053.0
+          },
+          {
+            "period": "2024-W47",
+            "trades": 8,
+            "wins": 6,
+            "losses": 2,
+            "pnl": 175.41,
+            "cum_pnl": 1228.41
+          },
+          {
+            "period": "2024-W48",
+            "trades": 2,
+            "wins": 0,
+            "losses": 2,
+            "pnl": -206.06,
+            "cum_pnl": 1022.35
+          },
+          {
+            "period": "2024-W49",
+            "trades": 1,
+            "wins": 0,
+            "losses": 1,
+            "pnl": -100.28,
+            "cum_pnl": 922.07
+          },
+          {
+            "period": "2024-W50",
+            "trades": 6,
+            "wins": 3,
+            "losses": 3,
+            "pnl": -118.75,
+            "cum_pnl": 803.32
+          },
+          {
+            "period": "2024-W51",
+            "trades": 4,
+            "wins": 3,
+            "losses": 1,
+            "pnl": 78.73,
+            "cum_pnl": 882.05
+          },
+          {
+            "period": "2024-W52",
+            "trades": 2,
+            "wins": 1,
+            "losses": 1,
+            "pnl": -37.67,
+            "cum_pnl": 844.38
+          },
+          {
+            "period": "2025-W01",
+            "trades": 5,
+            "wins": 4,
+            "losses": 1,
+            "pnl": 140.69,
+            "cum_pnl": 985.07
+          },
+          {
+            "period": "2025-W02",
+            "trades": 5,
+            "wins": 2,
+            "losses": 3,
+            "pnl": 42.46,
+            "cum_pnl": 1027.53
+          },
+          {
+            "period": "2025-W03",
+            "trades": 2,
+            "wins": 0,
+            "losses": 2,
+            "pnl": -212.9,
+            "cum_pnl": 814.63
+          },
+          {
+            "period": "2025-W04",
+            "trades": 7,
+            "wins": 5,
+            "losses": 2,
+            "pnl": 204.54,
+            "cum_pnl": 1019.17
+          },
+          {
+            "period": "2025-W05",
+            "trades": 2,
+            "wins": 1,
+            "losses": 1,
+            "pnl": -44.92,
+            "cum_pnl": 974.25
+          },
+          {
+            "period": "2025-W06",
+            "trades": 1,
+            "wins": 0,
+            "losses": 1,
+            "pnl": -2.94,
+            "cum_pnl": 971.31
+          },
+          {
+            "period": "2025-W07",
+            "trades": 1,
+            "wins": 0,
+            "losses": 1,
+            "pnl": -98.07,
+            "cum_pnl": 873.24
+          },
+          {
+            "period": "2025-W08",
+            "trades": 3,
+            "wins": 1,
+            "losses": 2,
+            "pnl": -144.87,
+            "cum_pnl": 728.37
+          },
+          {
+            "period": "2025-W09",
+            "trades": 6,
+            "wins": 5,
+            "losses": 1,
+            "pnl": 197.52,
+            "cum_pnl": 925.89
+          },
+          {
+            "period": "2025-W10",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 57.03,
+            "cum_pnl": 982.92
+          },
+          {
+            "period": "2025-W11",
+            "trades": 4,
+            "wins": 4,
+            "losses": 0,
+            "pnl": 243.75,
+            "cum_pnl": 1226.67
+          },
+          {
+            "period": "2025-W12",
+            "trades": 2,
+            "wins": 1,
+            "losses": 1,
+            "pnl": -39.18,
+            "cum_pnl": 1187.49
+          },
+          {
+            "period": "2025-W13",
+            "trades": 3,
+            "wins": 2,
+            "losses": 1,
+            "pnl": 20.67,
+            "cum_pnl": 1208.16
+          },
+          {
+            "period": "2025-W14",
+            "trades": 7,
+            "wins": 4,
+            "losses": 3,
+            "pnl": -56.63,
+            "cum_pnl": 1151.53
+          },
+          {
+            "period": "2025-W15",
+            "trades": 8,
+            "wins": 5,
+            "losses": 3,
+            "pnl": 9.87,
+            "cum_pnl": 1161.4
+          },
+          {
+            "period": "2025-W16",
+            "trades": 1,
+            "wins": 0,
+            "losses": 1,
+            "pnl": -99.15,
+            "cum_pnl": 1062.25
+          },
+          {
+            "period": "2025-W17",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 64.68,
+            "cum_pnl": 1126.93
+          },
+          {
+            "period": "2025-W18",
+            "trades": 3,
+            "wins": 3,
+            "losses": 0,
+            "pnl": 183.16,
+            "cum_pnl": 1310.09
+          },
+          {
+            "period": "2025-W19",
+            "trades": 5,
+            "wins": 2,
+            "losses": 3,
+            "pnl": -171.36,
+            "cum_pnl": 1138.73
+          },
+          {
+            "period": "2025-W20",
+            "trades": 6,
+            "wins": 4,
+            "losses": 2,
+            "pnl": 45.69,
+            "cum_pnl": 1184.42
+          },
+          {
+            "period": "2025-W21",
+            "trades": 6,
+            "wins": 5,
+            "losses": 1,
+            "pnl": 209.11,
+            "cum_pnl": 1393.53
+          },
+          {
+            "period": "2025-W22",
+            "trades": 1,
+            "wins": 0,
+            "losses": 1,
+            "pnl": -104.69,
+            "cum_pnl": 1288.84
+          },
+          {
+            "period": "2025-W24",
+            "trades": 4,
+            "wins": 1,
+            "losses": 3,
+            "pnl": -239.1,
+            "cum_pnl": 1049.74
+          },
+          {
+            "period": "2025-W25",
+            "trades": 3,
+            "wins": 1,
+            "losses": 2,
+            "pnl": -142.16,
+            "cum_pnl": 907.58
+          },
+          {
+            "period": "2025-W26",
+            "trades": 4,
+            "wins": 2,
+            "losses": 2,
+            "pnl": 27.19,
+            "cum_pnl": 934.77
+          },
+          {
+            "period": "2025-W27",
+            "trades": 6,
+            "wins": 3,
+            "losses": 3,
+            "pnl": -115.65,
+            "cum_pnl": 819.12
+          },
+          {
+            "period": "2025-W28",
+            "trades": 9,
+            "wins": 5,
+            "losses": 4,
+            "pnl": -92.62,
+            "cum_pnl": 726.5
+          },
+          {
+            "period": "2025-W29",
+            "trades": 6,
+            "wins": 5,
+            "losses": 1,
+            "pnl": 215.31,
+            "cum_pnl": 941.81
+          },
+          {
+            "period": "2025-W30",
+            "trades": 2,
+            "wins": 1,
+            "losses": 1,
+            "pnl": -39.4,
+            "cum_pnl": 902.41
+          },
+          {
+            "period": "2025-W31",
+            "trades": 2,
+            "wins": 2,
+            "losses": 0,
+            "pnl": 125.57,
+            "cum_pnl": 1027.98
+          },
+          {
+            "period": "2025-W32",
+            "trades": 2,
+            "wins": 1,
+            "losses": 1,
+            "pnl": -41.84,
+            "cum_pnl": 986.14
+          },
+          {
+            "period": "2025-W33",
+            "trades": 2,
+            "wins": 2,
+            "losses": 0,
+            "pnl": 124.41,
+            "cum_pnl": 1110.55
+          },
+          {
+            "period": "2025-W34",
+            "trades": 2,
+            "wins": 0,
+            "losses": 2,
+            "pnl": -153.7,
+            "cum_pnl": 956.85
+          },
+          {
+            "period": "2025-W35",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 59.04,
+            "cum_pnl": 1015.89
+          },
+          {
+            "period": "2025-W36",
+            "trades": 5,
+            "wins": 4,
+            "losses": 1,
+            "pnl": 152.56,
+            "cum_pnl": 1168.45
+          },
+          {
+            "period": "2025-W37",
+            "trades": 6,
+            "wins": 5,
+            "losses": 1,
+            "pnl": 215.38,
+            "cum_pnl": 1383.83
+          },
+          {
+            "period": "2025-W38",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 61.96,
+            "cum_pnl": 1445.79
+          },
+          {
+            "period": "2025-W39",
+            "trades": 7,
+            "wins": 5,
+            "losses": 2,
+            "pnl": 110.9,
+            "cum_pnl": 1556.69
+          },
+          {
+            "period": "2025-W40",
+            "trades": 3,
+            "wins": 2,
+            "losses": 1,
+            "pnl": 22.55,
+            "cum_pnl": 1579.24
+          },
+          {
+            "period": "2025-W41",
+            "trades": 11,
+            "wins": 8,
+            "losses": 3,
+            "pnl": 179.46,
+            "cum_pnl": 1758.7
+          },
+          {
+            "period": "2025-W42",
+            "trades": 10,
+            "wins": 6,
+            "losses": 4,
+            "pnl": 31.69,
+            "cum_pnl": 1790.39
+          },
+          {
+            "period": "2025-W43",
+            "trades": 2,
+            "wins": 0,
+            "losses": 2,
+            "pnl": -185.6,
+            "cum_pnl": 1604.79
+          },
+          {
+            "period": "2025-W44",
+            "trades": 3,
+            "wins": 3,
+            "losses": 0,
+            "pnl": 184.42,
+            "cum_pnl": 1789.21
+          },
+          {
+            "period": "2025-W45",
+            "trades": 3,
+            "wins": 1,
+            "losses": 2,
+            "pnl": -142.9,
+            "cum_pnl": 1646.31
+          },
+          {
+            "period": "2025-W46",
+            "trades": 5,
+            "wins": 2,
+            "losses": 3,
+            "pnl": -173.34,
+            "cum_pnl": 1472.97
+          },
+          {
+            "period": "2025-W47",
+            "trades": 8,
+            "wins": 6,
+            "losses": 2,
+            "pnl": 172.16,
+            "cum_pnl": 1645.13
+          },
+          {
+            "period": "2025-W48",
+            "trades": 4,
+            "wins": 2,
+            "losses": 2,
+            "pnl": 8.25,
+            "cum_pnl": 1653.38
+          },
+          {
+            "period": "2025-W49",
+            "trades": 2,
+            "wins": 2,
+            "losses": 0,
+            "pnl": 127.23,
+            "cum_pnl": 1780.61
+          },
+          {
+            "period": "2025-W50",
+            "trades": 3,
+            "wins": 1,
+            "losses": 2,
+            "pnl": -141.13,
+            "cum_pnl": 1639.48
+          },
+          {
+            "period": "2025-W51",
+            "trades": 3,
+            "wins": 2,
+            "losses": 1,
+            "pnl": 23.36,
+            "cum_pnl": 1662.84
+          },
+          {
+            "period": "2025-W52",
+            "trades": 6,
+            "wins": 5,
+            "losses": 1,
+            "pnl": 207.4,
+            "cum_pnl": 1870.24
+          },
+          {
+            "period": "2026-W01",
+            "trades": 1,
+            "wins": 0,
+            "losses": 1,
+            "pnl": -97.79,
+            "cum_pnl": 1772.45
+          },
+          {
+            "period": "2026-W02",
+            "trades": 10,
+            "wins": 8,
+            "losses": 2,
+            "pnl": 289.71,
+            "cum_pnl": 2062.16
+          },
+          {
+            "period": "2026-W03",
+            "trades": 4,
+            "wins": 1,
+            "losses": 3,
+            "pnl": -214.55,
+            "cum_pnl": 1847.61
+          },
+          {
+            "period": "2026-W04",
+            "trades": 15,
+            "wins": 7,
+            "losses": 8,
+            "pnl": -260.21,
+            "cum_pnl": 1587.4
+          },
+          {
+            "period": "2026-W05",
+            "trades": 12,
+            "wins": 5,
+            "losses": 7,
+            "pnl": -336.21,
+            "cum_pnl": 1251.19
+          },
+          {
+            "period": "2026-W06",
+            "trades": 10,
+            "wins": 6,
+            "losses": 4,
+            "pnl": -55.27,
+            "cum_pnl": 1195.92
+          },
+          {
+            "period": "2026-W07",
+            "trades": 5,
+            "wins": 4,
+            "losses": 1,
+            "pnl": 140.09,
+            "cum_pnl": 1336.01
+          },
+          {
+            "period": "2026-W08",
+            "trades": 3,
+            "wins": 1,
+            "losses": 2,
+            "pnl": -21.58,
+            "cum_pnl": 1314.43
+          },
+          {
+            "period": "2026-W09",
+            "trades": 4,
+            "wins": 4,
+            "losses": 0,
+            "pnl": 244.47,
+            "cum_pnl": 1558.9
+          },
+          {
+            "period": "2026-W10",
+            "trades": 3,
+            "wins": 2,
+            "losses": 1,
+            "pnl": 15.88,
+            "cum_pnl": 1574.78
+          },
+          {
+            "period": "2026-W11",
+            "trades": 1,
+            "wins": 0,
+            "losses": 1,
+            "pnl": -97.45,
+            "cum_pnl": 1477.33
+          },
+          {
+            "period": "2026-W12",
+            "trades": 8,
+            "wins": 7,
+            "losses": 1,
+            "pnl": 332.76,
+            "cum_pnl": 1810.09
+          },
+          {
+            "period": "2026-W13",
+            "trades": 3,
+            "wins": 3,
+            "losses": 0,
+            "pnl": 179.88,
+            "cum_pnl": 1989.97
+          },
+          {
+            "period": "2026-W14",
+            "trades": 5,
+            "wins": 4,
+            "losses": 1,
+            "pnl": 126.37,
+            "cum_pnl": 2116.34
+          },
+          {
+            "period": "2026-W15",
+            "trades": 2,
+            "wins": 1,
+            "losses": 1,
+            "pnl": -22.05,
+            "cum_pnl": 2094.29
+          },
+          {
+            "period": "2026-W16",
+            "trades": 4,
+            "wins": 1,
+            "losses": 3,
+            "pnl": -233.37,
+            "cum_pnl": 1860.92
+          },
+          {
+            "period": "2026-W17",
+            "trades": 5,
+            "wins": 4,
+            "losses": 1,
+            "pnl": 142.87,
+            "cum_pnl": 2003.79
+          },
+          {
+            "period": "2026-W18",
+            "trades": 3,
+            "wins": 2,
+            "losses": 1,
+            "pnl": 33.2,
+            "cum_pnl": 2036.99
+          },
+          {
+            "period": "2026-W19",
+            "trades": 7,
+            "wins": 6,
+            "losses": 1,
+            "pnl": 275.51,
+            "cum_pnl": 2312.5
+          },
+          {
+            "period": "2026-W20",
+            "trades": 2,
+            "wins": 1,
+            "losses": 1,
+            "pnl": -35.18,
+            "cum_pnl": 2277.32
+          },
+          {
+            "period": "2026-W21",
+            "trades": 2,
+            "wins": 1,
+            "losses": 1,
+            "pnl": -33.91,
+            "cum_pnl": 2243.41
+          },
+          {
+            "period": "2026-W22",
+            "trades": 13,
+            "wins": 10,
+            "losses": 3,
+            "pnl": 378.2,
+            "cum_pnl": 2621.61
+          },
+          {
+            "period": "2026-W23",
+            "trades": 5,
+            "wins": 5,
+            "losses": 0,
+            "pnl": 301.48,
+            "cum_pnl": 2923.09
+          },
+          {
+            "period": "2026-W24",
+            "trades": 9,
+            "wins": 6,
+            "losses": 3,
+            "pnl": 56.12,
+            "cum_pnl": 2979.21
+          },
+          {
+            "period": "2026-W25",
+            "trades": 8,
+            "wins": 5,
+            "losses": 3,
+            "pnl": 2.22,
+            "cum_pnl": 2981.43
+          },
+          {
+            "period": "2026-W26",
+            "trades": 6,
+            "wins": 5,
+            "losses": 1,
+            "pnl": 210.38,
+            "cum_pnl": 3191.81
+          },
+          {
+            "period": "2026-W27",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 58.26,
+            "cum_pnl": 3250.07
+          },
+          {
+            "period": "2026-W28",
+            "trades": 5,
+            "wins": 4,
+            "losses": 1,
+            "pnl": 152.84,
+            "cum_pnl": 3402.91
+          },
+          {
+            "period": "2026-W29",
+            "trades": 5,
+            "wins": 3,
+            "losses": 2,
+            "pnl": -0.97,
+            "cum_pnl": 3401.94
+          },
+          {
+            "period": "2026-W30",
+            "trades": 3,
+            "wins": 3,
+            "losses": 0,
+            "pnl": 187.98,
+            "cum_pnl": 3589.92
+          },
+          {
+            "period": "2026-W31",
+            "trades": 8,
+            "wins": 5,
+            "losses": 3,
+            "pnl": 81.77,
+            "cum_pnl": 3671.69
+          },
+          {
+            "period": "2026-W32",
+            "trades": 4,
+            "wins": 3,
+            "losses": 1,
+            "pnl": 176.66,
+            "cum_pnl": 3848.35
+          },
+          {
+            "period": "2026-W33",
+            "trades": 2,
+            "wins": 1,
+            "losses": 1,
+            "pnl": -47.64,
+            "cum_pnl": 3800.71
+          },
+          {
+            "period": "2026-W34",
+            "trades": 6,
+            "wins": 4,
+            "losses": 2,
+            "pnl": -4.19,
+            "cum_pnl": 3796.52
+          },
+          {
+            "period": "2026-W35",
+            "trades": 5,
+            "wins": 4,
+            "losses": 1,
+            "pnl": 157.55,
+            "cum_pnl": 3954.07
+          },
+          {
+            "period": "2026-W36",
+            "trades": 7,
+            "wins": 4,
+            "losses": 3,
+            "pnl": -64.63,
+            "cum_pnl": 3889.44
+          },
+          {
+            "period": "2026-W37",
+            "trades": 5,
+            "wins": 4,
+            "losses": 1,
+            "pnl": 142.6,
+            "cum_pnl": 4032.04
+          },
+          {
+            "period": "2026-W38",
+            "trades": 6,
+            "wins": 2,
+            "losses": 4,
+            "pnl": -240.84,
+            "cum_pnl": 3791.2
+          },
+          {
+            "period": "2026-W39",
+            "trades": 2,
+            "wins": 1,
+            "losses": 1,
+            "pnl": -37.54,
+            "cum_pnl": 3753.66
+          },
+          {
+            "period": "2026-W40",
+            "trades": 5,
+            "wins": 3,
+            "losses": 2,
+            "pnl": -18.26,
+            "cum_pnl": 3735.4
+          },
+          {
+            "period": "2026-W41",
+            "trades": 3,
+            "wins": 1,
+            "losses": 2,
+            "pnl": -138.27,
+            "cum_pnl": 3597.13
+          },
+          {
+            "period": "2026-W42",
+            "trades": 4,
+            "wins": 2,
+            "losses": 2,
+            "pnl": -75.79,
+            "cum_pnl": 3521.34
+          },
+          {
+            "period": "2026-W43",
+            "trades": 7,
+            "wins": 4,
+            "losses": 3,
+            "pnl": -73.41,
+            "cum_pnl": 3447.93
+          },
+          {
+            "period": "2026-W44",
+            "trades": 2,
+            "wins": 1,
+            "losses": 1,
+            "pnl": -65.73,
+            "cum_pnl": 3382.2
+          },
+          {
+            "period": "2026-W45",
+            "trades": 10,
+            "wins": 9,
+            "losses": 1,
+            "pnl": 448.09,
+            "cum_pnl": 3830.29
+          },
+          {
+            "period": "2026-W46",
+            "trades": 6,
+            "wins": 5,
+            "losses": 1,
+            "pnl": 202.7,
+            "cum_pnl": 4032.99
+          },
+          {
+            "period": "2026-W47",
+            "trades": 12,
+            "wins": 10,
+            "losses": 2,
+            "pnl": 411.0,
+            "cum_pnl": 4443.99
+          },
+          {
+            "period": "2026-W48",
+            "trades": 7,
+            "wins": 4,
+            "losses": 3,
+            "pnl": -50.28,
+            "cum_pnl": 4393.71
+          },
+          {
+            "period": "2026-W49",
+            "trades": 8,
+            "wins": 5,
+            "losses": 3,
+            "pnl": -11.72,
+            "cum_pnl": 4381.99
+          },
+          {
+            "period": "2026-W50",
+            "trades": 6,
+            "wins": 4,
+            "losses": 2,
+            "pnl": 115.93,
+            "cum_pnl": 4497.92
+          },
+          {
+            "period": "2026-W51",
+            "trades": 3,
+            "wins": 1,
+            "losses": 2,
+            "pnl": -68.21,
+            "cum_pnl": 4429.71
+          }
+        ],
+        "monthly": [
+          {
+            "period": "2023-12",
+            "trades": 1,
+            "wins": 1,
+            "losses": 0,
+            "pnl": 64.84,
+            "cum_pnl": 64.84
+          },
+          {
+            "period": "2024-01",
+            "trades": 3,
+            "wins": 1,
+            "losses": 2,
+            "pnl": -138.28,
+            "cum_pnl": -73.44
+          },
+          {
+            "period": "2024-03",
+            "trades": 13,
+            "wins": 11,
+            "losses": 2,
+            "pnl": 493.61,
+            "cum_pnl": 420.17
+          },
+          {
+            "period": "2024-04",
+            "trades": 11,
+            "wins": 8,
+            "losses": 3,
+            "pnl": 185.76,
+            "cum_pnl": 605.93
+          },
+          {
+            "period": "2024-05",
+            "trades": 4,
+            "wins": 3,
+            "losses": 1,
+            "pnl": 82.52,
+            "cum_pnl": 688.45
+          },
+          {
+            "period": "2024-06",
+            "trades": 8,
+            "wins": 7,
+            "losses": 1,
+            "pnl": 288.25,
+            "cum_pnl": 976.7
+          },
+          {
+            "period": "2024-07",
+            "trades": 12,
+            "wins": 10,
+            "losses": 2,
+            "pnl": 423.6,
+            "cum_pnl": 1400.3
+          },
+          {
+            "period": "2024-08",
+            "trades": 15,
+            "wins": 9,
+            "losses": 6,
+            "pnl": -33.48,
+            "cum_pnl": 1366.82
+          },
+          {
+            "period": "2024-09",
+            "trades": 15,
+            "wins": 11,
+            "losses": 4,
+            "pnl": 289.29,
+            "cum_pnl": 1656.11
+          },
+          {
+            "period": "2024-10",
+            "trades": 17,
+            "wins": 9,
+            "losses": 8,
+            "pnl": -302.12,
+            "cum_pnl": 1353.99
+          },
+          {
+            "period": "2024-11",
+            "trades": 20,
+            "wins": 11,
+            "losses": 9,
+            "pnl": -229.04,
+            "cum_pnl": 1124.95
+          },
+          {
+            "period": "2024-12",
+            "trades": 17,
+            "wins": 10,
+            "losses": 7,
+            "pnl": -98.14,
+            "cum_pnl": 1026.81
+          },
+          {
+            "period": "2025-01",
+            "trades": 18,
+            "wins": 9,
+            "losses": 9,
+            "pnl": -52.56,
+            "cum_pnl": 974.25
+          },
+          {
+            "period": "2025-02",
+            "trades": 11,
+            "wins": 6,
+            "losses": 5,
+            "pnl": -48.36,
+            "cum_pnl": 925.89
+          },
+          {
+            "period": "2025-03",
+            "trades": 13,
+            "wins": 9,
+            "losses": 4,
+            "pnl": 135.49,
+            "cum_pnl": 1061.38
+          },
+          {
+            "period": "2025-04",
+            "trades": 15,
+            "wins": 10,
+            "losses": 5,
+            "pnl": 127.14,
+            "cum_pnl": 1188.52
+          },
+          {
+            "period": "2025-05",
+            "trades": 20,
+            "wins": 13,
+            "losses": 7,
+            "pnl": 100.32,
+            "cum_pnl": 1288.84
+          },
+          {
+            "period": "2025-06",
+            "trades": 11,
+            "wins": 4,
+            "losses": 7,
+            "pnl": -354.07,
+            "cum_pnl": 934.77
+          },
+          {
+            "period": "2025-07",
+            "trades": 24,
+            "wins": 15,
+            "losses": 9,
+            "pnl": 30.18,
+            "cum_pnl": 964.95
+          },
+          {
+            "period": "2025-08",
+            "trades": 8,
+            "wins": 5,
+            "losses": 3,
+            "pnl": 50.94,
+            "cum_pnl": 1015.89
+          },
+          {
+            "period": "2025-09",
+            "trades": 20,
+            "wins": 16,
+            "losses": 4,
+            "pnl": 598.6,
+            "cum_pnl": 1614.49
+          },
+          {
+            "period": "2025-10",
+            "trades": 28,
+            "wins": 18,
+            "losses": 10,
+            "pnl": 174.72,
+            "cum_pnl": 1789.21
+          },
+          {
+            "period": "2025-11",
+            "trades": 20,
+            "wins": 11,
+            "losses": 9,
+            "pnl": -135.83,
+            "cum_pnl": 1653.38
+          },
+          {
+            "period": "2025-12",
+            "trades": 15,
+            "wins": 10,
+            "losses": 5,
+            "pnl": 119.07,
+            "cum_pnl": 1772.45
+          },
+          {
+            "period": "2026-01",
+            "trades": 41,
+            "wins": 21,
+            "losses": 20,
+            "pnl": -521.26,
+            "cum_pnl": 1251.19
+          },
+          {
+            "period": "2026-02",
+            "trades": 22,
+            "wins": 15,
+            "losses": 7,
+            "pnl": 307.71,
+            "cum_pnl": 1558.9
+          },
+          {
+            "period": "2026-03",
+            "trades": 18,
+            "wins": 14,
+            "losses": 4,
+            "pnl": 442.49,
+            "cum_pnl": 2001.39
+          },
+          {
+            "period": "2026-04",
+            "trades": 16,
+            "wins": 10,
+            "losses": 6,
+            "pnl": 35.6,
+            "cum_pnl": 2036.99
+          },
+          {
+            "period": "2026-05",
+            "trades": 24,
+            "wins": 18,
+            "losses": 6,
+            "pnl": 584.62,
+            "cum_pnl": 2621.61
+          },
+          {
+            "period": "2026-06",
+            "trades": 28,
+            "wins": 21,
+            "losses": 7,
+            "pnl": 570.2,
+            "cum_pnl": 3191.81
+          },
+          {
+            "period": "2026-07",
+            "trades": 22,
+            "wins": 16,
+            "losses": 6,
+            "pnl": 479.88,
+            "cum_pnl": 3671.69
+          },
+          {
+            "period": "2026-08",
+            "trades": 20,
+            "wins": 13,
+            "losses": 7,
+            "pnl": 144.63,
+            "cum_pnl": 3816.32
+          },
+          {
+            "period": "2026-09",
+            "trades": 19,
+            "wins": 11,
+            "losses": 8,
+            "pnl": -94.71,
+            "cum_pnl": 3721.61
+          },
+          {
+            "period": "2026-10",
+            "trades": 19,
+            "wins": 10,
+            "losses": 9,
+            "pnl": -339.41,
+            "cum_pnl": 3382.2
+          },
+          {
+            "period": "2026-11",
+            "trades": 36,
+            "wins": 29,
+            "losses": 7,
+            "pnl": 1070.92,
+            "cum_pnl": 4453.12
+          },
+          {
+            "period": "2026-12",
+            "trades": 16,
+            "wins": 9,
+            "losses": 7,
+            "pnl": -23.41,
+            "cum_pnl": 4429.71
+          }
+        ],
+        "years": {
+          "year1": {
+            "trades": 130,
+            "wins": 86,
+            "losses": 44,
+            "breakevens": 0,
+            "wr_pct": 66.15,
+            "pf": 1.187,
+            "net_pnl": 825.15,
+            "roi_pct": 8.25,
+            "max_dd_usd": 1018.86,
+            "max_dd_pct": 8.67,
+            "avg_win": 60.99,
+            "avg_loss": -100.46,
+            "expectancy": 6.35,
+            "green_weeks": 29,
+            "total_weeks": 42,
+            "green_weeks_pct": 69.05,
+            "worst_week": {
+              "period": "2024-W48",
+              "pnl": -206.06
+            },
+            "best_week": {
+              "period": "2024-W37",
+              "pnl": 200.14
+            },
+            "green_months": 7,
+            "total_months": 12,
+            "green_months_pct": 58.33,
+            "worst_month": {
+              "period": "2024-10",
+              "pnl": -302.12
+            },
+            "best_month": {
+              "period": "2024-03",
+              "pnl": 493.61
+            }
+          },
+          "year2": {
+            "trades": 202,
+            "wins": 126,
+            "losses": 76,
+            "breakevens": 0,
+            "wr_pct": 62.38,
+            "pf": 1.121,
+            "net_pnl": 837.69,
+            "roi_pct": 8.38,
+            "max_dd_usd": 729.39,
+            "max_dd_pct": 6.9,
+            "avg_win": 61.64,
+            "avg_loss": -91.17,
+            "expectancy": 4.15,
+            "green_weeks": 30,
+            "total_weeks": 52,
+            "green_weeks_pct": 57.69,
+            "worst_week": {
+              "period": "2025-W24",
+              "pnl": -239.1
+            },
+            "best_week": {
+              "period": "2025-W11",
+              "pnl": 243.75
+            },
+            "green_months": 9,
+            "total_months": 13,
+            "green_months_pct": 69.23,
+            "worst_month": {
+              "period": "2025-06",
+              "pnl": -354.07
+            },
+            "best_month": {
+              "period": "2025-09",
+              "pnl": 598.6
+            }
+          },
+          "year3_blind": {
+            "trades": 288,
+            "wins": 192,
+            "losses": 96,
+            "breakevens": 0,
+            "wr_pct": 66.67,
+            "pf": 1.316,
+            "net_pnl": 2766.87,
+            "roi_pct": 27.67,
+            "max_dd_usd": 1097.17,
+            "max_dd_pct": 10.45,
+            "avg_win": 59.97,
+            "avg_loss": -91.12,
+            "expectancy": 9.61,
+            "green_weeks": 27,
+            "total_weeks": 52,
+            "green_weeks_pct": 51.92,
+            "worst_week": {
+              "period": "2026-W05",
+              "pnl": -336.21
+            },
+            "best_week": {
+              "period": "2026-W45",
+              "pnl": 448.09
+            },
+            "green_months": 9,
+            "total_months": 13,
+            "green_months_pct": 69.23,
+            "worst_month": {
+              "period": "2026-01",
+              "pnl": -521.26
+            },
+            "best_month": {
+              "period": "2026-11",
+              "pnl": 1070.92
+            }
+          }
+        },
+        "slots": {
+          "BTC/USD|15m|SWARM_PDH_PDL_LIQ_RECLAIM": {
+            "trades": 129,
+            "wins": 79,
+            "losses": 50,
+            "breakevens": 0,
+            "wr_pct": 61.24,
+            "pf": 1.002,
+            "net_pnl": 8.56,
+            "roi_pct": 0.09,
+            "max_dd_usd": 874.38,
+            "max_dd_pct": 8.43,
+            "avg_win": 58.03,
+            "avg_loss": -91.51,
+            "expectancy": 0.07,
+            "green_weeks": 37,
+            "total_weeks": 67,
+            "green_weeks_pct": 55.22,
+            "worst_week": {
+              "period": "2024-W46",
+              "pnl": -238.95
+            },
+            "best_week": {
+              "period": "2026-W47",
+              "pnl": 238.75
+            },
+            "green_months": 16,
+            "total_months": 28,
+            "green_months_pct": 57.14,
+            "worst_month": {
+              "period": "2024-11",
+              "pnl": -379.29
+            },
+            "best_month": {
+              "period": "2026-11",
+              "pnl": 676.34
+            }
+          },
+          "XAU/USD|15m|SWARM_GOLD_SESSION_PULLBACK_LIMIT": {
+            "trades": 491,
+            "wins": 325,
+            "losses": 166,
+            "breakevens": 0,
+            "wr_pct": 66.19,
+            "pf": 1.285,
+            "net_pnl": 4421.15,
+            "roi_pct": 44.21,
+            "max_dd_usd": 1029.11,
+            "max_dd_pct": 8.35,
+            "avg_win": 61.36,
+            "avg_loss": -93.5,
+            "expectancy": 9.0,
+            "green_weeks": 88,
+            "total_weeks": 140,
+            "green_weeks_pct": 62.86,
+            "worst_week": {
+              "period": "2026-W05",
+              "pnl": -452.37
+            },
+            "best_week": {
+              "period": "2026-W02",
+              "pnl": 389.97
+            },
+            "green_months": 24,
+            "total_months": 36,
+            "green_months_pct": 66.67,
+            "worst_month": {
+              "period": "2026-01",
+              "pnl": -540.73
+            },
+            "best_month": {
+              "period": "2026-03",
+              "pnl": 537.63
+            }
+          }
+        },
+        "data_warnings": [],
+        "engine_stats": {
+          "total_trades": 620,
+          "news_blackout_blocks": 453,
+          "strategy_daily_sl_lockouts": {}
+        }
+      },
+      "gates": {
+        "tier1_weekly": {
+          "pass": false,
+          "wr_ge_70": false,
+          "green_weeks_ge_75": false,
+          "green_weeks_ge_85_stretch": false,
+          "worst_week_ge_neg350": true
+        },
+        "tier2_monthly": {
+          "pass": false,
+          "green_months_ge_85": false,
+          "green_months_ge_90_stretch": false,
+          "worst_month_ge_neg500": false
+        },
+        "tier3_3year_blind": {
+          "pass": false,
+          "year1_positive": true,
+          "year2_positive": true,
+          "year3_blind_positive": true,
+          "pf_3y_ge_1_35": false,
+          "pf_each_year_ge_1_25": false,
+          "max_dd_le_12pct": true,
+          "year3_wr_ge_68": false,
+          "year3_pf_ge_1_25": true
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "name": "swarm_combined_3slot_mo3",
+  "slots": [
+    {
+      "symbol": "BTC/USD",
+      "timeframe": "5m",
+      "strategy": "SWEEP_RECLAIM_LIMIT_3M5M",
+      "overrides": {
+        "wick_min_ratio": 0.55,
+        "tp1_rr_mult": 0.65,
+        "tp1_pct": 100.0
+      }
+    },
+    {
+      "symbol": "BTC/USD",
+      "timeframe": "15m",
+      "strategy": "SWARM_PDH_PDL_LIQ_RECLAIM",
+      "overrides": {}
+    },
+    {
+      "symbol": "BTC/USD",
+      "timeframe": "15m",
+      "strategy": "SWARM_MOMENTUM_MICRO_FLAG",
+      "overrides": {}
+    }
+  ],
+  "extra_cfg": {
+    "max_open_per_symbol": 3,
+    "max_micro_concurrent": 3
+  }
+}

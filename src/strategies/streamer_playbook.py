@@ -27,6 +27,7 @@ import numpy as np
 import pandas as pd
 from .micro_scalp_strategies import MICRO_SCALP_STRATEGY_MAP, MICRO_SCALP_METADATA
 from .sniper_strategies import SNIPER_STRATEGY_MAP
+from .swarm_scalp_strategies import SWARM_STRATEGY_MAP
 
 
 def compute_playbook_safe_atr(df: pd.DataFrame, atr: float, current_price: float, symbol: Optional[str] = None) -> float:
@@ -5593,7 +5594,9 @@ class MasterStreamerPlaybook:
         'TOBY_CRABEL': TobyCrabelStrategy,
         'LINDA_RASCHKE': LindaRaschkeStrategy,
         **MICRO_SCALP_STRATEGY_MAP,
-        **SNIPER_STRATEGY_MAP
+        **SNIPER_STRATEGY_MAP,
+        'SWARM_PDH_PDL_LIQ_RECLAIM': SWARM_STRATEGY_MAP['SWARM_PDH_PDL_LIQ_RECLAIM'],
+        'SWARM_GOLD_SESSION_PULLBACK_LIMIT': SWARM_STRATEGY_MAP['SWARM_GOLD_SESSION_PULLBACK_LIMIT'],
     })
 
     @classmethod

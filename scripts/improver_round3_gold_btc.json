@@ -1,0 +1,50 @@
+[
+  {
+    "label": "CONNORS_XAU15m_R15_TP070",
+    "strategy": "CONNORS_MULTI_BAR_RSI2_5M",
+    "symbol": "XAU/USD",
+    "tf": "15m",
+    "ov": {"rsi_thresh": 15.0, "tp1_rr_mult": 0.70, "tp1_pct": 100.0},
+    "scenarios": ["S3_RAW_FRICTION", "S2_STD_FRICTION"]
+  },
+  {
+    "label": "CONNORS_BTC15m_R15_TP070",
+    "strategy": "CONNORS_MULTI_BAR_RSI2_5M",
+    "symbol": "BTC/USD",
+    "tf": "15m",
+    "ov": {"rsi_thresh": 15.0, "tp1_rr_mult": 0.70, "tp1_pct": 100.0},
+    "scenarios": ["S3_RAW_FRICTION", "S2_STD_FRICTION"]
+  },
+  {
+    "label": "ORB_XAU5m_RR070_HTF_NOBE",
+    "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+    "symbol": "XAU/USD",
+    "tf": "5m",
+    "ov": {"tp1_rr_mult": 0.70, "tp1_pct": 100.0, "orb_no_early_be": true, "orb_htf_ema_filter": true},
+    "scenarios": ["S3_RAW_FRICTION", "S2_STD_FRICTION"]
+  },
+  {
+    "label": "SNIPER_XAU15m_ROLL_TP080",
+    "strategy": "SNIPER_LIQUIDITY_BOS_FVG",
+    "symbol": "XAU/USD",
+    "tf": "15m",
+    "ov": {"tp1_rr_mult": 0.80, "max_spread_atr_ratio": 0.18, "block_rollover": true},
+    "scenarios": ["S3_RAW_FRICTION", "S2_STD_FRICTION"]
+  },
+  {
+    "label": "SNIPER_BTC15m_TP080",
+    "strategy": "SNIPER_LIQUIDITY_BOS_FVG",
+    "symbol": "BTC/USD",
+    "tf": "15m",
+    "ov": {"tp1_rr_mult": 0.80, "max_spread_atr_ratio": 0.18},
+    "scenarios": ["S3_RAW_FRICTION", "S2_STD_FRICTION"]
+  },
+  {
+    "label": "NC_BTC5m_W55_VOL135",
+    "strategy": "NEXT_CANDLE_MICRO_3M5M",
+    "symbol": "BTC/USD",
+    "tf": "5m",
+    "ov": {"wick_min_ratio": 0.55, "min_vol_ratio": 1.35, "tp1_rr_mult": 0.65},
+    "scenarios": ["S3_RAW_FRICTION"]
+  }
+]

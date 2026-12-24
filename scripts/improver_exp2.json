@@ -1,0 +1,66 @@
+[
+  {
+    "label": "SR_BTC5m_ADX30_ROLL",
+    "strategy": "SWEEP_RECLAIM_LIMIT_3M5M",
+    "symbol": "BTC/USD",
+    "tf": "5m",
+    "ov": {"wick_min_ratio": 0.55, "tp1_rr_mult": 0.65, "tp1_pct": 100.0, "max_adx_15m": 30.0, "block_rollover": true, "min_atr_spread_ratio": 4.0},
+    "scenarios": ["S3_RAW_FRICTION"]
+  },
+  {
+    "label": "SR_BTC5m_ADX26_TP075",
+    "strategy": "SWEEP_RECLAIM_LIMIT_3M5M",
+    "symbol": "BTC/USD",
+    "tf": "5m",
+    "ov": {"wick_min_ratio": 0.55, "tp1_rr_mult": 0.75, "tp1_pct": 100.0, "max_adx_15m": 26.0, "block_rollover": true, "min_atr_spread_ratio": 4.0},
+    "scenarios": ["S3_RAW_FRICTION"]
+  },
+  {
+    "label": "NC_BTC5m_BASE",
+    "strategy": "NEXT_CANDLE_MICRO_3M5M",
+    "symbol": "BTC/USD",
+    "tf": "5m",
+    "ov": {},
+    "scenarios": ["S3_RAW_FRICTION"]
+  },
+  {
+    "label": "NC_BTC5m_ROLL_ADX30",
+    "strategy": "NEXT_CANDLE_MICRO_3M5M",
+    "symbol": "BTC/USD",
+    "tf": "5m",
+    "ov": {"block_rollover": true, "max_adx_15m": 30.0, "min_atr_spread_ratio": 4.0},
+    "scenarios": ["S3_RAW_FRICTION"]
+  },
+  {
+    "label": "NC_BTC5m_WICK55_TP075",
+    "strategy": "NEXT_CANDLE_MICRO_3M5M",
+    "symbol": "BTC/USD",
+    "tf": "5m",
+    "ov": {"wick_min_ratio": 0.55, "min_vol_ratio": 1.35, "tp1_rr_mult": 0.75, "block_rollover": true, "max_adx_15m": 28.0, "min_atr_spread_ratio": 4.0},
+    "scenarios": ["S3_RAW_FRICTION"]
+  },
+  {
+    "label": "ORB_XAU5m_BASE",
+    "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+    "symbol": "XAU/USD",
+    "tf": "5m",
+    "ov": {},
+    "scenarios": ["S2_STD_FRICTION", "S3_RAW_FRICTION"]
+  },
+  {
+    "label": "ORB_XAU5m_RR080_NOBE",
+    "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+    "symbol": "XAU/USD",
+    "tf": "5m",
+    "ov": {"tp1_rr_mult": 0.80, "tp1_pct": 100.0, "orb_no_early_be": true},
+    "scenarios": ["S2_STD_FRICTION", "S3_RAW_FRICTION"]
+  },
+  {
+    "label": "ORB_XAU5m_RR080_HTF",
+    "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+    "symbol": "XAU/USD",
+    "tf": "5m",
+    "ov": {"tp1_rr_mult": 0.80, "tp1_pct": 100.0, "orb_no_early_be": true, "orb_htf_ema_filter": true},
+    "scenarios": ["S2_STD_FRICTION", "S3_RAW_FRICTION"]
+  }
+]

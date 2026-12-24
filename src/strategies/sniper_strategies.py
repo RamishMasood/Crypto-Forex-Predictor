@@ -87,6 +87,17 @@ class SniperLiquidityBosFvgStrategy:
         if cur_atr <= 0:
             return _hold(cls, "WAIT_ATR", "Invalid ATR")
 
+        # Optional spread-to-ATR & rollover guard (preserves behavior unless passed)
+        sp_price = float(kwargs.get("spread_price", 0.0) or 0.0)
+        max_sp_atr = float(kwargs.get("max_spread_atr_ratio", 0.22) or 0.22)
+        if sp_price > 0 and max_sp_atr > 0 and (sp_price / cur_atr) > max_sp_atr:
+            return _hold(cls, "SPREAD_HIGH", f"spread/ATR {sp_price / cur_atr:.3f} > {max_sp_atr:.2f}")
+        if bool(kwargs.get("block_rollover", False)) and "timestamp" in df.columns:
+            _ts_last = pd.to_datetime(df["timestamp"].iloc[-1], utc=True)
+            _mins = int(_ts_last.hour) * 60 + int(_ts_last.minute)
+            if 1260 <= _mins < 1395:
+                return _hold(cls, "ROLLOVER_BLOCK", f"Rollover blackout ({_ts_last.strftime('%H:%M UTC')})")
+
         h = df["high"].astype(float)
         l = df["low"].astype(float)
         c = df["close"].astype(float)
@@ -113,14 +124,16 @@ class SniperLiquidityBosFvgStrategy:
             action = "BUY"
             lim_p = (c0_hi + c2_lo) / 2.0
             sl_p = min(recent_lo - 0.25 * cur_atr, lim_p - 1.0 * cur_atr)
-            risk_d = abs(lim_p - sl_p)
+            risk_d = max(abs(lim_p - sl_p), (4.0 * sp_price) if sp_price > 0 else 0.0)
+            sl_p = lim_p - risk_d
             tp1 = lim_p + tp1_rr * risk_d
             tp2 = lim_p + max(tp1_rr, 1.8) * risk_d
         elif bear_bias and recent_hi > prev_hi and c2_hi < c0_lo and c1_body >= disp_mult * cur_atr and float(c.iloc[-1]) < prev_hi:
             action = "SELL"
             lim_p = (c0_lo + c2_hi) / 2.0
             sl_p = max(recent_hi + 0.25 * cur_atr, lim_p + 1.0 * cur_atr)
-            risk_d = abs(lim_p - sl_p)
+            risk_d = max(abs(lim_p - sl_p), (4.0 * sp_price) if sp_price > 0 else 0.0)
+            sl_p = lim_p + risk_d
             tp1 = lim_p - tp1_rr * risk_d
             tp2 = lim_p - max(tp1_rr, 1.8) * risk_d
         else:

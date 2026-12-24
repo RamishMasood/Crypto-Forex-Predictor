@@ -1,0 +1,21 @@
+{
+  "name": "swarm_2slot_15m_mo2",
+  "slots": [
+    {
+      "symbol": "BTC/USD",
+      "timeframe": "15m",
+      "strategy": "SWARM_PDH_PDL_LIQ_RECLAIM",
+      "overrides": {}
+    },
+    {
+      "symbol": "BTC/USD",
+      "timeframe": "15m",
+      "strategy": "SWARM_MOMENTUM_MICRO_FLAG",
+      "overrides": {}
+    }
+  ],
+  "extra_cfg": {
+    "max_open_per_symbol": 2,
+    "max_micro_concurrent": 2
+  }
+}

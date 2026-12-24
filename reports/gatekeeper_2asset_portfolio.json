@@ -1,0 +1,27 @@
+{
+  "name": "swarm_2asset_btc_reclaim_v3_plus_gold_pullback",
+  "slots": [
+    {
+      "symbol": "BTC/USD",
+      "timeframe": "15m",
+      "strategy": "SWARM_PDH_PDL_LIQ_RECLAIM",
+      "overrides": {
+        "wick_min_ratio": 0.55,
+        "tp1_rr_mult": 0.60
+      }
+    },
+    {
+      "symbol": "XAU/USD",
+      "timeframe": "15m",
+      "strategy": "SWARM_GOLD_SESSION_PULLBACK_LIMIT",
+      "overrides": {}
+    }
+  ],
+  "extra_cfg": {
+    "tp1_booking_pct": 100.0,
+    "tp2_booking_pct": 0.0,
+    "tp3_booking_pct": 0.0,
+    "max_open_per_symbol": 1,
+    "max_micro_concurrent": 2
+  }
+}

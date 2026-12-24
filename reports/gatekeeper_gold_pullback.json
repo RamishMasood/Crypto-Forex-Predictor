@@ -1,0 +1,18 @@
+{
+  "name": "swarm_gold_session_pullback_xau15m",
+  "slots": [
+    {
+      "symbol": "XAU/USD",
+      "timeframe": "15m",
+      "strategy": "SWARM_GOLD_SESSION_PULLBACK_LIMIT",
+      "overrides": {}
+    }
+  ],
+  "extra_cfg": {
+    "tp1_booking_pct": 100.0,
+    "tp2_booking_pct": 0.0,
+    "tp3_booking_pct": 0.0,
+    "max_open_per_symbol": 1,
+    "max_micro_concurrent": 1
+  }
+}

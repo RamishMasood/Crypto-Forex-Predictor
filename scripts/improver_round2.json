@@ -1,0 +1,26 @@
+[
+  {
+    "label": "SR_BTC15m_S4",
+    "strategy": "SWEEP_RECLAIM_LIMIT_3M5M",
+    "symbol": "BTC/USD",
+    "tf": "15m",
+    "ov": {"wick_min_ratio": 0.55, "tp1_rr_mult": 0.65, "tp1_pct": 100.0},
+    "scenarios": ["S2_STD_FRICTION", "S3_RAW_FRICTION"]
+  },
+  {
+    "label": "ORB_XAU5m_RR070_HTF_NOBE",
+    "strategy": "SESSION_MICRO_ORB_BREAKOUT",
+    "symbol": "XAU/USD",
+    "tf": "5m",
+    "ov": {"tp1_rr_mult": 0.70, "tp1_pct": 100.0, "orb_no_early_be": true, "orb_htf_ema_filter": true},
+    "scenarios": ["S2_STD_FRICTION", "S3_RAW_FRICTION"]
+  },
+  {
+    "label": "NC_BTC5m_W55_VOL135",
+    "strategy": "NEXT_CANDLE_MICRO_3M5M",
+    "symbol": "BTC/USD",
+    "tf": "5m",
+    "ov": {"wick_min_ratio": 0.55, "min_vol_ratio": 1.35, "tp1_rr_mult": 0.65},
+    "scenarios": ["S3_RAW_FRICTION"]
+  }
+]

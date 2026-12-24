@@ -280,7 +280,11 @@ def _get_utc_series(df: pd.DataFrame) -> Optional[pd.Series]:
     """Returns a UTC DatetimeIndex/Series aligned to df rows, or None."""
     try:
         if "timestamp" in df.columns:
-            return pd.to_datetime(df["timestamp"], utc=True, errors="coerce")
+            col = df["timestamp"]
+            dt_tz = getattr(col.dtype, "tz", None)
+            if dt_tz is not None and str(dt_tz) == "UTC":
+                return col
+            return pd.to_datetime(col, utc=True, errors="coerce")
         if isinstance(df.index, pd.DatetimeIndex):
             idx = df.index.tz_convert("UTC") if df.index.tzinfo is not None else df.index.tz_localize("UTC")
             return pd.Series(idx, index=df.index)
@@ -341,11 +345,47 @@ def _rsi(c: np.ndarray, period: int = 14) -> np.ndarray:
 
 
 def _adx(h: np.ndarray, l: np.ndarray, c: np.ndarray, period: int = 14) -> np.ndarray:
-    if len(c) < period + 2:
-        return np.full(len(c), 20.0, dtype=float)
-    h_s = pd.Series(h, dtype=float)
-    l_s = pd.Series(l, dtype=float)
-    c_s = pd.Series(c, dtype=float)
+    n = len(c)
+    if n < period + 2:
+        return np.full(n, 20.0, dtype=float)
+    ha = np.asarray(h, dtype=float)
+    la = np.asarray(l, dtype=float)
+    ca = np.asarray(c, dtype=float)
+    if _sp_lfilter is not None and not (np.isnan(ha).any() or np.isnan(la).any() or np.isnan(ca).any()):
+        up_m = np.empty(n, dtype=float)
+        dn_m = np.empty(n, dtype=float)
+        up_m[0] = np.nan
+        dn_m[0] = np.nan
+        up_m[1:] = ha[1:] - ha[:-1]
+        dn_m[1:] = -(la[1:] - la[:-1])
+        p_dm = np.where((up_m > dn_m) & (up_m > 0.0), up_m, 0.0)
+        m_dm = np.where((dn_m > up_m) & (dn_m > 0.0), dn_m, 0.0)
+        tr = np.empty(n, dtype=float)
+        tr[0] = ha[0] - la[0]
+        c_prev = ca[:-1]
+        tr[1:] = np.maximum(ha[1:] - la[1:], np.maximum(np.abs(ha[1:] - c_prev), np.abs(la[1:] - c_prev)))
+        alpha = 1.0 / float(period)
+        b = np.array([alpha], dtype=float)
+        denom = np.array([1.0, -(1.0 - alpha)], dtype=float)
+        atr_a, _ = _sp_lfilter(b, denom, tr, zi=_sp_lfilter_zi(b, denom) * tr[0])
+        pdm_a, _ = _sp_lfilter(b, denom, p_dm, zi=_sp_lfilter_zi(b, denom) * p_dm[0])
+        mdm_a, _ = _sp_lfilter(b, denom, m_dm, zi=_sp_lfilter_zi(b, denom) * m_dm[0])
+        with np.errstate(divide="ignore", invalid="ignore"):
+            atr_safe = np.where(atr_a == 0.0, np.nan, atr_a)
+            p_di = (pdm_a / atr_safe) * 100.0
+            m_di = (mdm_a / atr_safe) * 100.0
+            di_sum = p_di + m_di
+            di_sum_safe = np.where(di_sum == 0.0, np.nan, di_sum)
+            dx = (np.abs(p_di - m_di) / di_sum_safe) * 100.0
+        # Exact match for pandas ewm(alpha=alpha, adjust=False).mean() with NaNs preserved & skipped
+        if not np.isnan(dx).any():
+            adx_a, _ = _sp_lfilter(b, denom, dx, zi=_sp_lfilter_zi(b, denom) * dx[0])
+            return np.where(np.isnan(adx_a), 20.0, adx_a)
+        adx_s = pd.Series(dx, dtype=float).ewm(alpha=alpha, adjust=False).mean()
+        return adx_s.fillna(20.0).to_numpy(dtype=float)
+    h_s = pd.Series(ha, dtype=float)
+    l_s = pd.Series(la, dtype=float)
+    c_s = pd.Series(ca, dtype=float)
     up_m = h_s.diff()
     dn_m = -l_s.diff()
     p_dm = pd.Series(np.where((up_m > dn_m) & (up_m > 0), up_m, 0.0), index=c_s.index)
@@ -395,21 +435,22 @@ def _resample_tf(df: pd.DataFrame, target_rule: str, timeframe: str, df_override
     tf_norm = str(timeframe).lower().strip()
     _ltf_mins = {"1m": 1, "3m": 3, "5m": 5, "15m": 15, "30m": 30, "1h": 60}.get(tf_norm, 1)
     _htf_mins = 15 if target_rule == "15min" else (5 if target_rule == "5min" else 60)
-    ts_ser = _get_utc_series(df)
-    last_ltf_close = (ts_ser.iloc[-1] + pd.Timedelta(minutes=_ltf_mins)) if (ts_ser is not None and len(ts_ser) > 0 and pd.notna(ts_ser.iloc[-1])) else None
 
     if df_override is not None and len(df_override) >= 15:
         out = df_override
-        if last_ltf_close is not None and len(out) >= 2:
-            htf_ts = _get_utc_series(out)
-            if htf_ts is not None and len(htf_ts) > 0 and pd.notna(htf_ts.iloc[-1]):
-                if (htf_ts.iloc[-1] + pd.Timedelta(minutes=_htf_mins)) > last_ltf_close:
+        if len(out) >= 2:
+            last_ltf_ts = _extract_utc_timestamp(df)
+            last_htf_ts = _extract_utc_timestamp(out)
+            if last_ltf_ts is not None and last_htf_ts is not None:
+                if (last_htf_ts + pd.Timedelta(minutes=_htf_mins)) > (last_ltf_ts + pd.Timedelta(minutes=_ltf_mins)):
                     out = out.iloc[:-1]
         return out
     if (target_rule == "5min" and tf_norm == "5m") or (target_rule == "15min" and tf_norm == "15m"):
         return df
+    ts_ser = _get_utc_series(df)
     if ts_ser is None or ts_ser.isna().all():
         return None
+    last_ltf_close = (ts_ser.iloc[-1] + pd.Timedelta(minutes=_ltf_mins)) if (len(ts_ser) > 0 and pd.notna(ts_ser.iloc[-1])) else None
     try:
         tmp = df[["open", "high", "low", "close"]].copy()
         tmp["volume"] = df["volume"].to_numpy(dtype=float) if "volume" in df.columns else 1.0
@@ -1198,10 +1239,26 @@ class SessionMicroORBBreakoutStrategy:
             )
 
         action = "BUY" if buy_ok else "SELL"
-        sl_dist = 1.50 * cur_atr
-        tp1_dist = 0.70 * cur_atr
+        sl_atr_m = float(kwargs.get("orb_sl_atr_mult", 1.50) or 1.50)
+        tp1_atr_m = float(kwargs.get("orb_tp1_atr_mult", 0.70) or 0.70)
+        tp1_rr_override = float(kwargs.get("tp1_rr_mult", 0.0) or 0.0)
+        sl_dist = max(sl_atr_m * cur_atr, (4.0 * sp_val) if sp_val > 0 else 0.0)
+        tp1_dist = (tp1_rr_override * sl_dist) if tp1_rr_override > 0 else (tp1_atr_m * cur_atr)
         tp2_dist = 1.15 * sl_dist
         tp3_dist = 2.20 * sl_dist
+
+        # Optional 15m EMA50 directional filter for ORB breakout
+        if bool(kwargs.get("orb_htf_ema_filter", False)):
+            d15_orb = _resample_tf(df, "15min", timeframe, kwargs.get("df_15m"))
+            if d15_orb is not None and len(d15_orb) >= 50:
+                c15_o = d15_orb["close"].to_numpy(dtype=float)
+                e50_15 = float(_ema(c15_o, 50)[-1])
+                if (action == "BUY" and c15_o[-1] < e50_15) or (action == "SELL" and c15_o[-1] > e50_15):
+                    return _base_hold(cls, "HOLD", f"Skipped: ORB {action} counter-15m EMA50.", metadata={"reject_stage": "HTF_EMA"})
+
+        tp1_pct_orb = float(kwargs.get("tp1_pct", 85.0) if kwargs.get("tp1_pct") is not None else 85.0)
+        tp2_pct_orb = round(max(0.0, 100.0 - tp1_pct_orb), 1)
+        orb_no_be = bool(kwargs.get("orb_no_early_be", False))
 
         if action == "BUY":
             sl = cur_close - sl_dist
@@ -1219,7 +1276,7 @@ class SessionMicroORBBreakoutStrategy:
             "strategy_key": cls.KEY,
             "strategy_name": cls.NAME,
             "category": cls.CATEGORY,
-            "breakeven_mode": cls.BE_MODE,
+            "breakeven_mode": "NO_EARLY_BE" if orb_no_be else cls.BE_MODE,
             "action": action,
             "status": "SIGNAL_CONFIRMED",
             "confidence": 87.5,
@@ -1230,8 +1287,9 @@ class SessionMicroORBBreakoutStrategy:
                 "tp2": round(tp2, 5),
                 "tp3": round(tp3, 5),
                 "atr_used": round(cur_atr, 5),
-                "booking_pcts": (85.0, 15.0, 0.0),
+                "booking_pcts": (tp1_pct_orb, tp2_pct_orb, 0.0),
                 "orb_session_id": orb_session_id,
+                **({"be_trigger_r": 999.0} if orb_no_be else {}),
             },
             "reasons": [
                 f"{action} {session_tag} Micro ORB Breakout: Close {cur_close:.5f} vs Box [{orb_low:.5f}-{orb_high:.5f}], VWAP={vwap_arr[-1]:.5f}"
@@ -2589,6 +2647,9 @@ def _check_1h_vol_gate(df: pd.DataFrame, mult: float) -> Tuple[bool, float, floa
     return True, 0.0, 0.0
 
 
+_ADX15_CACHE: Dict[Tuple[Any, ...], float] = {}
+
+
 def _check_15m_adx_gate(df: pd.DataFrame, timeframe: str, df_15m_kw: Optional[pd.DataFrame], min_adx: float, max_adx: float = 0.0) -> Tuple[bool, float]:
     if min_adx <= 0 and max_adx <= 0:
         return True, 0.0
@@ -2600,7 +2661,23 @@ def _check_15m_adx_gate(df: pd.DataFrame, timeframe: str, df_15m_kw: Optional[pd
     else:
         d15 = _resample_tf(df, "15min", timeframe, df_15m_kw)
         if d15 is not None and len(d15) >= 28:
-            adx_val = float(_adx(d15["high"].to_numpy(dtype=float), d15["low"].to_numpy(dtype=float), d15["close"].to_numpy(dtype=float), 14)[-1])
+            _ts_col = d15["timestamp"].iloc[-1] if "timestamp" in d15.columns else (d15.index[-1] if len(d15.index) > 0 else None)
+            _cache_key = (
+                _ts_col,
+                len(d15),
+                float(d15["close"].iloc[0]),
+                float(d15["high"].iloc[-1]),
+                float(d15["low"].iloc[-1]),
+                float(d15["close"].iloc[-1]),
+            )
+            cached = _ADX15_CACHE.get(_cache_key)
+            if cached is not None:
+                adx_val = cached
+            else:
+                adx_val = float(_adx(d15["high"].to_numpy(dtype=float), d15["low"].to_numpy(dtype=float), d15["close"].to_numpy(dtype=float), 14)[-1])
+                if len(_ADX15_CACHE) >= 4096:
+                    _ADX15_CACHE.clear()
+                _ADX15_CACHE[_cache_key] = adx_val
     if adx_val is None or not np.isfinite(adx_val):
         return True, 0.0
     if min_adx > 0 and adx_val < min_adx:
@@ -2644,6 +2721,12 @@ class M5VwapPullbackM1LimitStrategy:
         if not ok_adx:
             return _base_hold(cls, "HOLD", f"15m ADX {adx15:.1f} < {min_adx:.1f}", metadata={"reject_stage": "HTF_ADX_CHOP"})
 
+        # Optional rollover blackout (21:00-23:15 UTC)
+        if bool(kwargs.get("block_rollover", False)) and ts is not None:
+            _mins = ts.hour * 60 + ts.minute
+            if 1260 <= _mins < 1395:
+                return _base_hold(cls, "SESSION_INCOMPATIBLE", f"Rollover blackout ({ts.strftime('%H:%M UTC')}).")
+
         o = df["open"].to_numpy(dtype=float)
         h = df["high"].to_numpy(dtype=float)
         l = df["low"].to_numpy(dtype=float)
@@ -2657,6 +2740,9 @@ class M5VwapPullbackM1LimitStrategy:
         max_sp_ratio = float(kwargs.get("max_spread_atr_ratio", 0.18))
         if sp_price > 0 and max_sp_ratio > 0 and sp_price > max_sp_ratio * cur_atr:
             return _base_hold(cls, "HOLD", f"Spread/ATR {sp_price/cur_atr:.2f} > {max_sp_ratio:.2f}", metadata={"reject_stage": "SPREAD_ATR"})
+        min_atr_sp = float(kwargs.get("min_atr_spread_ratio", 0.0) or 0.0)
+        if sp_price > 0 and min_atr_sp > 0 and cur_atr < min_atr_sp * sp_price:
+            return _base_hold(cls, "HOLD", f"ATR/Spread {cur_atr/sp_price:.2f} < {min_atr_sp:.2f}", metadata={"reject_stage": "ATR_SPREAD"})
 
         # Closed 5m bias
         df_5m = _resample_tf(df, "5min", timeframe, kwargs.get("df_5m"))
@@ -2770,6 +2856,12 @@ class SweepReclaimLimit3M5MStrategy:
         if not sess_ok:
             return _base_hold(cls, "SESSION_INCOMPATIBLE", sess_msg)
 
+        # Optional rollover blackout (21:00-23:15 UTC)
+        if bool(kwargs.get("block_rollover", False)) and ts is not None:
+            _mins = ts.hour * 60 + ts.minute
+            if 1260 <= _mins < 1395:
+                return _base_hold(cls, "SESSION_INCOMPATIBLE", f"Rollover blackout ({ts.strftime('%H:%M UTC')}).")
+
         o = df["open"].to_numpy(dtype=float)
         h = df["high"].to_numpy(dtype=float)
         l = df["low"].to_numpy(dtype=float)
@@ -2783,6 +2875,9 @@ class SweepReclaimLimit3M5MStrategy:
         max_sp_ratio = float(kwargs.get("max_spread_atr_ratio", 0.18))
         if sp_price > 0 and max_sp_ratio > 0 and sp_price > max_sp_ratio * cur_atr:
             return _base_hold(cls, "HOLD", f"Spread/ATR {sp_price/cur_atr:.2f} > {max_sp_ratio:.2f}", metadata={"reject_stage": "SPREAD_ATR"})
+        min_atr_sp = float(kwargs.get("min_atr_spread_ratio", 0.0) or 0.0)
+        if sp_price > 0 and min_atr_sp > 0 and cur_atr < min_atr_sp * sp_price:
+            return _base_hold(cls, "HOLD", f"ATR/Spread {cur_atr/sp_price:.2f} < {min_atr_sp:.2f}", metadata={"reject_stage": "ATR_SPREAD"})
 
         lb = int(kwargs.get("sweep_lookback", 20))
         win_h = h[-(lb + 1):-1]
@@ -2823,9 +2918,17 @@ class SweepReclaimLimit3M5MStrategy:
         if action is None:
             return _base_hold(cls, "HOLD", "No liquidity sweep reclaim setup.")
 
+        # Optional 15m ADX cap evaluated only on sweep candidates (zero-logic-change speedup)
+        max_adx_15m = float(kwargs.get("max_adx_15m", 0.0) or 0.0)
+        if max_adx_15m > 0:
+            ok_adx, adx15 = _check_15m_adx_gate(df, timeframe, kwargs.get("df_15m"), min_adx=0.0, max_adx=max_adx_15m)
+            if not ok_adx:
+                return _base_hold(cls, "HOLD", f"15m ADX {adx15:.1f} > {max_adx_15m:.1f} (runaway trend, skip sweep fade)", metadata={"reject_stage": "HTF_ADX_TREND"})
+
         sl_dist = abs(limit_p - sl)
-        if sl_dist < 0.8 * cur_atr:
-            sl_dist = 1.0 * cur_atr
+        min_sl_floor = max(0.8 * cur_atr, (4.0 * sp_price) if sp_price > 0 else 0.0)
+        if sl_dist < min_sl_floor:
+            sl_dist = max(1.0 * cur_atr, min_sl_floor)
             sl = (limit_p - sl_dist) if action == "BUY" else (limit_p + sl_dist)
         tp1 = (limit_p + tp1_rr * sl_dist) if action == "BUY" else (limit_p - tp1_rr * sl_dist)
         tp2 = (limit_p + tp2_rr * sl_dist) if action == "BUY" else (limit_p - tp2_rr * sl_dist)
@@ -3710,6 +3813,13 @@ class NextCandleMicro3M5MStrategy:
         if df is None or len(df) < 30:
             return _base_hold(cls, "WAIT_DATA", "Insufficient bars")
 
+        # Optional rollover blackout
+        ts = _extract_utc_timestamp(df)
+        if bool(kwargs.get("block_rollover", False)) and ts is not None:
+            _mins = ts.hour * 60 + ts.minute
+            if 1260 <= _mins < 1395:
+                return _base_hold(cls, "SESSION_INCOMPATIBLE", f"Rollover blackout ({ts.strftime('%H:%M UTC')}).")
+
         c = df["close"].astype(float)
         o = df["open"].astype(float)
         h = df["high"].astype(float)
@@ -3725,6 +3835,9 @@ class NextCandleMicro3M5MStrategy:
         max_sp_atr = float(kwargs.get("max_spread_atr_ratio", 0.18) or 0.18)
         if spread_p > 0 and (spread_p / cur_atr) > max_sp_atr:
             return _base_hold(cls, "SPREAD_HIGH", f"spread/ATR {spread_p / cur_atr:.3f} > {max_sp_atr}")
+        min_atr_sp = float(kwargs.get("min_atr_spread_ratio", 0.0) or 0.0)
+        if spread_p > 0 and min_atr_sp > 0 and cur_atr < min_atr_sp * spread_p:
+            return _base_hold(cls, "ATR_SPREAD_LOW", f"ATR/spread {cur_atr / spread_p:.2f} < {min_atr_sp:.2f}")
 
         # Pure closed-bar candle anatomy
         cur_o, cur_h, cur_l, cur_c = float(o.iloc[-1]), float(h.iloc[-1]), float(l.iloc[-1]), float(c.iloc[-1])
@@ -3760,16 +3873,25 @@ class NextCandleMicro3M5MStrategy:
             action = "BUY"
             lim_p = cur_c - retr * (cur_c - cur_l)
             sl_p = min(cur_l - 0.25 * cur_atr, lim_p - sl_atr * cur_atr)
-            risk_d = abs(lim_p - sl_p)
+            risk_d = max(abs(lim_p - sl_p), (4.0 * spread_p) if spread_p > 0 else 0.0)
+            sl_p = lim_p - risk_d
             tp1 = lim_p + tp1_rr * risk_d
         elif bear_exh:
             action = "SELL"
             lim_p = cur_c + retr * (cur_h - cur_c)
             sl_p = max(cur_h + 0.25 * cur_atr, lim_p + sl_atr * cur_atr)
-            risk_d = abs(lim_p - sl_p)
+            risk_d = max(abs(lim_p - sl_p), (4.0 * spread_p) if spread_p > 0 else 0.0)
+            sl_p = lim_p + risk_d
             tp1 = lim_p - tp1_rr * risk_d
         else:
             return _base_hold(cls, "NO_MICRO_EXH", "No absorption wick + CLV + vol surge")
+
+        # Optional 15m ADX cap evaluated only on exhaustion candidates (zero-logic-change speedup)
+        max_adx_15m = float(kwargs.get("max_adx_15m", 0.0) or 0.0)
+        if max_adx_15m > 0:
+            ok_adx, adx15 = _check_15m_adx_gate(df, tf, kwargs.get("df_15m"), min_adx=0.0, max_adx=max_adx_15m)
+            if not ok_adx:
+                return _base_hold(cls, "HOLD", f"15m ADX {adx15:.1f} > {max_adx_15m:.1f} (trending, skip exhaustion fade)", metadata={"reject_stage": "HTF_ADX_TREND"})
 
         return {
             "strategy_key": cls.KEY,
