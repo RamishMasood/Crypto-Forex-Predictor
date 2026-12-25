@@ -79,6 +79,21 @@ class TestAutonomousStatsPersistence(unittest.TestCase):
         finally:
             am_mod.STATE_FILE = orig_state_file
 
+    def test_swarm_strategy_map_runtime_evaluate_no_import_error(self):
+        import pandas as pd
+        from src.strategies.swarm_scalp_strategies import SWARM_STRATEGY_MAP, SWARM_SCALP_STRATEGY_MAP
+        self.assertIs(SWARM_STRATEGY_MAP, SWARM_SCALP_STRATEGY_MAP)
+        ts15 = pd.date_range("2026-12-20", periods=100, freq="15min", tz="UTC")
+        ts1h = pd.date_range("2026-12-15", periods=80, freq="1h", tz="UTC")
+        df15 = pd.DataFrame({"timestamp": ts15, "open": 2650.0, "high": 2652.0, "low": 2648.0, "close": 2651.0, "volume": 100.0})
+        df1h = pd.DataFrame({"timestamp": ts1h, "open": 2640.0, "high": 2655.0, "low": 2635.0, "close": 2650.0, "volume": 400.0})
+        r_btc = SWARM_STRATEGY_MAP["SWARM_PDH_PDL_LIQ_RECLAIM"].evaluate(df15, atr=50.0, timeframe="15m", symbol="BTC/USD", df_1h=df1h)
+        r_xau = SWARM_STRATEGY_MAP["SWARM_GOLD_SESSION_PULLBACK_LIMIT"].evaluate(df15, atr=2.0, timeframe="15m", symbol="XAU/USD", df_1h=df1h)
+        self.assertIsInstance(r_btc, dict)
+        self.assertIsInstance(r_xau, dict)
+        self.assertIn("action", r_btc)
+        self.assertIn("action", r_xau)
+
 
 if __name__ == "__main__":
     unittest.main()

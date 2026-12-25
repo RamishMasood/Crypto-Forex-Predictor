@@ -2873,7 +2873,7 @@ class AutonomousTraderEngine:
                             )
                     elif strat_key in SWARM_SCALP_KEYS:
                         ov = self._resolve_strategy_override(symbol, strat_key, curr_settings)
-                        from src.strategies.swarm_scalp_strategies import SWARM_SCALP_STRATEGY_MAP
+                        from src.strategies.swarm_scalp_strategies import SWARM_STRATEGY_MAP
                         df_sw = pred.get('df_indicators')
                         if df_sw is None or len(df_sw) < 60:
                             df_sw = self._fetch_live_ohlcv(symbol, tf, limit=250)
@@ -2899,7 +2899,7 @@ class AutonomousTraderEngine:
                                 except Exception:
                                     df_1h_sw = None
                             atr_sw = float(pred.get('market_data', {}).get('atr') or 0.0)
-                            sw_cls = SWARM_SCALP_STRATEGY_MAP.get(strat_key)
+                            sw_cls = SWARM_STRATEGY_MAP.get(strat_key)
                             if sw_cls is not None:
                                 st_res = sw_cls.evaluate(
                                     df_sw,

@@ -851,6 +851,8 @@ SWARM_STRATEGY_MAP: Dict[str, Any] = {
     "SWARM_GOLD_ASIAN_SWEEP_RECLAIM": SwarmGoldAsianSweepReclaimStrategy,
 }
 
+SWARM_SCALP_STRATEGY_MAP = SWARM_STRATEGY_MAP
+
 SWARM_SCALP_METADATA: Dict[str, Dict[str, Any]] = {
     k: {
         "name": cls.NAME,
