@@ -1,10 +1,16 @@
 {
-  "preset_name": "🏆 XAU + BTC Dual-Speed Sniper (1m PATS/Turtle + 30m Tom Hougaard)",
+  "preset_name": "\ud83c\udfc6 XAU + BTC Dual-Speed Sniper (1m PATS/Turtle + 30m Tom Hougaard)",
   "version": "3.0.0",
   "validated_benchmark": {
     "preset": "XAU_BTC_DUAL_SPEED_SNIPER",
-    "symbols": ["XAU/USD", "BTC/USD"],
-    "timeframes": ["1m", "30m"],
+    "symbols": [
+      "XAU/USD",
+      "BTC/USD"
+    ],
+    "timeframes": [
+      "1m",
+      "30m"
+    ],
     "worst_case_sl_first": true,
     "lookahead_bias": false,
     "engines": {
@@ -61,14 +67,26 @@
     ],
     "strategy_pair_whitelist": {
       "BOOK_1M_PATS_H2L2_SCALPER": [
-        ["XAU/USD", "1m"]
+        [
+          "XAU/USD",
+          "1m"
+        ]
       ],
       "BOOK_1M_TURTLE_SOUP_SWEEP": [
-        ["BTC/USD", "1m"]
+        [
+          "BTC/USD",
+          "1m"
+        ]
       ],
       "TOM_HOUGAARD": [
-        ["BTC/USD", "30m"],
-        ["XAU/USD", "30m"]
+        [
+          "BTC/USD",
+          "30m"
+        ],
+        [
+          "XAU/USD",
+          "30m"
+        ]
       ]
     },
     "symbol_strategy_overrides": {
@@ -78,7 +96,7 @@
         "tp_atr_mult": 2.2,
         "pats_min_15m_adx": 20.0,
         "pats_vol_regime_enabled": true,
-        "pats_vol_regime_mult": 0.90
+        "pats_vol_regime_mult": 0.9
       },
       "BTC/USD::BOOK_1M_TURTLE_SOUP_SWEEP": {
         "scalp_exit_mode": "PATS_HIGH_WR",
@@ -87,19 +105,23 @@
       },
       "BTC/USD::TOM_HOUGAARD": {
         "tom_allow_all_assets": true,
-        "tom_allowed_tfs": ["30m"]
+        "tom_allowed_tfs": [
+          "30m"
+        ]
       },
       "XAU/USD::TOM_HOUGAARD": {
         "tom_allow_all_assets": true,
-        "tom_allowed_tfs": ["30m"]
+        "tom_allowed_tfs": [
+          "30m"
+        ]
       }
     },
     "risk_controls": {
       "use_dynamic_risk_sizing": false,
-      "risk_per_trade_pct": 0.60,
+      "risk_per_trade_pct": 0.6,
       "risk_pct_by_strategy": {
-        "BOOK_1M_PATS_H2L2_SCALPER": 0.60,
-        "BOOK_1M_TURTLE_SOUP_SWEEP": 0.60,
+        "BOOK_1M_PATS_H2L2_SCALPER": 0.6,
+        "BOOK_1M_TURTLE_SOUP_SWEEP": 0.6,
         "TOM_HOUGAARD": 0.75
       },
       "max_dollar_risk_enabled": true,
@@ -124,10 +146,10 @@
       "spread_guard_enabled": true,
       "commission_per_lot": 0.0,
       "max_spread_price": {
-        "XAUUSD": 0.40,
-        "EURUSD": 0.00020,
-        "GBPUSD": 0.00020,
-        "USDJPY": 0.020,
+        "XAUUSD": 0.4,
+        "EURUSD": 0.0002,
+        "GBPUSD": 0.0002,
+        "USDJPY": 0.02,
         "BTCUSD_pct": 0.08,
         "ETHUSD_pct": 0.08
       },
@@ -136,19 +158,21 @@
       "enforce_global_htf_override": false,
       "symbol_suffix_normalization": true,
       "orb_vol_regime_enabled": true,
-      "orb_vol_regime_mult": 0.90,
+      "orb_vol_regime_mult": 0.9,
       "pats_vol_regime_enabled": true,
-      "pats_vol_regime_mult": 0.90,
+      "pats_vol_regime_mult": 0.9,
       "pats_min_15m_adx": 20.0,
       "scalp_exit_mode": "PATS_HIGH_WR",
       "tom_allow_all_assets": true,
-      "tom_allowed_tfs": ["30m"]
+      "tom_allowed_tfs": [
+        "30m"
+      ]
     },
     "geometry_and_targets": {
-      "sl_atr_multiplier": 1.80,
+      "sl_atr_multiplier": 1.8,
       "tp1_r_multiple": 0.55,
       "tp2_r_multiple": 1.15,
-      "tp3_r_multiple": 2.20,
+      "tp3_r_multiple": 2.2,
       "breakeven_mode": "tight",
       "breakeven_buffer_atr": 0.25
     },
@@ -166,24 +190,41 @@
       "BTC/USD"
     ],
     "selected_timeframes": [
+      "15m",
       "1m",
-      "30m"
+      "3m",
+      "5m",
+      "30m",
+      "1h",
+      "4h"
     ],
     "selected_strategies": [
-      "BOOK_1M_PATS_H2L2_SCALPER",
-      "BOOK_1M_TURTLE_SOUP_SWEEP",
+      "SWARM_GOLD_SESSION_PULLBACK_LIMIT",
+      "SWARM_PDH_PDL_LIQ_RECLAIM",
       "TOM_HOUGAARD"
     ],
     "strategy_pair_whitelist": {
       "BOOK_1M_PATS_H2L2_SCALPER": [
-        ["XAU/USD", "1m"]
+        [
+          "XAU/USD",
+          "1m"
+        ]
       ],
       "BOOK_1M_TURTLE_SOUP_SWEEP": [
-        ["BTC/USD", "1m"]
+        [
+          "BTC/USD",
+          "1m"
+        ]
       ],
       "TOM_HOUGAARD": [
-        ["BTC/USD", "30m"],
-        ["XAU/USD", "30m"]
+        [
+          "BTC/USD",
+          "30m"
+        ],
+        [
+          "XAU/USD",
+          "30m"
+        ]
       ]
     },
     "symbol_strategy_overrides": {
@@ -193,7 +234,7 @@
         "tp_atr_mult": 2.2,
         "pats_min_15m_adx": 20.0,
         "pats_vol_regime_enabled": true,
-        "pats_vol_regime_mult": 0.90
+        "pats_vol_regime_mult": 0.9
       },
       "BTC/USD::BOOK_1M_TURTLE_SOUP_SWEEP": {
         "scalp_exit_mode": "PATS_HIGH_WR",
@@ -202,24 +243,28 @@
       },
       "BTC/USD::TOM_HOUGAARD": {
         "tom_allow_all_assets": true,
-        "tom_allowed_tfs": ["30m"]
+        "tom_allowed_tfs": [
+          "30m"
+        ]
       },
       "XAU/USD::TOM_HOUGAARD": {
         "tom_allow_all_assets": true,
-        "tom_allowed_tfs": ["30m"]
+        "tom_allowed_tfs": [
+          "30m"
+        ]
       }
     },
     "risk_controls": {
       "use_dynamic_risk_sizing": false,
-      "risk_per_trade_pct": 0.60,
+      "risk_per_trade_pct": 0.6,
       "risk_pct_by_strategy": {
-        "BOOK_1M_PATS_H2L2_SCALPER": 0.60,
-        "BOOK_1M_TURTLE_SOUP_SWEEP": 0.60,
+        "BOOK_1M_PATS_H2L2_SCALPER": 0.6,
+        "BOOK_1M_TURTLE_SOUP_SWEEP": 0.6,
         "TOM_HOUGAARD": 0.75
       },
       "max_dollar_risk_enabled": true,
-      "max_dollar_risk_usd": 200.0,
-      "fallback_fixed_lot": 0.03,
+      "max_dollar_risk_usd": 50.0,
+      "fallback_fixed_lot": 60.0,
       "max_open_trades_per_symbol": 1,
       "max_concurrent_positions": 3,
       "max_micro_concurrent": 3,
@@ -241,26 +286,28 @@
       "commission_per_lot": 0.0,
       "enable_swaps": false,
       "orb_vol_regime_enabled": true,
-      "orb_vol_regime_mult": 0.90,
+      "orb_vol_regime_mult": 0.9,
       "pats_vol_regime_enabled": true,
-      "pats_vol_regime_mult": 0.90,
+      "pats_vol_regime_mult": 0.9,
       "pats_min_15m_adx": 20.0,
       "scalp_exit_mode": "PATS_HIGH_WR",
       "tom_allow_all_assets": true,
-      "tom_allowed_tfs": ["30m"]
+      "tom_allowed_tfs": [
+        "30m"
+      ]
     },
     "geometry_and_targets": {
-      "sl_atr_multiplier": 1.80,
-      "tp1_r_multiple": 0.55,
-      "tp2_r_multiple": 1.15,
-      "tp3_r_multiple": 2.20,
+      "sl_atr_multiplier": 1.0,
+      "tp1_r_multiple": 0.65,
+      "tp2_r_multiple": 1.2,
+      "tp3_r_multiple": 1.5,
       "breakeven_mode": "tight",
       "breakeven_buffer_atr": 0.25
     },
     "target_volume_allocation_pct": {
-      "tp1_pct": 65.0,
-      "tp2_pct": 20.0,
-      "tp3_pct": 15.0
+      "tp1_pct": 100.0,
+      "tp2_pct": 0.0,
+      "tp3_pct": 0.0
     }
   }
 }

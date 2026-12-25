@@ -3776,7 +3776,10 @@ class MT5BacktestEngine:
     def recompute_filtered_results(
         cls,
         raw_results: Dict[str, Any],
-        exclude_weekends: bool = False
+        exclude_weekends: bool = False,
+        allowed_strategies: Optional[List[str]] = None,
+        allowed_timeframes: Optional[List[str]] = None,
+        allowed_symbols: Optional[List[str]] = None,
     ) -> Dict[str, Any]:
         """
         Dynamically filters closed batches and recalculates all backtest KPIs,
@@ -3785,22 +3788,49 @@ class MT5BacktestEngine:
         """
         if not raw_results or not isinstance(raw_results, dict):
             return raw_results
-        if not exclude_weekends:
+        has_strat_flt = allowed_strategies is not None
+        has_tf_flt = allowed_timeframes is not None
+        has_sym_flt = allowed_symbols is not None
+        if not exclude_weekends and not has_strat_flt and not has_tf_flt and not has_sym_flt:
             return raw_results
 
         raw_closed = raw_results.get('closed_batches', [])
         if not raw_closed:
             return raw_results
 
-        filtered_batches = [b for b in raw_closed if not cls.is_weekend_batch(b)]
-        weekend_trades_excluded = len(raw_closed) - len(filtered_batches)
+        weekend_trades_excluded = 0
+        filtered_batches = list(raw_closed)
+        if exclude_weekends:
+            _no_wknd = [b for b in filtered_batches if not cls.is_weekend_batch(b)]
+            weekend_trades_excluded = len(filtered_batches) - len(_no_wknd)
+            filtered_batches = _no_wknd
+        if has_strat_flt:
+            _s_set = {str(s) for s in allowed_strategies}
+            filtered_batches = [
+                b for b in filtered_batches
+                if str(b.get('strategy_used') or b.get('strategy_key') or 'DEFAULT') in _s_set
+            ]
+        if has_tf_flt:
+            _tf_set = {str(t).lower().strip() for t in allowed_timeframes}
+            filtered_batches = [
+                b for b in filtered_batches
+                if str(b.get('timeframe') or '').lower().strip() in _tf_set
+            ]
+        if has_sym_flt:
+            _sym_set = {str(x).upper().replace('/', '').strip() for x in allowed_symbols}
+            filtered_batches = [
+                b for b in filtered_batches
+                if str(b.get('symbol') or '').upper().replace('/', '').strip() in _sym_set
+            ]
 
         init_bal = float(raw_results.get('initial_balance', 10000.0))
         d_from = raw_results.get('date_from')
         d_to = raw_results.get('date_to')
         settings_used = raw_results.get('settings_used', {})
-        symbols = settings_used.get('selected_symbols')
-        active_strats = settings_used.get('active_strategies') or [x.get('strategy_key') for x in raw_results.get('leaderboard', [])] or ['DEFAULT']
+        symbols = list(allowed_symbols) if has_sym_flt else settings_used.get('selected_symbols')
+        active_strats = list(allowed_strategies) if has_strat_flt else (
+            settings_used.get('active_strategies') or [x.get('strategy_key') for x in raw_results.get('leaderboard', [])] or ['DEFAULT']
+        )
 
         sorted_batches = sorted(
             filtered_batches,

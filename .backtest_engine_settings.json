@@ -1,44 +1,28 @@
 {
   "selected_symbols": [
+    "XAU/USD",
     "BTC/USD",
-    "XAU/USD"
+    "EUR/USD",
+    "GBP/USD",
+    "USD/JPY",
+    "EUR/GBP",
+    "GBP/AUD"
   ],
   "timeframes": [
-    "5m"
+    "15m",
+    "1m",
+    "3m",
+    "5m",
+    "30m",
+    "1h",
+    "4h"
   ],
   "active_strategies": [
-    "M5_VWAP_PULLBACK_M1_LIMIT"
+    "SWARM_GOLD_SESSION_PULLBACK_LIMIT",
+    "SWARM_PDH_PDL_LIQ_RECLAIM"
   ],
-  "strategy_pair_whitelist": {
-    "M5_VWAP_PULLBACK_M1_LIMIT": [
-      [
-        "BTC/USD",
-        "5m"
-      ],
-      [
-        "XAU/USD",
-        "5m"
-      ]
-    ]
-  },
-  "symbol_strategy_overrides": {
-    "BTC/USD::M5_VWAP_PULLBACK_M1_LIMIT": {
-      "min_adx_15m": 22.0,
-      "vol_regime_mult": 1.0,
-      "wick_min_ratio": 0.45,
-      "limit_retrace": 0.6,
-      "tp1_rr_mult": 0.65,
-      "tp1_pct": 85.0
-    },
-    "XAU/USD::M5_VWAP_PULLBACK_M1_LIMIT": {
-      "min_adx_15m": 22.0,
-      "vol_regime_mult": 1.0,
-      "wick_min_ratio": 0.45,
-      "limit_retrace": 0.6,
-      "tp1_rr_mult": 0.65,
-      "tp1_pct": 85.0
-    }
-  },
+  "strategy_pair_whitelist": {},
+  "symbol_strategy_overrides": {},
   "date_from": "2021-03-01",
   "date_to": "2026-09-30",
   "initial_balance": 1000.0,
@@ -49,18 +33,18 @@
   "max_active_batches": 3,
   "max_micro_concurrent": 3,
   "max_open_per_symbol": 1,
-  "max_dollar_risk": 60.0,
+  "max_dollar_risk": 150.0,
   "min_pillars_required": 5,
   "allow_same_tf_trades": false,
   "allow_diff_strat_same_tf": true,
-  "breakeven_mode": "smart_breathing_be",
+  "breakeven_mode": "tight",
   "active_sessions": [
     "London Session",
     "New York Session"
   ],
   "htf_filter_enabled": false,
   "regime_filter_enabled": true,
-  "smart_solution_enabled": true,
+  "smart_solution_enabled": false,
   "news_filter_enabled": true,
   "spread_model": "broker",
   "commission_per_lot": 0.0,
@@ -68,12 +52,12 @@
   "enable_swaps": false,
   "worst_case_sl_first": true,
   "sl_atr_mult": 1.0,
-  "tp1_atr_mult": 0.55,
-  "tp2_rr_mult": 1.2,
+  "tp1_atr_mult": 0.65,
+  "tp2_rr_mult": 1.1,
   "tp3_rr_mult": 1.5,
-  "tp1_booking_pct": 65.0,
-  "tp2_booking_pct": 35.0,
-  "tp3_booking_pct": 0.0,
+  "tp1_booking_pct": 70.0,
+  "tp2_booking_pct": 20.0,
+  "tp3_booking_pct": 10.0,
   "max_daily_loss_pct": 3.0,
   "enforce_daily_cb_all_strategies": true,
   "max_consecutive_sl_per_strategy_day": 3,
@@ -94,5 +78,6 @@
     "30m"
   ],
   "isolated_news_sniper_enabled": false,
-  "max_hold_bars": null
+  "max_hold_bars": null,
+  "execution_mode": "NATIVE"
 }

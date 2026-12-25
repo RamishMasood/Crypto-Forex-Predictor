@@ -4106,7 +4106,28 @@ def render_mt5_backtest_engine_view():
         if _dw_msg:
             st.warning(f"⚠️ **MT5 Data Retention Warning:** {_dw_msg}")
 
-    # ── Top-Level Weekend Exclusion Filter ──
+    # ── Top-Level Post-Backtest Interactive Filters ──
+    _raw_closed_for_flt = res.get('closed_batches') or []
+    _avail_strats = sorted({
+        str(b.get('strategy_used') or b.get('strategy_key') or 'DEFAULT')
+        for b in _raw_closed_for_flt if isinstance(b, dict)
+    })
+    _avail_tfs = sorted({
+        str(b.get('timeframe') or '').strip()
+        for b in _raw_closed_for_flt if isinstance(b, dict) and str(b.get('timeframe') or '').strip()
+    })
+    _avail_syms = sorted({
+        str(b.get('symbol') or '').strip()
+        for b in _raw_closed_for_flt if isinstance(b, dict) and str(b.get('symbol') or '').strip()
+    })
+    # Reset filter selections cleanly when a new backtest run completes
+    _run_sig = f"{res.get('date_from')}_{res.get('date_to')}_{len(_raw_closed_for_flt)}_{res.get('final_balance')}"
+    if st.session_state.get("_bt_flt_run_sig") != _run_sig:
+        st.session_state["_bt_flt_run_sig"] = _run_sig
+        st.session_state["bt_res_flt_strats"] = list(_avail_strats)
+        st.session_state["bt_res_flt_tfs"] = list(_avail_tfs)
+        st.session_state["bt_res_flt_syms"] = list(_avail_syms)
+
     flt_col1, flt_col2 = st.columns([3, 1])
     with flt_col1:
         exclude_weekends = st.checkbox(
@@ -4116,12 +4137,69 @@ def render_mt5_backtest_engine_view():
             help="Filters out all trades executed or closed on Saturdays and Sundays. Dynamically recalculates all KPI cards, Week-by-Week, Day-by-Day, Pairs, Leaderboard, Batches Ledger, and Standalone Strategy Simulation tables."
         )
 
-    if exclude_weekends:
-        from src.engine.backtest_engine import MT5BacktestEngine
-        res = MT5BacktestEngine.recompute_filtered_results(res, exclude_weekends=True)
+    _rf1, _rf2, _rf3 = st.columns(3)
+    with _rf1:
+        sel_flt_strats = st.multiselect(
+            "🎯 Filter Strategies:",
+            options=_avail_strats,
+            default=list(_avail_strats),
+            key="bt_res_flt_strats",
+            help="Unselect any strategy to hide it and recalculate all KPIs & tables below."
+        )
+    with _rf2:
+        sel_flt_tfs = st.multiselect(
+            "⏱️ Filter Timeframes:",
+            options=_avail_tfs,
+            default=list(_avail_tfs),
+            key="bt_res_flt_tfs",
+            help="Unselect any timeframe to hide it and recalculate all KPIs & tables below."
+        )
+    with _rf3:
+        sel_flt_syms = st.multiselect(
+            "💱 Filter Trading Pairs:",
+            options=_avail_syms,
+            default=list(_avail_syms),
+            key="bt_res_flt_syms",
+            help="Unselect any pair to hide it and recalculate all KPIs & tables below."
+        )
+
+    _strat_flt_active = bool(_avail_strats) and (set(sel_flt_strats) != set(_avail_strats))
+    _tf_flt_active = bool(_avail_tfs) and (set(sel_flt_tfs) != set(_avail_tfs))
+    _sym_flt_active = bool(_avail_syms) and (set(sel_flt_syms) != set(_avail_syms))
+    if exclude_weekends or _strat_flt_active or _tf_flt_active or _sym_flt_active:
+        import importlib, inspect
+        import src.engine.backtest_engine as _bt_mod
+        if 'allowed_strategies' not in inspect.signature(_bt_mod.MT5BacktestEngine.recompute_filtered_results).parameters:
+            _bt_mod = importlib.reload(_bt_mod)
+        MT5BacktestEngine = _bt_mod.MT5BacktestEngine
+        res = MT5BacktestEngine.recompute_filtered_results(
+            res,
+            exclude_weekends=exclude_weekends,
+            allowed_strategies=sel_flt_strats if _strat_flt_active else None,
+            allowed_timeframes=sel_flt_tfs if _tf_flt_active else None,
+            allowed_symbols=sel_flt_syms if _sym_flt_active else None,
+        )
+        _active_badges = []
+        if exclude_weekends:
+            _active_badges.append("WEEKENDS EXCLUDED")
+        if _strat_flt_active:
+            _active_badges.append(f"STRATS {len(sel_flt_strats)}/{len(_avail_strats)}")
+        if _tf_flt_active:
+            _active_badges.append(f"TFS {len(sel_flt_tfs)}/{len(_avail_tfs)}")
+        if _sym_flt_active:
+            _active_badges.append(f"PAIRS {len(sel_flt_syms)}/{len(_avail_syms)}")
         with flt_col2:
-            st.markdown("<div style='text-align:right;padding-top:4px;'><span style='background:#7c2d12;color:#fdba74;border:1px solid #ea580c;padding:4px 10px;border-radius:8px;font-size:0.75rem;font-weight:700;'>⚡ WEEKENDS EXCLUDED</span></div>", unsafe_allow_html=True)
-        st.info(f"⚡ **Weekend Filter Active**: Excluded **{res.get('weekend_trades_excluded', 0)}** Saturday & Sunday trades. All KPI summary cards, breakdown tables, standalone simulation accounts, and CSV exports have been dynamically recalculated.")
+            st.markdown(f"<div style='text-align:right;padding-top:4px;'><span style='background:#7c2d12;color:#fdba74;border:1px solid #ea580c;padding:4px 10px;border-radius:8px;font-size:0.75rem;font-weight:700;'>⚡ {' | '.join(_active_badges)}</span></div>", unsafe_allow_html=True)
+        _flt_parts = []
+        if exclude_weekends:
+            _flt_parts.append(f"Excluded **{res.get('weekend_trades_excluded', 0)}** weekend trades")
+        if _strat_flt_active:
+            _flt_parts.append(f"Strategies: **{len(sel_flt_strats)}/{len(_avail_strats)}**")
+        if _tf_flt_active:
+            _flt_parts.append(f"Timeframes: **{', '.join(sel_flt_tfs) if sel_flt_tfs else 'None'}**")
+        if _sym_flt_active:
+            _flt_parts.append(f"Pairs: **{', '.join(sel_flt_syms) if sel_flt_syms else 'None'}**")
+        st.info(f"⚡ **Active Result Filters**: {' • '.join(_flt_parts)}. Showing **{res.get('total_trades', 0)}** trades — all KPI cards, breakdown tables, standalone simulations, and CSV exports have been dynamically recalculated.")
 
     # KPI Summary Cards
     net_p = float(res.get('net_profit', 0.0))
