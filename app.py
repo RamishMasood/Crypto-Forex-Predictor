@@ -1540,44 +1540,25 @@ def render_mt5_autonomous_engine_view(live_exec):
         _pl_auto = _get_preset_loader_module()
         VERIFIED_CENT_PRESETS = _pl_auto.VERIFIED_CENT_PRESETS
         save_current_as_default_presets = _pl_auto.save_current_as_default_presets
-        st.markdown("##### 🏆 Verified Standard Cent Presets (3-Year Real-Friction, Fully Editable)")
+        st.markdown("##### 🏆 Verified Low-Drawdown Presets (5.5-Year Audited, Fully Editable)")
         auto_vp_c1, auto_vp_c2 = st.columns(2)
         with auto_vp_c1:
             st.button(
-                VERIFIED_CENT_PRESETS["cent_option1_safest"]["label"],
-                key="btn_auto_preset_cent_opt1",
+                VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["label"],
+                key="btn_auto_preset_cent_gold_5m",
                 on_click=_on_apply_cent_preset_auto,
-                args=("cent_option1_safest",),
+                args=("cent_gold_5m_safest",),
                 use_container_width=True,
-                help=VERIFIED_CENT_PRESETS["cent_option1_safest"]["description"],
+                help=VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["description"],
             )
         with auto_vp_c2:
             st.button(
-                VERIFIED_CENT_PRESETS["cent_option2_highfreq"]["label"],
-                key="btn_auto_preset_cent_opt2",
+                VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["label"],
+                key="btn_auto_preset_raw_dual",
                 on_click=_on_apply_cent_preset_auto,
-                args=("cent_option2_highfreq",),
+                args=("raw_dual_xau5m_btc15m",),
                 use_container_width=True,
-                help=VERIFIED_CENT_PRESETS["cent_option2_highfreq"]["description"],
-            )
-        auto_sp_c1, auto_sp_c2 = st.columns(2)
-        with auto_sp_c1:
-            st.button(
-                VERIFIED_CENT_PRESETS["swarm_raw_dual_regime"]["label"],
-                key="btn_auto_preset_swarm_raw",
-                on_click=_on_apply_cent_preset_auto,
-                args=("swarm_raw_dual_regime",),
-                use_container_width=True,
-                help=VERIFIED_CENT_PRESETS["swarm_raw_dual_regime"]["description"],
-            )
-        with auto_sp_c2:
-            st.button(
-                VERIFIED_CENT_PRESETS["swarm_cent_gold_core"]["label"],
-                key="btn_auto_preset_swarm_gold",
-                on_click=_on_apply_cent_preset_auto,
-                args=("swarm_cent_gold_core",),
-                use_container_width=True,
-                help=VERIFIED_CENT_PRESETS["swarm_cent_gold_core"]["description"],
+                help=VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["description"],
             )
         st.caption("Loading a preset updates all controls below without turning Live Autonomous ON. Edit any field freely afterward.")
 
@@ -3467,44 +3448,25 @@ def render_mt5_backtest_engine_view():
     _pl_bt = _get_preset_loader_module()
     VERIFIED_CENT_PRESETS = _pl_bt.VERIFIED_CENT_PRESETS
     save_current_as_default_presets = _pl_bt.save_current_as_default_presets
-    st.markdown("##### 🏆 Verified Standard Cent Presets (3-Year Real-Friction, Fully Editable)")
+    st.markdown("##### 🏆 Verified Low-Drawdown Presets (5.5-Year Audited, Fully Editable)")
     bt_vp_c1, bt_vp_c2 = st.columns(2)
     with bt_vp_c1:
         st.button(
-            VERIFIED_CENT_PRESETS["cent_option1_safest"]["label"],
-            key="btn_bt_preset_cent_opt1",
+            VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["label"],
+            key="btn_bt_preset_cent_gold_5m",
             on_click=_on_apply_cent_preset_bt,
-            args=("cent_option1_safest",),
+            args=("cent_gold_5m_safest",),
             use_container_width=True,
-            help=VERIFIED_CENT_PRESETS["cent_option1_safest"]["description"],
+            help=VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["description"],
         )
     with bt_vp_c2:
         st.button(
-            VERIFIED_CENT_PRESETS["cent_option2_highfreq"]["label"],
-            key="btn_bt_preset_cent_opt2",
+            VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["label"],
+            key="btn_bt_preset_raw_dual",
             on_click=_on_apply_cent_preset_bt,
-            args=("cent_option2_highfreq",),
+            args=("raw_dual_xau5m_btc15m",),
             use_container_width=True,
-            help=VERIFIED_CENT_PRESETS["cent_option2_highfreq"]["description"],
-        )
-    bt_sp_c1, bt_sp_c2 = st.columns(2)
-    with bt_sp_c1:
-        st.button(
-            VERIFIED_CENT_PRESETS["swarm_raw_dual_regime"]["label"],
-            key="btn_bt_preset_swarm_raw",
-            on_click=_on_apply_cent_preset_bt,
-            args=("swarm_raw_dual_regime",),
-            use_container_width=True,
-            help=VERIFIED_CENT_PRESETS["swarm_raw_dual_regime"]["description"],
-        )
-    with bt_sp_c2:
-        st.button(
-            VERIFIED_CENT_PRESETS["swarm_cent_gold_core"]["label"],
-            key="btn_bt_preset_swarm_gold",
-            on_click=_on_apply_cent_preset_bt,
-            args=("swarm_cent_gold_core",),
-            use_container_width=True,
-            help=VERIFIED_CENT_PRESETS["swarm_cent_gold_core"]["description"],
+            help=VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["description"],
         )
     st.caption("Loading a preset updates all Backtesting controls below. You can freely tweak pairs, timeframes, risk, or targets afterward.")
 

@@ -2871,6 +2871,45 @@ class AutonomousTraderEngine:
                                 tom_allow_all_assets=bool(ov.get('tom_allow_all_assets', curr_settings.get('tom_allow_all_assets', False))),
                                 tom_allowed_tfs=ov.get('tom_allowed_tfs', curr_settings.get('tom_allowed_tfs')),
                             )
+                    elif strat_key in SWARM_SCALP_KEYS:
+                        ov = self._resolve_strategy_override(symbol, strat_key, curr_settings)
+                        from src.strategies.swarm_scalp_strategies import SWARM_SCALP_STRATEGY_MAP
+                        df_sw = pred.get('df_indicators')
+                        if df_sw is None or len(df_sw) < 60:
+                            df_sw = self._fetch_live_ohlcv(symbol, tf, limit=250)
+                        if df_sw is not None and len(df_sw) >= 30:
+                            if 'df_1h' not in _live_cache:
+                                _live_cache['df_1h'] = self._fetch_live_ohlcv(symbol, '1h', limit=160)
+                            df_1h_sw = _live_cache.get('df_1h')
+                            # Zero-lookahead: drop still-forming live 1h bar
+                            if df_1h_sw is not None and len(df_1h_sw) >= 54:
+                                df_1h_sw = df_1h_sw.sort_values('timestamp').iloc[:-1].copy()
+                            elif df_1h_sw is None or len(df_1h_sw) < 52:
+                                try:
+                                    _t1 = df_sw.copy()
+                                    _t1['timestamp'] = pd.to_datetime(_t1['timestamp'], utc=True)
+                                    _agg1 = {'open': 'first', 'high': 'max', 'low': 'min', 'close': 'last'}
+                                    if 'volume' in _t1.columns:
+                                        _agg1['volume'] = 'sum'
+                                    df_1h_sw = _t1.set_index('timestamp').sort_index().resample(
+                                        '1h', label='left', closed='left'
+                                    ).agg(_agg1).dropna(subset=['close']).reset_index()
+                                    if len(df_1h_sw) >= 54:
+                                        df_1h_sw = df_1h_sw.iloc[:-1].copy()
+                                except Exception:
+                                    df_1h_sw = None
+                            atr_sw = float(pred.get('market_data', {}).get('atr') or 0.0)
+                            sw_cls = SWARM_SCALP_STRATEGY_MAP.get(strat_key)
+                            if sw_cls is not None:
+                                st_res = sw_cls.evaluate(
+                                    df_sw,
+                                    atr=atr_sw,
+                                    timeframe=tf,
+                                    symbol=sym_canon,
+                                    df_1h=df_1h_sw,
+                                    spread_price=float(sp_price_live or 0.0),
+                                    **ov,
+                                )
                     else:
                         # Strategy evaluation from MasterStreamerPlaybook
                         st_res = all_pb.get(strat_key)

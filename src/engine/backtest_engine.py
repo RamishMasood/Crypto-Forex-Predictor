@@ -1111,6 +1111,28 @@ class MT5BacktestEngine:
                             if aux_df is not None and len(aux_df) >= 20:
                                 aux_df.attrs['symbol'] = sym
                                 data_feeds[sym][aux_tf] = aux_df
+
+                # Auto-fetch/resample 1h HTF feed when 5m/15m Swarm or micro-scalp strategies run without preloaded 1h data
+                if '1h' not in data_feeds[sym] and any(t in data_feeds[sym] for t in ('5m', '15m')):
+                    if any(sk in MICRO_SCALP_KEYS or str(sk).startswith('SWARM_') for sk in strategies):
+                        aux_d_from_1h = d_from - timedelta(days=7)
+                        aux_1h, _, _ = self.fetch_mt5_data(sym, '1h', aux_d_from_1h, d_to)
+                        if aux_1h is None or len(aux_1h) < 55:
+                            try:
+                                _src_tf = '15m' if '15m' in data_feeds[sym] else '5m'
+                                _tmp = data_feeds[sym][_src_tf].copy()
+                                _tmp['timestamp'] = pd.to_datetime(_tmp['timestamp'], utc=True)
+                                _agg = {'open': 'first', 'high': 'max', 'low': 'min', 'close': 'last'}
+                                if 'volume' in _tmp.columns:
+                                    _agg['volume'] = 'sum'
+                                aux_1h = _tmp.set_index('timestamp').sort_index().resample(
+                                    '1h', label='left', closed='left'
+                                ).agg(_agg).dropna(subset=['close']).reset_index()
+                            except Exception:
+                                aux_1h = None
+                        if aux_1h is not None and len(aux_1h) >= 52:
+                            aux_1h.attrs['symbol'] = sym
+                            data_feeds[sym]['1h'] = aux_1h
                 
                 prog = 0.05 + (0.25 * ((p_idx + 1) / max(total_pairs, 1)))
                 if progress_callback:

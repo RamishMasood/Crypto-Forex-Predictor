@@ -2,21 +2,19 @@
   "enabled": true,
   "selected_symbols": [
     "XAU/USD",
-    "BTC/USD",
-    "GBP/USD"
+    "BTC/USD"
   ],
   "manual_selected_symbols": [
     "XAU/USD",
-    "BTC/USD",
-    "GBP/USD"
+    "BTC/USD"
   ],
   "timeframes": [
-    "15m",
-    "5m"
+    "5m",
+    "15m"
   ],
   "manual_timeframes": [
-    "15m",
-    "5m"
+    "5m",
+    "15m"
   ],
   "use_dynamic_risk_sizing": false,
   "risk_pct": 0.5,
@@ -33,7 +31,7 @@
   "min_pillars_required": 5,
   "batch_lot_size": 50.0,
   "allow_same_tf_trades": false,
-  "allow_diff_strat_same_tf": true,
+  "allow_diff_strat_same_tf": false,
   "breakeven_mode": "tight",
   "active_sessions": [
     "London Session",
@@ -41,25 +39,47 @@
   ],
   "htf_filter_enabled": false,
   "recommended_mode": false,
-  "active_strategy_mode": "SWARM_GOLD_SESSION_PULLBACK_LIMIT",
+  "active_strategy_mode": "M5_VWAP_PULLBACK_M1_LIMIT",
   "active_strategies": [
-    "SWARM_GOLD_SESSION_PULLBACK_LIMIT",
+    "M5_VWAP_PULLBACK_M1_LIMIT",
     "SWARM_PDH_PDL_LIQ_RECLAIM"
   ],
-  "strategy_pair_whitelist": {},
-  "symbol_strategy_overrides": {},
+  "strategy_pair_whitelist": {
+    "M5_VWAP_PULLBACK_M1_LIMIT": [
+      [
+        "XAU/USD",
+        "5m"
+      ]
+    ],
+    "SWARM_PDH_PDL_LIQ_RECLAIM": [
+      [
+        "BTC/USD",
+        "15m"
+      ]
+    ]
+  },
+  "symbol_strategy_overrides": {
+    "XAU/USD::M5_VWAP_PULLBACK_M1_LIMIT": {
+      "min_adx_15m": 22.0,
+      "vol_regime_mult": 1.0,
+      "wick_min_ratio": 0.45,
+      "limit_retrace": 0.6,
+      "tp1_rr_mult": 0.65,
+      "tp1_pct": 85.0
+    }
+  },
   "smart_solution_enabled": false,
   "max_daily_loss_pct": 3.0,
   "enforce_daily_cb_all_strategies": true,
   "max_consecutive_sl_per_strategy_day": 3,
   "commission_per_lot": 0.0,
   "sl_atr_mult": 1.0,
-  "tp1_atr_mult": 0.65,
-  "tp2_rr_mult": 1.1,
+  "tp1_atr_mult": 0.6,
+  "tp2_rr_mult": 1.2,
   "tp3_rr_mult": 1.5,
-  "tp1_booking_pct": 70.0,
-  "tp2_booking_pct": 20.0,
-  "tp3_booking_pct": 10.0,
+  "tp1_booking_pct": 100.0,
+  "tp2_booking_pct": 0.0,
+  "tp3_booking_pct": 0.0,
   "orb_vol_regime_enabled": true,
   "orb_vol_regime_mult": 0.9,
   "pats_vol_regime_enabled": true,
@@ -73,5 +93,11 @@
   "news_filter_enabled": true,
   "worst_case_sl_first": true,
   "isolated_news_sniper_enabled": false,
-  "execution_mode": "NATIVE"
+  "execution_mode": "NATIVE",
+  "max_concurrent_batches": 2,
+  "htf_confluence_filter": false,
+  "smart_solution": false,
+  "loose_breakeven": false,
+  "allow_multi_trades_same_tf": false,
+  "allow_diff_strats_same_tf": false
 }

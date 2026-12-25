@@ -972,42 +972,59 @@ frag()
 
     def test_verified_cent_presets_and_editable_behavior(self):
         from src.config.preset_loader import VERIFIED_CENT_PRESETS, apply_verified_cent_preset
-        p1 = apply_verified_cent_preset("cent_option1_safest", {"enabled": False, "max_dollar_risk": 200.0}, is_autonomous=True)
-        p2 = apply_verified_cent_preset("cent_option2_highfreq", {"enabled": False}, is_autonomous=True)
+        self.assertEqual(
+            list(VERIFIED_CENT_PRESETS.keys()),
+            ["cent_gold_5m_safest", "raw_dual_xau5m_btc15m"],
+        )
+        for bad in ("cent_option2_highfreq", "swarm_cent_gold_15m", "swarm_raw_dual_15m"):
+            self.assertNotIn(bad, VERIFIED_CENT_PRESETS)
+
+        p1 = apply_verified_cent_preset("cent_gold_5m_safest", {"enabled": False, "max_dollar_risk": 200.0}, is_autonomous=True)
+        p2 = apply_verified_cent_preset("raw_dual_xau5m_btc15m", {"enabled": False}, is_autonomous=True)
 
         for p in (p1, p2):
             self.assertFalse(p["enabled"])
-            self.assertEqual(p["selected_symbols"], ["BTC/USD", "XAU/USD"])
-            self.assertEqual(p["timeframes"], ["5m"])
             self.assertEqual(p["active_sessions"], ["London Session", "New York Session"])
-            self.assertAlmostEqual(p["sl_atr_mult"], 1.00)
-            self.assertAlmostEqual(p["tp1_atr_mult"], 0.55)
-            self.assertAlmostEqual(p["tp2_rr_mult"], 1.20)
-            self.assertAlmostEqual(p["tp3_rr_mult"], 1.50)
-            self.assertAlmostEqual(p["tp1_booking_pct"], 65.0)
-            self.assertAlmostEqual(p["tp2_booking_pct"], 20.0)
-            self.assertAlmostEqual(p["tp3_booking_pct"], 15.0)
-            self.assertAlmostEqual(p["max_dollar_risk"], 50.0)
+            self.assertAlmostEqual(p["max_dollar_risk"], 10.0)
             self.assertFalse(p["isolated_news_sniper_enabled"])
             self.assertTrue(p["news_filter_enabled"])
             self.assertTrue(p["worst_case_sl_first"])
+            self.assertNotIn("SWARM_GOLD_SESSION_PULLBACK_LIMIT", p["active_strategies"])
             self.assertNotIn("TOM_HOUGAARD", p["active_strategies"])
 
+        self.assertEqual(p1["selected_symbols"], ["XAU/USD"])
+        self.assertEqual(p1["timeframes"], ["5m"])
         self.assertEqual(p1["active_strategies"], ["M5_VWAP_PULLBACK_M1_LIMIT"])
-        self.assertEqual(p2["active_strategies"], ["M5_VWAP_PULLBACK_M1_LIMIT", "NEXT_CANDLE_MICRO_3M5M"])
-        self.assertEqual(p2["strategy_pair_whitelist"]["NEXT_CANDLE_MICRO_3M5M"], [["XAU/USD", "5m"]])
+        self.assertAlmostEqual(p1["tp1_atr_mult"], 0.60)
+        self.assertAlmostEqual(p1["tp1_booking_pct"], 100.0)
+        self.assertAlmostEqual(p1["tp2_booking_pct"], 0.0)
+        self.assertAlmostEqual(p1["tp3_booking_pct"], 0.0)
+
+        self.assertEqual(p2["selected_symbols"], ["XAU/USD", "BTC/USD"])
+        self.assertEqual(p2["timeframes"], ["5m", "15m"])
+        self.assertEqual(p2["strategy_pair_whitelist"]["M5_VWAP_PULLBACK_M1_LIMIT"], [["XAU/USD", "5m"]])
+        self.assertEqual(p2["strategy_pair_whitelist"]["SWARM_PDH_PDL_LIQ_RECLAIM"], [["BTC/USD", "15m"]])
+        self.assertAlmostEqual(p2["tp1_booking_pct"], 100.0)
+        self.assertAlmostEqual(p2["tp2_booking_pct"], 0.0)
+        self.assertAlmostEqual(p2["tp3_booking_pct"], 0.0)
 
         # Confirm mutating returned dict does not mutate VERIFIED_CENT_PRESETS
         p2["timeframes"].append("3m")
         p2["max_dollar_risk"] = 200.0
-        self.assertEqual(VERIFIED_CENT_PRESETS["cent_option2_highfreq"]["timeframes"], ["5m"])
-        self.assertAlmostEqual(VERIFIED_CENT_PRESETS["cent_option2_highfreq"]["max_dollar_risk"], 50.0)
+        self.assertEqual(VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["timeframes"], ["5m", "15m"])
+        self.assertAlmostEqual(VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["max_dollar_risk"], 10.0)
 
-        # Confirm both preset buttons exist in app.py for Autonomous and Backtesting tabs
+        # Confirm exactly 2 preset buttons exist in app.py for Autonomous and Backtesting tabs
         with open(os.path.join(ROOT_DIR, "app.py"), "r", encoding="utf-8") as f:
             app_src = f.read()
-        for tok in ("btn_auto_preset_cent_opt1", "btn_auto_preset_cent_opt2", "btn_bt_preset_cent_opt1", "btn_bt_preset_cent_opt2", "VERIFIED_CENT_PRESETS"):
+        for tok in (
+            "btn_auto_preset_cent_gold_5m", "btn_auto_preset_raw_dual",
+            "btn_bt_preset_cent_gold_5m", "btn_bt_preset_raw_dual",
+            "VERIFIED_CENT_PRESETS",
+        ):
             self.assertIn(tok, app_src)
+        for old_tok in ("btn_auto_preset_swarm_gold_15m", "btn_bt_preset_swarm_gold_15m", "btn_auto_preset_swarm_raw_15m", "btn_bt_preset_swarm_raw_15m"):
+            self.assertNotIn(old_tok, app_src)
 
     def test_isolated_news_sniper_auto_injection_no_1m_leak(self):
         """With timeframes=['5m'] & isolated_news_sniper_enabled=True, both engines schedule
