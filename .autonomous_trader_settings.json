@@ -41,17 +41,14 @@
     "OLIVER_VELEZ",
     "TRADE_PRO",
     "GCR",
-    "WAQAR_ZAKA",
     "WAQAR_ASIM",
     "EUGENE_NG_AH_SIO",
     "PAUL_FTMO",
-    "RICHARD_DENNIS",
     "MARK_MINERVINI",
     "AL_BROOKS",
     "BOB_VOLMAN",
     "TOM_HOUGAARD",
-    "NICOLAS_DARVAS",
-    "TOBY_CRABEL"
+    "NICOLAS_DARVAS"
   ],
   "smart_solution_enabled": true,
   "manual_selected_symbols": [
@@ -68,8 +65,8 @@
   ],
   "sl_atr_mult": 1.8,
   "tp1_atr_mult": 0.55,
-  "tp2_rr_mult": 1.15,
-  "tp3_rr_mult": 2.2,
+  "tp2_rr_mult": 0.9,
+  "tp3_rr_mult": 1.8,
   "tp1_booking_pct": 65.0,
   "tp2_booking_pct": 20.0,
   "tp3_booking_pct": 15.0
