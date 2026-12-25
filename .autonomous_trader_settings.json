@@ -2,11 +2,13 @@
   "enabled": true,
   "selected_symbols": [
     "XAU/USD",
-    "BTC/USD"
+    "BTC/USD",
+    "GBP/USD"
   ],
   "manual_selected_symbols": [
     "XAU/USD",
-    "BTC/USD"
+    "BTC/USD",
+    "GBP/USD"
   ],
   "timeframes": [
     "5m",
@@ -29,7 +31,7 @@
   "max_open_per_symbol": 1,
   "max_dollar_risk": 150.0,
   "min_pillars_required": 5,
-  "batch_lot_size": 50.0,
+  "batch_lot_size": 60.0,
   "allow_same_tf_trades": false,
   "allow_diff_strat_same_tf": false,
   "breakeven_mode": "tight",
@@ -49,6 +51,10 @@
       [
         "XAU/USD",
         "5m"
+      ],
+      [
+        "GBP/USD",
+        "15m"
       ]
     ],
     "SWARM_PDH_PDL_LIQ_RECLAIM": [
@@ -60,6 +66,14 @@
   },
   "symbol_strategy_overrides": {
     "XAU/USD::M5_VWAP_PULLBACK_M1_LIMIT": {
+      "min_adx_15m": 22.0,
+      "vol_regime_mult": 1.0,
+      "wick_min_ratio": 0.45,
+      "limit_retrace": 0.6,
+      "tp1_rr_mult": 0.65,
+      "tp1_pct": 85.0
+    },
+    "GBP/USD::M5_VWAP_PULLBACK_M1_LIMIT": {
       "min_adx_15m": 22.0,
       "vol_regime_mult": 1.0,
       "wick_min_ratio": 0.45,
@@ -94,7 +108,7 @@
   "worst_case_sl_first": true,
   "isolated_news_sniper_enabled": false,
   "execution_mode": "NATIVE",
-  "max_concurrent_batches": 2,
+  "max_concurrent_batches": 3,
   "htf_confluence_filter": false,
   "smart_solution": false,
   "loose_breakeven": false,

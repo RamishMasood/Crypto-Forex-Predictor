@@ -1540,8 +1540,8 @@ def render_mt5_autonomous_engine_view(live_exec):
         _pl_auto = _get_preset_loader_module()
         VERIFIED_CENT_PRESETS = _pl_auto.VERIFIED_CENT_PRESETS
         save_current_as_default_presets = _pl_auto.save_current_as_default_presets
-        st.markdown("##### 🏆 Verified Low-Drawdown Presets (5.5-Year Audited, Fully Editable)")
-        auto_vp_c1, auto_vp_c2 = st.columns(2)
+        st.markdown("##### 🏆 Verified Low-Drawdown Presets (Audited, Fully Editable)")
+        auto_vp_c1, auto_vp_c2, auto_vp_c3 = st.columns(3)
         with auto_vp_c1:
             st.button(
                 VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["label"],
@@ -1559,6 +1559,15 @@ def render_mt5_autonomous_engine_view(live_exec):
                 args=("raw_dual_xau5m_btc15m",),
                 use_container_width=True,
                 help=VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["description"],
+            )
+        with auto_vp_c3:
+            st.button(
+                VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["label"],
+                key="btn_auto_preset_raw_trio",
+                on_click=_on_apply_cent_preset_auto,
+                args=("raw_trio_xau5m_gbp15m_btc15m",),
+                use_container_width=True,
+                help=VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["description"],
             )
         st.caption("Loading a preset updates all controls below without turning Live Autonomous ON. Edit any field freely afterward.")
 
@@ -1908,8 +1917,8 @@ def render_mt5_autonomous_engine_view(live_exec):
             batch_lot_size_cfg = st.number_input(
                 "📦 Batch Lot Size:",
                 min_value=0.01,
-                max_value=50.0,
-                value=float(settings.get('batch_lot_size', 0.03)),
+                max_value=100.0,
+                value=min(100.0, max(0.01, float(settings.get('batch_lot_size', 0.03)))),
                 step=0.01,
                 format="%.2f",
                 key=f"auto_cfg_batch_lot_size_{_auto_nonce}",
@@ -3448,8 +3457,8 @@ def render_mt5_backtest_engine_view():
     _pl_bt = _get_preset_loader_module()
     VERIFIED_CENT_PRESETS = _pl_bt.VERIFIED_CENT_PRESETS
     save_current_as_default_presets = _pl_bt.save_current_as_default_presets
-    st.markdown("##### 🏆 Verified Low-Drawdown Presets (5.5-Year Audited, Fully Editable)")
-    bt_vp_c1, bt_vp_c2 = st.columns(2)
+    st.markdown("##### 🏆 Verified Low-Drawdown Presets (Audited, Fully Editable)")
+    bt_vp_c1, bt_vp_c2, bt_vp_c3 = st.columns(3)
     with bt_vp_c1:
         st.button(
             VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["label"],
@@ -3467,6 +3476,15 @@ def render_mt5_backtest_engine_view():
             args=("raw_dual_xau5m_btc15m",),
             use_container_width=True,
             help=VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["description"],
+        )
+    with bt_vp_c3:
+        st.button(
+            VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["label"],
+            key="btn_bt_preset_raw_trio",
+            on_click=_on_apply_cent_preset_bt,
+            args=("raw_trio_xau5m_gbp15m_btc15m",),
+            use_container_width=True,
+            help=VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["description"],
         )
     st.caption("Loading a preset updates all Backtesting controls below. You can freely tweak pairs, timeframes, risk, or targets afterward.")
 

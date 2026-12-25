@@ -1,0 +1,284 @@
+[
+  {
+    "test": "A_GBP_15m",
+    "scenario": "S2_STD_FRICTION",
+    "metrics": {
+      "t": 181,
+      "wr": 66.9,
+      "pf": 1.1,
+      "net": 945.58,
+      "trough": -1600.77,
+      "dd_usd": 2690.73,
+      "dd_pct": 246.9,
+      "dd_r": 17.94,
+      "big_sl": 169.54,
+      "max_cl": 5,
+      "gy": "2/4",
+      "gm_pct": 62.9,
+      "years": {
+        "2023": -311.93,
+        "2024": -1499.63,
+        "2025": 1466.4,
+        "2026": 1290.74
+      }
+    },
+    "leaks": 0,
+    "by_combo": {
+      "M5_VWAP_PULLBACK_M1_LIMIT|GBP/USD|15m": {
+        "trades": 181,
+        "pnl": 945.58
+      }
+    },
+    "lot_stats": {
+      "GBP/USD": {
+        "min": 0.5,
+        "median": 1.18,
+        "max": 1.79
+      }
+    }
+  },
+  {
+    "test": "A_GBP_15m",
+    "scenario": "S3_RAW_FRICTION",
+    "metrics": {
+      "t": 690,
+      "wr": 76.2,
+      "pf": 1.41,
+      "net": 11787.59,
+      "trough": 471.35,
+      "dd_usd": 1130.53,
+      "dd_pct": 63.4,
+      "dd_r": 7.54,
+      "big_sl": 235.33,
+      "max_cl": 3,
+      "gy": "4/4",
+      "gm_pct": 70.3,
+      "years": {
+        "2023": 117.65,
+        "2024": 4513.32,
+        "2025": 2726.82,
+        "2026": 4429.8
+      }
+    },
+    "leaks": 0,
+    "by_combo": {
+      "M5_VWAP_PULLBACK_M1_LIMIT|GBP/USD|15m": {
+        "trades": 690,
+        "pnl": 11787.59
+      }
+    },
+    "lot_stats": {
+      "GBP/USD": {
+        "min": 0.5,
+        "median": 1.67,
+        "max": 3.48
+      }
+    }
+  },
+  {
+    "test": "B_Preset2_2Pair",
+    "scenario": "S2_STD_FRICTION",
+    "metrics": {
+      "t": 2108,
+      "wr": 70.7,
+      "pf": 1.42,
+      "net": 39299.29,
+      "trough": -163.08,
+      "dd_usd": 1541.75,
+      "dd_pct": 111.8,
+      "dd_r": 10.28,
+      "big_sl": 174.79,
+      "max_cl": 6,
+      "gy": "4/4",
+      "gm_pct": 91.9,
+      "years": {
+        "2023": 20.94,
+        "2024": 7039.24,
+        "2025": 18279.94,
+        "2026": 13959.17
+      }
+    },
+    "leaks": 0,
+    "by_combo": {
+      "SWARM_PDH_PDL_LIQ_RECLAIM|BTC/USD|15m": {
+        "trades": 593,
+        "pnl": 7668.1
+      },
+      "M5_VWAP_PULLBACK_M1_LIMIT|XAU/USD|5m": {
+        "trades": 1515,
+        "pnl": 31631.19
+      }
+    },
+    "lot_stats": {
+      "BTC/USD": {
+        "min": 0.13,
+        "median": 0.5,
+        "max": 1.77
+      },
+      "XAU/USD": {
+        "min": 0.04,
+        "median": 0.37,
+        "max": 1.05
+      }
+    }
+  },
+  {
+    "test": "B_Preset2_2Pair",
+    "scenario": "S3_RAW_FRICTION",
+    "metrics": {
+      "t": 3008,
+      "wr": 75.6,
+      "pf": 1.7,
+      "net": 79121.35,
+      "trough": 521.32,
+      "dd_usd": 1149.33,
+      "dd_pct": 62.9,
+      "dd_r": 7.66,
+      "big_sl": 211.9,
+      "max_cl": 6,
+      "gy": "4/4",
+      "gm_pct": 100.0,
+      "years": {
+        "2023": 167.6,
+        "2024": 25567.84,
+        "2025": 29474.6,
+        "2026": 23911.31
+      }
+    },
+    "leaks": 0,
+    "by_combo": {
+      "M5_VWAP_PULLBACK_M1_LIMIT|XAU/USD|5m": {
+        "trades": 2050,
+        "pnl": 53268.52
+      },
+      "SWARM_PDH_PDL_LIQ_RECLAIM|BTC/USD|15m": {
+        "trades": 958,
+        "pnl": 25852.83
+      }
+    },
+    "lot_stats": {
+      "XAU/USD": {
+        "min": 0.04,
+        "median": 0.44,
+        "max": 1.76
+      },
+      "BTC/USD": {
+        "min": 0.13,
+        "median": 0.62,
+        "max": 5.42
+      }
+    }
+  },
+  {
+    "test": "C_3Pair_Core",
+    "scenario": "S2_STD_FRICTION",
+    "metrics": {
+      "t": 2193,
+      "wr": 70.5,
+      "pf": 1.4,
+      "net": 39333.53,
+      "trough": -157.63,
+      "dd_usd": 1642.57,
+      "dd_pct": 110.6,
+      "dd_r": 10.95,
+      "big_sl": 174.79,
+      "max_cl": 6,
+      "gy": "4/4",
+      "gm_pct": 91.9,
+      "years": {
+        "2023": 127.21,
+        "2024": 6511.4,
+        "2025": 18373.25,
+        "2026": 14321.67
+      }
+    },
+    "leaks": 0,
+    "by_combo": {
+      "SWARM_PDH_PDL_LIQ_RECLAIM|BTC/USD|15m": {
+        "trades": 593,
+        "pnl": 7668.1
+      },
+      "M5_VWAP_PULLBACK_M1_LIMIT|GBP/USD|15m": {
+        "trades": 88,
+        "pnl": -181.27
+      },
+      "M5_VWAP_PULLBACK_M1_LIMIT|XAU/USD|5m": {
+        "trades": 1512,
+        "pnl": 31846.7
+      }
+    },
+    "lot_stats": {
+      "BTC/USD": {
+        "min": 0.13,
+        "median": 0.5,
+        "max": 1.77
+      },
+      "GBP/USD": {
+        "min": 0.5,
+        "median": 0.97,
+        "max": 1.42
+      },
+      "XAU/USD": {
+        "min": 0.04,
+        "median": 0.37,
+        "max": 1.05
+      }
+    }
+  },
+  {
+    "test": "C_3Pair_Core",
+    "scenario": "S3_RAW_FRICTION",
+    "metrics": {
+      "t": 3691,
+      "wr": 76.2,
+      "pf": 1.69,
+      "net": 95753.99,
+      "trough": 812.21,
+      "dd_usd": 1172.65,
+      "dd_pct": 54.9,
+      "dd_r": 7.82,
+      "big_sl": 235.33,
+      "max_cl": 6,
+      "gy": "4/4",
+      "gm_pct": 97.3,
+      "years": {
+        "2023": 475.27,
+        "2024": 29780.98,
+        "2025": 35809.1,
+        "2026": 29688.64
+      }
+    },
+    "leaks": 0,
+    "by_combo": {
+      "M5_VWAP_PULLBACK_M1_LIMIT|XAU/USD|5m": {
+        "trades": 2050,
+        "pnl": 53266.65
+      },
+      "SWARM_PDH_PDL_LIQ_RECLAIM|BTC/USD|15m": {
+        "trades": 958,
+        "pnl": 25852.83
+      },
+      "M5_VWAP_PULLBACK_M1_LIMIT|GBP/USD|15m": {
+        "trades": 683,
+        "pnl": 16634.51
+      }
+    },
+    "lot_stats": {
+      "XAU/USD": {
+        "min": 0.04,
+        "median": 0.44,
+        "max": 1.76
+      },
+      "BTC/USD": {
+        "min": 0.13,
+        "median": 0.62,
+        "max": 5.42
+      },
+      "GBP/USD": {
+        "min": 0.5,
+        "median": 1.63,
+        "max": 4.17
+      }
+    }
+  }
+]

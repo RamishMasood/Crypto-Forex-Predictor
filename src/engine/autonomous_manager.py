@@ -158,7 +158,7 @@ STRATEGY_METADATA = {**MICRO_SCALP_METADATA, **SWARM_SCALP_METADATA}
 _SCAN_STOP_EVENT = threading.Event()
 _FORCE_STOP_EVENT = threading.Event()
 _STATE_LOCK = threading.Lock()
-_TRADE_EXEC_LOCK = threading.Lock()
+_TRADE_EXEC_LOCK = threading.RLock()
 
 class AutonomousTraderEngine:
     def __init__(self):
