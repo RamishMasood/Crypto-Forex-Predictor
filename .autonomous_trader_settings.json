@@ -1,16 +1,22 @@
 {
-  "enabled": false,
+  "enabled": true,
   "selected_symbols": [
-    "XAU/USD"
+    "XAU/USD",
+    "BTC/USD",
+    "GBP/USD"
   ],
   "manual_selected_symbols": [
-    "XAU/USD"
+    "XAU/USD",
+    "BTC/USD",
+    "GBP/USD"
   ],
   "timeframes": [
-    "15m"
+    "15m",
+    "5m"
   ],
   "manual_timeframes": [
-    "15m"
+    "15m",
+    "5m"
   ],
   "use_dynamic_risk_sizing": false,
   "risk_pct": 0.5,
@@ -23,7 +29,7 @@
   "max_active_batches": 3,
   "max_micro_concurrent": 2,
   "max_open_per_symbol": 1,
-  "max_dollar_risk": 50.0,
+  "max_dollar_risk": 150.0,
   "min_pillars_required": 5,
   "batch_lot_size": 50.0,
   "allow_same_tf_trades": false,
@@ -37,16 +43,10 @@
   "recommended_mode": false,
   "active_strategy_mode": "SWARM_GOLD_SESSION_PULLBACK_LIMIT",
   "active_strategies": [
-    "SWARM_GOLD_SESSION_PULLBACK_LIMIT"
+    "SWARM_GOLD_SESSION_PULLBACK_LIMIT",
+    "SWARM_PDH_PDL_LIQ_RECLAIM"
   ],
-  "strategy_pair_whitelist": {
-    "SWARM_GOLD_SESSION_PULLBACK_LIMIT": [
-      [
-        "XAU/USD",
-        "15m"
-      ]
-    ]
-  },
+  "strategy_pair_whitelist": {},
   "symbol_strategy_overrides": {},
   "smart_solution_enabled": false,
   "max_daily_loss_pct": 3.0,
@@ -55,11 +55,11 @@
   "commission_per_lot": 0.0,
   "sl_atr_mult": 1.0,
   "tp1_atr_mult": 0.65,
-  "tp2_rr_mult": 1.2,
+  "tp2_rr_mult": 1.1,
   "tp3_rr_mult": 1.5,
-  "tp1_booking_pct": 100.0,
-  "tp2_booking_pct": 0.0,
-  "tp3_booking_pct": 0.0,
+  "tp1_booking_pct": 70.0,
+  "tp2_booking_pct": 20.0,
+  "tp3_booking_pct": 10.0,
   "orb_vol_regime_enabled": true,
   "orb_vol_regime_mult": 0.9,
   "pats_vol_regime_enabled": true,

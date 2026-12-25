@@ -53,17 +53,17 @@
   "autonomous_engine": {
     "auto_start": false,
     "active_strategies": [
-      "BOOK_1M_PATS_H2L2_SCALPER",
-      "BOOK_1M_TURTLE_SOUP_SWEEP",
-      "TOM_HOUGAARD"
+      "SWARM_GOLD_SESSION_PULLBACK_LIMIT",
+      "SWARM_PDH_PDL_LIQ_RECLAIM"
     ],
     "selected_symbols": [
       "XAU/USD",
-      "BTC/USD"
+      "BTC/USD",
+      "GBP/USD"
     ],
     "selected_timeframes": [
-      "1m",
-      "30m"
+      "15m",
+      "5m"
     ],
     "strategy_pair_whitelist": {
       "BOOK_1M_PATS_H2L2_SCALPER": [
@@ -118,15 +118,15 @@
     },
     "risk_controls": {
       "use_dynamic_risk_sizing": false,
-      "risk_per_trade_pct": 0.6,
+      "risk_per_trade_pct": 0.5,
       "risk_pct_by_strategy": {
         "BOOK_1M_PATS_H2L2_SCALPER": 0.6,
         "BOOK_1M_TURTLE_SOUP_SWEEP": 0.6,
         "TOM_HOUGAARD": 0.75
       },
       "max_dollar_risk_enabled": true,
-      "max_dollar_risk_usd": 200.0,
-      "fallback_fixed_lot": 0.03,
+      "max_dollar_risk_usd": 150.0,
+      "fallback_fixed_lot": 50.0,
       "max_open_trades_per_symbol": 1,
       "max_concurrent_positions": 3,
       "max_micro_concurrent": 3,
@@ -169,17 +169,17 @@
       ]
     },
     "geometry_and_targets": {
-      "sl_atr_multiplier": 1.8,
-      "tp1_r_multiple": 0.55,
-      "tp2_r_multiple": 1.15,
-      "tp3_r_multiple": 2.2,
+      "sl_atr_multiplier": 1.0,
+      "tp1_r_multiple": 0.65,
+      "tp2_r_multiple": 1.1,
+      "tp3_r_multiple": 1.5,
       "breakeven_mode": "tight",
       "breakeven_buffer_atr": 0.25
     },
     "target_volume_allocation_pct": {
-      "tp1_pct": 65.0,
+      "tp1_pct": 70.0,
       "tp2_pct": 20.0,
-      "tp3_pct": 15.0
+      "tp3_pct": 10.0
     }
   },
   "backtesting_engine": {
