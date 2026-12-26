@@ -19,6 +19,7 @@ __pycache__/
 # (Keeps user accounts, credentials, API keys, and live caches strictly private)
 # ==============================================================================
 .whatsapp_web_session/
+.whatsapp_test_*/
 .whatsapp_test_session*/
 .whatsapp_test_qr_session*/
 .whatsapp_media/
