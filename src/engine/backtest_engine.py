@@ -1387,21 +1387,24 @@ class MT5BacktestEngine:
                     continue
                 b['last_eval_time'] = cur_time
 
-                # Strict Honest Pending LIMIT / STOP_LIMIT Order Lifecycle (Zero Fake Fills)
+                # Strict Honest Pending LIMIT / STOP_LIMIT Order Lifecycle (Zero Fake Fills / Zero Same-Bar TP Lookahead)
+                filled_this_bar = False
                 if b.get('status') == 'PENDING_LIMIT':
                     if str(b.get('timeframe', '')).lower() != str(tf).lower():
                         surviving_batches.append(b)
                         continue
                     _lim_p = float(b.get('limit_price') or b['entry_price'])
                     _bars_waited = idx - int(b.get('limit_placed_bar_idx', idx))
-                    _filled = (cur_low + cur_spread < _lim_p) if b['action'] == 'BUY' else (cur_high > _lim_p)
+                    _filled = (cur_low + cur_spread <= _lim_p) if b['action'] == 'BUY' else (cur_high >= _lim_p)
                     if _filled:
                         b['status'] = 'OPEN'
                         b['entry_price'] = _lim_p
                         b['entry_bar_idx'] = idx
+                        b['filled_bar_idx'] = idx
                         b['executed_at'] = cur_time.isoformat()
                         b['filled_at'] = cur_time.isoformat()
-                        # Fall through on exact fill bar so worst_case_sl_first checks SL immediately!
+                        filled_this_bar = True
+                        # Fall through ONLY to check conservative SL breach on fill bar (no same-bar TP lookahead!)
                     elif _bars_waited >= int(b.get('limit_expiry_bars', 3) or 3):
                         # Cancelled cleanly (0 PnL, does not affect SL streaks)
                         continue
@@ -1428,8 +1431,10 @@ class MT5BacktestEngine:
                                 b['tp2_price'] = round(float(b['tp2_price']) + _shift, 5)
                                 b['tp3_price'] = round(float(b['tp3_price']) + _shift, 5)
                                 b['entry_bar_idx'] = idx
+                                b['filled_bar_idx'] = idx
                                 b['executed_at'] = cur_time.isoformat()
                                 b['filled_at'] = cur_time.isoformat()
+                                filled_this_bar = True
                             else:
                                 # Gapped past limit_price -> cancel cleanly (0 PnL)
                                 continue
@@ -1451,8 +1456,10 @@ class MT5BacktestEngine:
                                 b['tp2_price'] = round(float(b['tp2_price']) + _shift, 5)
                                 b['tp3_price'] = round(float(b['tp3_price']) + _shift, 5)
                                 b['entry_bar_idx'] = idx
+                                b['filled_bar_idx'] = idx
                                 b['executed_at'] = cur_time.isoformat()
                                 b['filled_at'] = cur_time.isoformat()
+                                filled_this_bar = True
                             else:
                                 continue
                         elif _bars_waited >= int(b.get('limit_expiry_bars', 12) or 12):
@@ -1480,6 +1487,7 @@ class MT5BacktestEngine:
 
                 # Candle geometry for realistic intra-bar sequence
                 is_green = (cur_close >= cur_open)
+                is_fill_bar = filled_this_bar or (b.get('filled_bar_idx') is not None and int(b.get('filled_bar_idx', -1)) == idx)
 
                 # BUY Trade Management
                 if act == 'BUY':
@@ -1521,7 +1529,20 @@ class MT5BacktestEngine:
                     # Green candle: Open -> Low -> High -> Close (Check Low/SL first)
                     # Red candle: Open -> High -> Low -> Close (Check High/TP1 first)
                     if not b['tp1_hit']:
-                        if is_green or worst_case_sl_first:
+                        if is_fill_bar:
+                            # Same-bar limit-fill guard: NEVER allow TP1/TP2/TP3 on fill bar (no intra-bar lookahead).
+                            # Only check conservative SL breach on the fill bar; otherwise carry to bar i+1.
+                            if cur_low <= b['sl_price']:
+                                if cur_high >= tp1_p:
+                                    b['ambiguous_same_bar_sl_tp'] = True
+                                exit_price = b['sl_price']
+                                _ex_slip = float(b.get('exit_slippage_dist', 0.0) or 0.0)
+                                exit_pnl = self.convert_delta_to_usd((exit_price - _ex_slip) - entry_p, sym, cur_close, contract_size, b['remaining_lots'], latest_prices)
+                                b['accumulated_pnl'] += exit_pnl
+                                closed_this_bar = True
+                                exit_reason = "FULL_SL"
+                                b['status'] = "LOSS"
+                        elif is_green or worst_case_sl_first:
                             # 1. Low checked first on green candle
                             hit_sl = (cur_low <= b['sl_price'])
                             if hit_sl and b.get('news_shield_bar_time') == cur_time and cur_low > (entry_p - 1.80 * cur_atr):
@@ -1587,7 +1608,7 @@ class MT5BacktestEngine:
                                 if hit_sl and b.get('news_shield_bar_time') == cur_time and cur_low > (entry_p - 1.80 * cur_atr):
                                     hit_sl = False
                                 if hit_sl:
-                                    if cur_ask_low <= tp1_p:
+                                    if cur_high >= tp1_p:
                                         b['ambiguous_same_bar_sl_tp'] = True
                                     exit_price = b['sl_price']
                                     exit_pnl = self.convert_delta_to_usd(exit_price - entry_p, sym, cur_close, contract_size, b['remaining_lots'], latest_prices)
@@ -1696,14 +1717,27 @@ class MT5BacktestEngine:
                     # Red candle: Open -> High -> Low -> Close (Check High/SL first)
                     # Green candle: Open -> Low -> High -> Close (Check Low/TP1 first)
                     if not b['tp1_hit']:
-                        if (not is_green) or worst_case_sl_first:
+                        if is_fill_bar:
+                            # Same-bar limit-fill guard: NEVER allow TP1/TP2/TP3 on fill bar (no intra-bar lookahead).
+                            # Only check conservative SELL SL breach at Ask = High + Spread; otherwise carry to bar i+1.
+                            if cur_ask_high >= b['sl_price']:
+                                if cur_ask_low <= tp1_p:
+                                    b['ambiguous_same_bar_sl_tp'] = True
+                                exit_price = b['sl_price']
+                                _ex_slip = float(b.get('exit_slippage_dist', 0.0) or 0.0)
+                                exit_pnl = self.convert_delta_to_usd(entry_p - (exit_price + _ex_slip), sym, cur_close, contract_size, b['remaining_lots'], latest_prices)
+                                b['accumulated_pnl'] += exit_pnl
+                                closed_this_bar = True
+                                exit_reason = "FULL_SL"
+                                b['status'] = "LOSS"
+                        elif (not is_green) or worst_case_sl_first:
                             # 1. High checked first on red candle: Ask = High + Spread >= SL
                             if cur_ask_high >= b['sl_price']:
                                 hit_sl = True
                                 if b.get('news_shield_bar_time') == cur_time and cur_ask_high < (entry_p + 1.80 * cur_atr):
                                     hit_sl = False
                                 if hit_sl:
-                                    if cur_ask_low <= tp1_p:
+                                    if cur_high >= tp1_p:
                                         b['ambiguous_same_bar_sl_tp'] = True
                                     exit_price = b['sl_price']
                                     _is_be_sl_tmp = b.get('is_breakeven', False) or abs(exit_price - entry_p) <= 0.0001
