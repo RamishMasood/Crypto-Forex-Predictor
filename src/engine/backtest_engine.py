@@ -1287,6 +1287,7 @@ class MT5BacktestEngine:
         equity_curve: List[Tuple[str, float]] = []
         strat_trade_counts: Dict[str, int] = {k: 0 for k in strategies}
         trades_by_symbol: Dict[str, int] = {s: 0 for s in symbols}
+        last_entry_time_by_symbol: Dict[str, datetime] = {}
         latest_prices: Dict[str, float] = {k: float(v) for k, v in initial_ref_prices.items()}
         ref_lookup_arrays: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}
         for ref_sym, ref_df in ref_price_feeds.items():
@@ -1400,11 +1401,18 @@ class MT5BacktestEngine:
                     _sig_atr = float(b.get('atr_14_signal', 0.0) or cur_atr)
                     _tp_r = float(b.get('tp_r', 2.0) or 2.0)
                     _min_sp_mult = float(b.get('min_sl_spread_mult', 6.5) or 6.5)
-                    if _sw_ref > 0 and _sig_atr > 0:
-                        _raw_d = (_fill_p - (_sw_ref - 0.20 * _sig_atr)) if b['action'] == 'BUY' else ((_sw_ref + 0.20 * _sig_atr) - _fill_p)
-                        _sl_d = min(max(_raw_d, 1.0 * _sig_atr), 1.8 * _sig_atr)
-                    else:
+                    if b.get('has_custom_geom'):
                         _sl_d = float(b.get('orig_sl_dist', 0.0) or cur_atr)
+                        _tp1_d = float(b.get('custom_tp1_dist', 0.0) or (_tp_r * _sl_d))
+                        _tp2_d = float(b.get('custom_tp2_dist', 0.0) or (_tp_r * _sl_d))
+                        _tp3_d = float(b.get('custom_tp3_dist', 0.0) or (_tp_r * _sl_d))
+                    else:
+                        if _sw_ref > 0 and _sig_atr > 0:
+                            _raw_d = (_fill_p - (_sw_ref - 0.20 * _sig_atr)) if b['action'] == 'BUY' else ((_sw_ref + 0.20 * _sig_atr) - _fill_p)
+                            _sl_d = min(max(_raw_d, 1.0 * _sig_atr), 1.8 * _sig_atr)
+                        else:
+                            _sl_d = float(b.get('orig_sl_dist', 0.0) or cur_atr)
+                        _tp1_d = _tp2_d = _tp3_d = _tp_r * _sl_d
                     if _sl_d <= 0 or (_sp_open > 0 and _sl_d < _min_sp_mult * _sp_open):
                         continue
                     b['entry_price'] = round(_fill_p, 5)
@@ -1412,26 +1420,29 @@ class MT5BacktestEngine:
                     b['orig_sl_dist'] = float(_sl_d)
                     if b['action'] == 'BUY':
                         b['sl_price'] = round(_fill_p - _sl_d, 5)
-                        b['tp1_price'] = round(_fill_p + _tp_r * _sl_d, 5)
-                        b['tp2_price'] = b['tp1_price']
-                        b['tp3_price'] = b['tp1_price']
+                        b['tp1_price'] = round(_fill_p + _tp1_d, 5)
+                        b['tp2_price'] = round(_fill_p + _tp2_d, 5)
+                        b['tp3_price'] = round(_fill_p + _tp3_d, 5)
                     else:
                         b['sl_price'] = round(_fill_p + _sl_d, 5)
-                        b['tp1_price'] = round(_fill_p - _tp_r * _sl_d, 5)
-                        b['tp2_price'] = b['tp1_price']
-                        b['tp3_price'] = b['tp1_price']
+                        b['tp1_price'] = round(_fill_p - _tp1_d, 5)
+                        b['tp2_price'] = round(_fill_p - _tp2_d, 5)
+                        b['tp3_price'] = round(_fill_p - _tp3_d, 5)
                     _unit_r = self.convert_delta_to_usd(_sl_d, sym, cur_open, contract_size, 1.0, latest_prices)
                     _dyn_pct = float(b.get('dyn_risk_pct', 0.0) or 0.0)
                     if _dyn_pct > 0 and _unit_r > 0:
                         _tgt_usd = max(0.0, balance) * (_dyn_pct / 100.0)
                         _vmin = self.compute_symbol_vol_min(sym)
                         _lots = max(_vmin, round(math.floor(((_tgt_usd / _unit_r) + 1e-9) / _vmin) * _vmin, 4))
-                        b['total_lots'] = _lots
-                        b['lot_tp1'] = _lots
-                        b['lot_tp2'] = 0.0
-                        b['lot_tp3'] = 0.0
-                        b['remaining_lots'] = _lots
-                        b['risk_usd'] = round(_lots * _unit_r, 2)
+                        _b_pks = b.get('booking_pcts_used') or (100.0, 0.0, 0.0)
+                        _lp1, _lp2, _lp3 = self.compute_batch_lot_split(_lots, vol_min=_vmin, vol_step=_vmin, booking_pcts=_b_pks)
+                        _ltot = round(_lp1 + _lp2 + _lp3, 4)
+                        b['total_lots'] = _ltot
+                        b['lot_tp1'] = _lp1
+                        b['lot_tp2'] = _lp2
+                        b['lot_tp3'] = _lp3
+                        b['remaining_lots'] = _ltot
+                        b['risk_usd'] = round(_ltot * _unit_r, 2)
                     b['status'] = 'OPEN'
                     b['entry_bar_idx'] = idx
                     b['executed_at'] = cur_time.isoformat()
@@ -2008,6 +2019,12 @@ class MT5BacktestEngine:
                 if trades_by_symbol.get(sym, 0) >= target_trades_per_symbol:
                     can_open = False
 
+            # Filter 1c: Scan Delay / Cooldown (effective when scan_delay_mins > bar duration)
+            if can_open and scan_delay_mins > 0:
+                _last_sym_t = last_entry_time_by_symbol.get(sym)
+                if _last_sym_t is not None and (cur_time - _last_sym_t) < timedelta(minutes=scan_delay_mins):
+                    can_open = False
+
             if can_open:
                 if max_open_per_symbol > 0 and sum(1 for b in open_batches if b['symbol'] == sym) >= max_open_per_symbol:
                     can_open = False
@@ -2207,6 +2224,24 @@ class MT5BacktestEngine:
                                 for _ok, _ov in (ov or {}).items():
                                     if _ok not in _eval_kw:
                                         _eval_kw[_ok] = _ov
+                                if s_k == 'B2_HTF_TREND_MICRO_PULLBACK':
+                                    _exec_mode_u = str(cfg.get('execution_mode', 'NATIVE') or 'NATIVE').upper().strip()
+                                    if _exec_mode_u == 'MARKET':
+                                        _eval_kw['entry_mode'] = 'MARKET'
+                                    elif _exec_mode_u == 'LIMIT':
+                                        _eval_kw['entry_mode'] = 'LIMIT_500'
+                                    _pid_bt = cfg.get('preset_id')
+                                    if _pid_bt:
+                                        try:
+                                            from ..config.preset_loader import VERIFIED_CENT_PRESETS as _VCP_BT
+                                            if _pid_bt in _VCP_BT:
+                                                _def_sess_bt = set(_VCP_BT[_pid_bt].get('active_sessions') or [])
+                                                if set(allowed_sessions or []) != _def_sess_bt:
+                                                    _eval_kw['user_session_override'] = True
+                                        except Exception:
+                                            pass
+                                    elif bool(cfg.get('user_session_override', False)):
+                                        _eval_kw['user_session_override'] = True
                                 st_res = strat_cls.evaluate(historical_slice, **_eval_kw)
                                 if st_res:
                                     st_status = str(st_res.get('status', ''))
@@ -2387,8 +2422,16 @@ class MT5BacktestEngine:
                         c_act = best_candidate.get('action')
                         c_strat_key = best_candidate.get('strategy_key', 'DEFAULT')
                         c_strat_name = best_candidate.get('strategy_name', c_strat_key)
-                        if c_strat_key in BOOK_1M_SCALPER_KEYS or str(best_candidate.get('breakeven_mode') or '').upper() == 'NO_EARLY_BE':
+                        _user_loose_be = bool(cfg.get('loose_breakeven', False)) or str(cfg.get('breakeven_mode', '')).lower().strip() == 'loose'
+                        if c_strat_key in BOOK_1M_SCALPER_KEYS:
                             c_be_mode = 'no_early_be'
+                        elif str(best_candidate.get('breakeven_mode') or '').upper() == 'NO_EARLY_BE':
+                            if _user_loose_be:
+                                c_be_mode = 'loose'
+                            elif smart_solution_enabled:
+                                c_be_mode = 'smart_breathing_be'
+                            else:
+                                c_be_mode = 'no_early_be'
                         elif smart_solution_enabled:
                             c_be_mode = 'smart_breathing_be'
                         elif breakeven_mode in ('tight', 'loose'):
@@ -2398,7 +2441,13 @@ class MT5BacktestEngine:
 
                         cand_rng = cur_high - cur_low
                         slippage_dist = self.compute_slippage_distance(sym, slippage_pips, candle_range=cand_rng, atr=cur_atr)
-                        setup_entry_type = 'MARKET' if str(settings.get('execution_mode', 'NATIVE') or 'NATIVE').upper().strip() == 'MARKET' else str(setup.get('entry_type', 'MARKET')).upper().strip()
+                        _exec_mode_cfg_u = str(settings.get('execution_mode', 'NATIVE') or 'NATIVE').upper().strip()
+                        if _exec_mode_cfg_u == 'MARKET':
+                            setup_entry_type = 'MARKET'
+                        elif _exec_mode_cfg_u == 'LIMIT':
+                            setup_entry_type = 'LIMIT'
+                        else:
+                            setup_entry_type = str(setup.get('entry_type', 'MARKET')).upper().strip()
                         setup_stop_price = float(setup.get('stop_price', 0.0) or 0.0)
                         setup_limit_price = float(setup.get('limit_price', 0.0) or 0.0)
                         is_limit_order = (setup_entry_type == 'LIMIT' and setup_limit_price > 0)
@@ -2471,14 +2520,40 @@ class MT5BacktestEngine:
                             c_tp3 = c_tp1
                             booking_pcts = (100.0, 0.0, 0.0)
                         elif c_strat_key == 'B2_HTF_TREND_MICRO_PULLBACK' and setup_sl > 0:
-                            # Verified B2 Sniper always preserves exact 3-bar swing SL (1.0-1.8 ATR), 2.0R fixed TP, 100/0/0, NO_EARLY_BE
-                            c_sl = setup_sl
-                            sl_dist = abs(c_entry - c_sl) or cur_atr
-                            c_tp1 = setup_tp1
-                            c_tp2 = setup_tp1
-                            c_tp3 = setup_tp1
-                            booking_pcts = (100.0, 0.0, 0.0)
-                            c_be_mode = 'no_early_be'
+                            _b2_custom_geom = (
+                                abs(bt_sl_mult - 1.00) > 0.01 or
+                                abs(bt_tp1_mult - 2.00) > 0.01 or
+                                abs(bt_tp2_mult - 2.00) > 0.01 or
+                                abs(bt_tp3_mult - 2.00) > 0.01
+                            )
+                            _b2_custom_bk = (
+                                abs(bt_tp1_bk - 100.0) > 0.1 or
+                                abs(bt_tp2_bk - 0.0) > 0.1 or
+                                abs(bt_tp3_bk - 0.0) > 0.1
+                            )
+                            if _b2_custom_geom:
+                                eff_atr_geom = float(setup.get('atr_14_signal', 0.0) or cur_atr)
+                                sl_dist = bt_sl_mult * eff_atr_geom
+                                if c_act == 'BUY':
+                                    c_sl = c_entry - sl_dist
+                                    c_tp1 = c_entry + (bt_tp1_mult * eff_atr_geom)
+                                    c_tp2 = c_entry + (bt_tp2_mult * sl_dist)
+                                    c_tp3 = c_entry + (bt_tp3_mult * sl_dist)
+                                else:
+                                    c_sl = c_entry + sl_dist
+                                    c_tp1 = max(c_entry * 0.001, c_entry - (bt_tp1_mult * eff_atr_geom))
+                                    c_tp2 = max(c_entry * 0.001, c_entry - (bt_tp2_mult * sl_dist))
+                                    c_tp3 = max(c_entry * 0.001, c_entry - (bt_tp3_mult * sl_dist))
+                            else:
+                                # Untouched B2 Sniper preserves exact 4-bar swing SL (1.0-1.8 ATR) & fixed 2.0R TP
+                                c_sl = setup_sl
+                                sl_dist = abs(c_entry - c_sl) or cur_atr
+                                c_tp1 = setup_tp1
+                                c_tp2 = setup_tp1
+                                c_tp3 = setup_tp1
+                            booking_pcts = (bt_tp1_bk, bt_tp2_bk, bt_tp3_bk) if _b2_custom_bk else (100.0, 0.0, 0.0)
+                            if not _user_loose_be and not smart_solution_enabled:
+                                c_be_mode = 'no_early_be'
                         elif c_strat_key == 'DEFAULT' or setup_sl <= 0 or has_custom_geom:
                             # Institutional Golden SL Geometry with customizable multiplier support (applies to ALL strategies incl. MICRO_SCALP_KEYS)
                             eff_atr_geom = cur_atr if cur_atr > 0 else (abs(c_entry - setup_sl) / 1.80 if setup_sl > 0 else 0.0)
@@ -2622,14 +2697,23 @@ class MT5BacktestEngine:
                             'tp_r': float(setup.get('tp_r', 2.0) or 2.0),
                             'min_sl_spread_mult': float(setup.get('min_sl_spread_mult', cfg.get('min_sl_spread_mult', 4.0)) or 4.0),
                             'dyn_risk_pct': float(eff_risk_pct) if (dyn_allowed and eff_risk_pct > 0) else 0.0,
+                            'booking_pcts_used': tuple(booking_pcts),
+                            'has_custom_geom': bool(c_strat_key == 'B2_HTF_TREND_MICRO_PULLBACK' and (
+                                abs(bt_sl_mult - 1.00) > 0.01 or abs(bt_tp1_mult - 2.00) > 0.01 or
+                                abs(bt_tp2_mult - 2.00) > 0.01 or abs(bt_tp3_mult - 2.00) > 0.01
+                            )),
+                            'custom_tp1_dist': float(abs(c_tp1 - c_entry)),
+                            'custom_tp2_dist': float(abs(c_tp2 - c_entry)),
+                            'custom_tp3_dist': float(abs(c_tp3 - c_entry)),
                             'be_trigger_r': float(setup.get('be_trigger_r', 0.0) or 0.0),
                             'orig_sl_dist': float(sl_dist),
                             'last_eval_time': cur_time,
-                            'status': 'PENDING_MARKET_NEXT_OPEN' if (c_strat_key == 'B2_HTF_TREND_MICRO_PULLBACK' and setup.get('next_bar_open_entry')) else ('PENDING_STOP_LIMIT' if is_stop_limit_order else ('PENDING_LIMIT' if is_limit_order else 'OPEN'))
+                            'status': 'PENDING_MARKET_NEXT_OPEN' if (c_strat_key == 'B2_HTF_TREND_MICRO_PULLBACK' and setup.get('next_bar_open_entry') and not is_limit_order) else ('PENDING_STOP_LIMIT' if is_stop_limit_order else ('PENDING_LIMIT' if is_limit_order else 'OPEN'))
                         }
                         open_batches.append(new_batch)
                         strat_trade_counts[c_strat_key] = strat_trade_counts.get(c_strat_key, 0) + 1
                         trades_by_symbol[sym] = trades_by_symbol.get(sym, 0) + 1
+                        last_entry_time_by_symbol[sym] = cur_time
                         next_trade_id += 1
 
             # ── C. Track Equity & Drawdown ────────────────────────────────────

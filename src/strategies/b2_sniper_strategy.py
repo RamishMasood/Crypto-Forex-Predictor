@@ -185,10 +185,12 @@ class B2HtfTrendMicroPullbackStrategy:
         if bar_open_utc is None:
             return _hold(cls, "INSUFFICIENT_DATA", "Missing UTC timestamp on 15m bars.")
 
-        # Session Gate: London + NY ONLY (07:00 <= hour < 20:00 UTC) unless opt-in allow_24h=True (e.g. XAU 24H under P2B)
+        # Session Gate: London + NY ONLY (07:00 <= hour < 20:00 UTC) unless opt-in allow_24h=True
+        # OR user explicitly edited Active Trading Sessions in the UI (SessionManager enforces their choice).
         allow_24h = bool(kwargs.get("allow_24h", False))
+        user_session_override = bool(kwargs.get("user_session_override", False))
         hr_utc = int(bar_open_utc.hour)
-        if (not allow_24h) and (hr_utc < 7 or hr_utc >= 20):
+        if (not allow_24h) and (not user_session_override) and (hr_utc < 7 or hr_utc >= 20):
             return _hold(cls, "SESSION_INCOMPATIBLE", f"Outside London+NY 07:00-20:00 UTC ({hr_utc:02d}:00 UTC).")
 
         o = df["open"].to_numpy(dtype=np.float64)

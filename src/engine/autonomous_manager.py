@@ -1919,13 +1919,20 @@ class AutonomousTraderEngine:
             # Auto breakeven check with institutional breakeven SL map & mode
             current_settings = self.load_settings()
             smart_solution_on = bool(current_settings.get('smart_solution_enabled', True))
-            be_mode = 'smart_breathing_be' if smart_solution_on else current_settings.get('breakeven_mode', 'tight')
-            if smart_solution_on:
-                for bid, binfo in open_batches.items():
-                    raw_be_b = str(binfo.get('breakeven_mode') or '').upper()
-                    if binfo.get('strategy_used') in BOOK_1M_SCALPER_KEYS or raw_be_b == 'NO_EARLY_BE':
-                        binfo['breakeven_mode'] = 'NO_EARLY_BE'
-                        continue
+            user_loose_be = bool(current_settings.get('loose_breakeven', False)) or str(current_settings.get('breakeven_mode', '')).lower().strip() == 'loose'
+            be_mode = 'loose' if user_loose_be else ('smart_breathing_be' if smart_solution_on else current_settings.get('breakeven_mode', 'tight'))
+            for bid, binfo in open_batches.items():
+                raw_be_b = str(binfo.get('breakeven_mode') or '').upper()
+                if binfo.get('strategy_used') in BOOK_1M_SCALPER_KEYS:
+                    binfo['breakeven_mode'] = 'NO_EARLY_BE'
+                    continue
+                if raw_be_b == 'NO_EARLY_BE' and (not user_loose_be) and (not smart_solution_on):
+                    binfo['breakeven_mode'] = 'NO_EARLY_BE'
+                    continue
+                if user_loose_be:
+                    binfo['smart_solution'] = False
+                    binfo['breakeven_mode'] = 'loose'
+                elif smart_solution_on:
                     binfo['smart_solution'] = True
                     binfo['breakeven_mode'] = 'smart_breathing_be'
                     if not binfo.get('soft_breakeven_sl'):
@@ -1935,12 +1942,7 @@ class AutonomousTraderEngine:
                             atr_est = abs(e_p - s_p) / 1.8
                             cushion = 0.25 * atr_est
                             binfo['soft_breakeven_sl'] = round(e_p - cushion, 5) if binfo.get('action') == 'BUY' else round(e_p + cushion, 5)
-            else:
-                for bid, binfo in open_batches.items():
-                    raw_be_b = str(binfo.get('breakeven_mode') or '').upper()
-                    if binfo.get('strategy_used') in BOOK_1M_SCALPER_KEYS or raw_be_b == 'NO_EARLY_BE':
-                        binfo['breakeven_mode'] = 'NO_EARLY_BE'
-                        continue
+                else:
                     binfo['smart_solution'] = False
                     binfo['breakeven_mode'] = be_mode
             be_map = {
@@ -3086,6 +3088,24 @@ class AutonomousTraderEngine:
                             )
                     elif strat_key == "B2_HTF_TREND_MICRO_PULLBACK":
                         ov = self._resolve_strategy_override(symbol, strat_key, curr_settings)
+                        _exec_mode_auto_u = str(curr_settings.get('execution_mode', 'NATIVE') or 'NATIVE').upper().strip()
+                        if _exec_mode_auto_u == 'MARKET':
+                            ov = {**ov, 'entry_mode': 'MARKET'}
+                        elif _exec_mode_auto_u == 'LIMIT':
+                            ov = {**ov, 'entry_mode': 'LIMIT_500'}
+                        _pid_auto = curr_settings.get('preset_id')
+                        if _pid_auto:
+                            try:
+                                from src.config.preset_loader import VERIFIED_CENT_PRESETS as _VCP_AUTO
+                                if _pid_auto in _VCP_AUTO:
+                                    _def_sess_auto = set(_VCP_AUTO[_pid_auto].get('active_sessions') or [])
+                                    _cur_sess_auto = set(curr_settings.get('active_sessions') or [])
+                                    if _cur_sess_auto != _def_sess_auto:
+                                        ov = {**ov, 'user_session_override': True}
+                            except Exception:
+                                pass
+                        elif bool(curr_settings.get('user_session_override', False)):
+                            ov = {**ov, 'user_session_override': True}
                         from src.strategies.b2_sniper_strategy import B2HtfTrendMicroPullbackStrategy
                         b2_now_utc = datetime.now(timezone.utc)
                         df_b2 = pred.get('df_indicators')
@@ -3636,7 +3656,9 @@ class AutonomousTraderEngine:
                     self._econ_manager = EconomicCalendarManager()
                 # Strict isolation: NEWS_POST_T1M_PULLBACK_SNIPER runs ONLY post-news T+1..T+3m
                 _s_exec = getattr(self, 'settings', None) or self.load_settings()
-                if strategy_used == 'NEWS_POST_T1M_PULLBACK_SNIPER' and bool(_s_exec.get('isolated_news_sniper_enabled', False)):
+                if not bool(_s_exec.get('news_filter_enabled', True)):
+                    blackout_status = {'is_blackout': False}
+                elif strategy_used == 'NEWS_POST_T1M_PULLBACK_SNIPER' and bool(_s_exec.get('isolated_news_sniper_enabled', False)):
                     blackout_status = {'is_blackout': False}
                 else:
                     blackout_mins = 10 if strategy_used in MICRO_SCALP_KEYS else 30
@@ -3674,7 +3696,15 @@ class AutonomousTraderEngine:
             tp3_bk = float(settings['tp3_booking_pct']) if settings.get('tp3_booking_pct') is not None else 15.0
 
             effective_atr = float(pred.get('market_data', {}).get('atr') or ((abs(entry_price - sl_price) / max(0.01, sl_atr_mult)) if sl_price > 0 else 0.0))
-            if effective_atr > 0 and entry_price > 0:
+            _b2_geom_untouched = (
+                strategy_used == 'B2_HTF_TREND_MICRO_PULLBACK'
+                and sl_price > 0 and tp1_price > 0
+                and abs(sl_atr_mult - 1.00) <= 0.01
+                and abs(tp1_atr_mult - 2.00) <= 0.01
+                and abs(tp2_rr_mult - 2.00) <= 0.01
+                and abs(tp3_rr_mult - 2.00) <= 0.01
+            )
+            if (not _b2_geom_untouched) and effective_atr > 0 and entry_price > 0:
                 _ui_lvls = compute_ui_levels(
                     action=action,
                     entry_price=entry_price,
@@ -3872,7 +3902,12 @@ class AutonomousTraderEngine:
 
             _tf_mins_live = {'1m': 1, '3m': 3, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '4h': 240, '1d': 1440}.get(str(tf).lower().strip(), 5)
             _exec_mode_cfg = str(settings.get('execution_mode', 'NATIVE') or 'NATIVE').upper().strip()
-            _live_entry_type = 'MARKET' if _exec_mode_cfg == 'MARKET' else str(setup.get('entry_type', 'MARKET')).upper().strip()
+            if _exec_mode_cfg == 'MARKET':
+                _live_entry_type = 'MARKET'
+            elif _exec_mode_cfg == 'LIMIT':
+                _live_entry_type = 'LIMIT'
+            else:
+                _live_entry_type = str(setup.get('entry_type', 'MARKET')).upper().strip()
             _live_stop_price = float(setup.get('stop_price', 0.0) or 0.0) if _live_entry_type == 'STOP_LIMIT' else None
             _live_limit_price = float(setup.get('limit_price', 0.0) or 0.0) if _live_entry_type in ('LIMIT', 'STOP_LIMIT') else None
             _live_exp_bars = int(setup.get('limit_expiry_bars', 0) or 0)
@@ -3930,8 +3965,13 @@ class AutonomousTraderEngine:
 
                 rec_profile = setup_data.get('recommended_profile')
                 strategy_be_mode = setup.get('breakeven_mode') or setup_data.get('breakeven_mode')
-                if strategy_used in BOOK_1M_SCALPER_KEYS or str(strategy_be_mode or '').upper() == 'NO_EARLY_BE':
+                _user_loose_exec = bool(settings.get('loose_breakeven', False)) or str(settings.get('breakeven_mode', '')).lower().strip() == 'loose'
+                if strategy_used in BOOK_1M_SCALPER_KEYS:
                     active_be_mode = 'NO_EARLY_BE'
+                elif str(strategy_be_mode or '').upper() == 'NO_EARLY_BE':
+                    active_be_mode = 'loose' if _user_loose_exec else ('smart_breathing_be' if smart_solution_on else 'NO_EARLY_BE')
+                elif _user_loose_exec:
+                    active_be_mode = 'loose'
                 elif smart_solution_on:
                     active_be_mode = 'smart_breathing_be'
                 else:

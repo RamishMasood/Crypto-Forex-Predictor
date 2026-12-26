@@ -2036,13 +2036,19 @@ def render_mt5_autonomous_engine_view(live_exec):
                 key=f"auto_cfg_smart_solution_{_auto_nonce}",
                 help="Breathing-Room Breakeven (0.25 ATR cushion): Validated on 167 MT5 trades to preserve 79.5% win rate and let runners breathe to TP2 without premature choking."
             )
+            news_guard_cfg = st.toggle(
+                "🚨 Economic News Guard",
+                value=bool(settings.get('news_filter_enabled', True)),
+                key=f"auto_cfg_news_guard_{_auto_nonce}",
+                help="Filter out trades during high-impact macroeconomic releases (FOMC, CPI, NFP)."
+            )
             isolated_news_sniper_cfg = st.toggle(
                 "⚡ Isolated BTC 1m Post-News Sniper (NEWS_POST_T1M_PULLBACK_SNIPER)",
                 value=bool(settings.get('isolated_news_sniper_enabled', False)),
                 key=f"auto_cfg_isolated_news_sniper_{_auto_nonce}",
                 help="Runs ONLY on BTC/USD (1m) at T+1m..T+3m after High-Impact news (3/3 positive years: 2024-2026). All other scalpers keep the 30-min news blackout."
             )
-            _exec_opts_auto = ["NATIVE", "MARKET"]
+            _exec_opts_auto = ["NATIVE", "MARKET", "LIMIT"]
             _cur_exec_auto = str(settings.get('execution_mode', 'NATIVE') or 'NATIVE').upper().strip()
             if _cur_exec_auto not in _exec_opts_auto:
                 _cur_exec_auto = "NATIVE"
@@ -2050,9 +2056,9 @@ def render_mt5_autonomous_engine_view(live_exec):
                 "🎯 Order Execution Mode",
                 options=_exec_opts_auto,
                 index=_exec_opts_auto.index(_cur_exec_auto),
-                format_func=lambda m: "Strategy Native (Limit)" if m == "NATIVE" else "Force Instant Market",
+                format_func=lambda m: "Strategy Native (Limit)" if m == "NATIVE" else ("Force Instant Market" if m == "MARKET" else "Force Passive Limit (50% Retrace)"),
                 key=f"auto_cfg_execution_mode_{_auto_nonce}",
-                help="NATIVE keeps each strategy's Limit/Stop-Limit pullback entry. MARKET enters immediately at live bid/ask + spread."
+                help="NATIVE keeps each strategy's native entry mode. MARKET forces instant market entry. LIMIT forces passive 50% retrace limit (where supported, e.g. B2)."
             )
 
         if smart_solution_cfg:
@@ -2183,6 +2189,7 @@ def render_mt5_autonomous_engine_view(live_exec):
             or sorted(chosen_sessions) != _saved_sess_cmp
             or bool(htf_confluence_cfg) != bool(settings.get('htf_filter_enabled', True))
             or bool(smart_solution_cfg) != bool(settings.get('smart_solution_enabled', True))
+            or bool(news_guard_cfg) != bool(settings.get('news_filter_enabled', True))
             or bool(isolated_news_sniper_cfg) != bool(settings.get('isolated_news_sniper_enabled', False))
             or str(exec_mode_cfg) != str(settings.get('execution_mode', 'NATIVE') or 'NATIVE').upper().strip()
             or bool(rec_toggle) != bool(settings.get('recommended_mode', False))
@@ -2206,7 +2213,12 @@ def render_mt5_autonomous_engine_view(live_exec):
             settings['scan_interval_sec'] = new_interval_sec
             settings['max_active_batches'] = max_batches_cfg
             settings['max_dollar_risk'] = max_risk_usd_cfg
+            _prev_lot_auto = float(settings.get('batch_lot_size', 0.03))
             settings['batch_lot_size'] = round(batch_lot_size_cfg, 2)
+            if abs(batch_lot_size_cfg - _prev_lot_auto) > 1e-4:
+                settings['use_dynamic_risk_sizing'] = False
+                settings['dynamic_risk_pct'] = 0.0
+                settings['risk_pct_by_strategy'] = {}
             settings['sl_atr_mult'] = round(sl_mult_cfg, 2)
             settings['tp1_atr_mult'] = round(tp1_mult_cfg, 2)
             settings['tp2_rr_mult'] = round(tp2_mult_cfg, 2)
@@ -2217,9 +2229,11 @@ def render_mt5_autonomous_engine_view(live_exec):
             settings['allow_same_tf_trades'] = allow_same_tf_cfg
             settings['allow_diff_strat_same_tf'] = allow_diff_strat_cfg
             settings['breakeven_mode'] = be_mode_cfg
+            settings['loose_breakeven'] = bool(loose_be_cfg)
             settings['active_sessions'] = chosen_sessions
             settings['htf_filter_enabled'] = htf_confluence_cfg
             settings['smart_solution_enabled'] = smart_solution_cfg
+            settings['news_filter_enabled'] = news_guard_cfg
             settings['isolated_news_sniper_enabled'] = isolated_news_sniper_cfg
             settings['execution_mode'] = str(exec_mode_cfg)
             settings['recommended_mode'] = rec_toggle
@@ -3890,7 +3904,7 @@ def render_mt5_backtest_engine_view():
         key=f"bt_isolated_news_sniper_toggle_{_bt_nonce}",
         help="Runs ONLY on BTC/USD (1m) at T+1m..T+3m after High-Impact news (3/3 positive years: 2024-2026). All other scalpers keep the 30-min news blackout."
     )
-    _exec_opts_bt = ["NATIVE", "MARKET"]
+    _exec_opts_bt = ["NATIVE", "MARKET", "LIMIT"]
     _cur_exec_bt = str(bt_settings.get('execution_mode', 'NATIVE') or 'NATIVE').upper().strip()
     if _cur_exec_bt not in _exec_opts_bt:
         _cur_exec_bt = "NATIVE"
@@ -3898,9 +3912,9 @@ def render_mt5_backtest_engine_view():
         "🎯 Order Execution Mode",
         options=_exec_opts_bt,
         index=_exec_opts_bt.index(_cur_exec_bt),
-        format_func=lambda m: "Strategy Native (Limit)" if m == "NATIVE" else "Force Instant Market",
+        format_func=lambda m: "Strategy Native (Limit)" if m == "NATIVE" else ("Force Instant Market" if m == "MARKET" else "Force Passive Limit (50% Retrace)"),
         key=f"bt_execution_mode_select_{_bt_nonce}",
-        help="NATIVE keeps each strategy's Limit/Stop-Limit pullback entry. MARKET enters immediately at candle close + spread + slippage."
+        help="NATIVE keeps each strategy's native entry mode. MARKET forces instant market entry. LIMIT forces passive 50% retrace limit (where supported, e.g. B2)."
     )
 
     st.markdown("##### 🎯 Dynamic Target & Stop Geometry (ATR & R:R Multipliers):")
@@ -4079,14 +4093,27 @@ def render_mt5_backtest_engine_view():
             bt_settings['initial_balance'] = sel_initial_bal
             bt_settings['target_trades_per_symbol'] = sel_target_trades
             bt_settings['scan_delay_mins'] = sel_scan_delay
+            _prev_lot_bt = float(bt_settings.get('batch_lot_size', 0.03))
             bt_settings['batch_lot_size'] = sel_lot_size
+            if abs(float(sel_lot_size) - _prev_lot_bt) > 1e-4:
+                bt_settings['use_dynamic_risk_sizing'] = False
+                bt_settings['dynamic_risk_pct'] = 0.0
+                bt_settings['risk_pct_by_strategy'] = {}
             bt_settings['max_dollar_risk'] = sel_max_risk
             bt_settings['max_active_batches'] = sel_max_batches
             bt_settings['min_pillars_required'] = sel_min_pillars
             bt_settings['active_sessions'] = sel_sessions
             bt_settings['allow_same_tf_trades'] = sel_same_tf
             bt_settings['allow_diff_strat_same_tf'] = sel_diff_strat
-            bt_settings['breakeven_mode'] = 'smart_breathing_be' if sel_smart_sol else ('loose' if sel_loose_be else 'tight')
+            bt_settings['loose_breakeven'] = bool(sel_loose_be)
+            if sel_smart_sol:
+                bt_settings['breakeven_mode'] = 'smart_breathing_be'
+            elif sel_loose_be:
+                bt_settings['breakeven_mode'] = 'loose'
+            elif str(bt_settings.get('breakeven_mode', '')).upper() == 'NO_EARLY_BE':
+                bt_settings['breakeven_mode'] = 'NO_EARLY_BE'
+            else:
+                bt_settings['breakeven_mode'] = 'tight'
             bt_settings['htf_filter_enabled'] = sel_htf
             bt_settings['smart_solution_enabled'] = sel_smart_sol
             bt_settings['news_filter_enabled'] = sel_news_guard

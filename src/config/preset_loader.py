@@ -367,6 +367,7 @@ def apply_verified_cent_preset(
     preset = VERIFIED_CENT_PRESETS[preset_id]
     out = dict(current_settings or {})
     prev_enabled = bool(out.get("enabled", False)) if is_autonomous else False
+    out["preset_id"] = preset_id
 
     for k, v in preset.items():
         if k in ("label", "description"):
