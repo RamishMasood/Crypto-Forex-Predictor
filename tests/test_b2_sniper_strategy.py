@@ -172,6 +172,72 @@ class TestB2SniperStrategy(unittest.TestCase):
         elapsed_mins = (now_ts_utc - ex_dt).total_seconds() / 60.0
         self.assertGreaterEqual(elapsed_mins, 240.0)
 
+    def test_strip_forming_bars_timestamp_based_15m_and_1h(self):
+        from src.engine.autonomous_manager import AutonomousTraderEngine
+
+        # 15m: bar at 18:00 is still forming at 18:05 UTC; bar at 17:45 closed at 18:00 UTC
+        df_15 = _make_15m_pullback("BUY", hour_utc=18)
+        now_forming = datetime(2026, 10, 1, 18, 5, tzinfo=timezone.utc)
+        out_15 = AutonomousTraderEngine._strip_forming_bars(df_15, 15, now_utc=now_forming)
+        self.assertEqual(len(out_15), len(df_15) - 1)
+        self.assertEqual(pd.Timestamp(out_15["timestamp"].iloc[-1]), pd.Timestamp("2026-10-01T17:45:00+00:00"))
+
+        # Exact boundary 18:15:00 UTC: bar opened 18:00 is now CLOSED and must NOT be dropped (unlike blind iloc[:-1])
+        now_closed = datetime(2026, 10, 1, 18, 15, tzinfo=timezone.utc)
+        out_15_closed = AutonomousTraderEngine._strip_forming_bars(df_15, 15, now_utc=now_closed)
+        self.assertEqual(len(out_15_closed), len(df_15))
+        self.assertEqual(pd.Timestamp(out_15_closed["timestamp"].iloc[-1]), pd.Timestamp("2026-10-01T18:00:00+00:00"))
+
+        # 1H: bar opened 13:00 is still forming at 13:45 UTC; closed at 14:00 UTC
+        df_1h = _make_1h_trend("BUY", end_dt=datetime(2026, 10, 1, 13, 0, tzinfo=timezone.utc))
+        out_1h_forming = AutonomousTraderEngine._strip_forming_bars(
+            df_1h, 60, now_utc=datetime(2026, 10, 1, 13, 45, tzinfo=timezone.utc)
+        )
+        self.assertEqual(len(out_1h_forming), len(df_1h) - 1)
+        self.assertEqual(pd.Timestamp(out_1h_forming["timestamp"].iloc[-1]), pd.Timestamp("2026-10-01T12:00:00+00:00"))
+
+        out_1h_closed = AutonomousTraderEngine._strip_forming_bars(
+            df_1h, 60, now_utc=datetime(2026, 10, 1, 14, 0, tzinfo=timezone.utc)
+        )
+        self.assertEqual(len(out_1h_closed), len(df_1h))
+        self.assertEqual(pd.Timestamp(out_1h_closed["timestamp"].iloc[-1]), pd.Timestamp("2026-10-01T13:00:00+00:00"))
+
+    def test_live_fresh_close_120s_and_once_per_bar_guard(self):
+        from src.engine.autonomous_manager import AutonomousTraderEngine
+
+        eng = AutonomousTraderEngine.__new__(AutonomousTraderEngine)
+        eng._b2_last_eval_bar = {}
+        df_15 = _make_15m_pullback("BUY", hour_utc=14)  # last bar opens 14:00 UTC, closes 14:15:00 UTC
+
+        # Stale bar (> 120s after close at 14:15:00 -> 14:17:01 = 121s late): rejected, NOT marked evaluated
+        ok_stale, key_stale, msg_stale = eng._evaluate_b2_live_gate(
+            "BTCUSDm", df_15, now_utc=datetime(2026, 10, 1, 14, 17, 1, tzinfo=timezone.utc), max_fresh_seconds=120.0
+        )
+        self.assertFalse(ok_stale)
+        self.assertIn("outside fresh-close window", msg_stale)
+
+        # Fresh close (45s after close): allowed once
+        ok_fresh, key_fresh, _ = eng._evaluate_b2_live_gate(
+            "BTCUSDm", df_15, now_utc=datetime(2026, 10, 1, 14, 15, 45, tzinfo=timezone.utc), max_fresh_seconds=120.0
+        )
+        self.assertTrue(ok_fresh)
+        self.assertEqual(key_fresh, key_stale)
+
+        # Same closed bar on next polling cycle (60s after close): blocked by once-per-bar guard
+        ok_dup, _, msg_dup = eng._evaluate_b2_live_gate(
+            "BTC/USD", df_15, now_utc=datetime(2026, 10, 1, 14, 16, 0, tzinfo=timezone.utc), max_fresh_seconds=120.0
+        )
+        self.assertFalse(ok_dup)
+        self.assertIn("already evaluated", msg_dup)
+
+        # Next closed 15m bar (14:15 -> closes 14:30:00, checked at 14:30:10): allowed
+        df_next = _make_15m_pullback("BUY", hour_utc=14).copy()
+        df_next["timestamp"] = pd.to_datetime(df_next["timestamp"], utc=True) + pd.Timedelta(minutes=15)
+        ok_next, _, _ = eng._evaluate_b2_live_gate(
+            "BTC/USD", df_next, now_utc=datetime(2026, 10, 1, 14, 30, 10, tzinfo=timezone.utc), max_fresh_seconds=120.0
+        )
+        self.assertTrue(ok_next)
+
 
 if __name__ == "__main__":
     unittest.main()

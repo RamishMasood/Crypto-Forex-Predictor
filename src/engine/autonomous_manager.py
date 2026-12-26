@@ -170,6 +170,7 @@ class AutonomousTraderEngine:
         self._thread: Optional[threading.Thread] = None
         self._stop_requested = _SCAN_STOP_EVENT
         self._is_running = False
+        self._b2_last_eval_bar: Dict[str, str] = {}
 
     @staticmethod
     def _is_strat_session_allowed(strategy_key: str, generic_allowed_sessions: Optional[List[str]] = None, asset_type: str = 'forex'):
@@ -293,6 +294,95 @@ class AutonomousTraderEngine:
         )
         sk = str(strategy_key or 'DEFAULT').strip() or 'DEFAULT'
         return (sk in locked), int(streaks.get(sk, 0)), limit
+
+    @staticmethod
+    def _strip_forming_bars(
+        df: Optional[pd.DataFrame],
+        bar_minutes: int,
+        now_utc: Optional[datetime] = None,
+    ) -> Optional[pd.DataFrame]:
+        """Drop any still-forming tail bar(s) using strict UTC timestamps (zero lookahead)."""
+        if df is None or len(df) == 0:
+            return df
+        now_ts = pd.Timestamp(now_utc or datetime.now(timezone.utc))
+        now_ts = now_ts.tz_convert("UTC") if now_ts.tzinfo is not None else now_ts.tz_localize("UTC")
+        bar_delta = pd.Timedelta(minutes=int(bar_minutes))
+
+        if "timestamp" in df.columns:
+            df_s = df.sort_values("timestamp")
+            while len(df_s) > 0:
+                raw_ts = df_s["timestamp"].iloc[-1]
+                last_ts = pd.Timestamp(raw_ts) if raw_ts is not None else None
+                if last_ts is None or pd.isna(last_ts):
+                    break
+                last_ts = last_ts.tz_convert("UTC") if last_ts.tzinfo is not None else last_ts.tz_localize("UTC")
+                if (last_ts + bar_delta) > now_ts:
+                    df_s = df_s.iloc[:-1]
+                else:
+                    break
+            return df_s.copy()
+
+        if isinstance(df.index, pd.DatetimeIndex):
+            df_s = df.sort_index()
+            while len(df_s) > 0:
+                last_ts = pd.Timestamp(df_s.index[-1])
+                last_ts = last_ts.tz_convert("UTC") if last_ts.tzinfo is not None else last_ts.tz_localize("UTC")
+                if (last_ts + bar_delta) > now_ts:
+                    df_s = df_s.iloc[:-1]
+                else:
+                    break
+            return df_s.copy()
+
+        return df
+
+    def _evaluate_b2_live_gate(
+        self,
+        symbol: str,
+        df_15m_closed: Optional[pd.DataFrame],
+        now_utc: Optional[datetime] = None,
+        max_fresh_seconds: float = 120.0,
+    ) -> Tuple[bool, Optional[str], str]:
+        """
+        Enforce once-per-closed-15m-bar deduplication and fresh-close window (0..120s)
+        so live B2 market orders match backtest open[i+1] entry parity.
+        """
+        if df_15m_closed is None or len(df_15m_closed) < 62:
+            return False, None, "Insufficient closed 15m bars for B2 (need >= 62)."
+        raw_ts = (
+            df_15m_closed["timestamp"].iloc[-1]
+            if "timestamp" in df_15m_closed.columns
+            else (df_15m_closed.index[-1] if isinstance(df_15m_closed.index, pd.DatetimeIndex) else None)
+        )
+        if raw_ts is None:
+            return False, None, "Missing UTC timestamp on closed 15m bar for B2."
+        closed_open_utc = pd.Timestamp(raw_ts)
+        if pd.isna(closed_open_utc):
+            return False, None, "Invalid UTC timestamp on closed 15m bar for B2."
+        closed_open_utc = (
+            closed_open_utc.tz_convert("UTC")
+            if closed_open_utc.tzinfo is not None
+            else closed_open_utc.tz_localize("UTC")
+        )
+        now_ts = pd.Timestamp(now_utc or datetime.now(timezone.utc))
+        now_ts = now_ts.tz_convert("UTC") if now_ts.tzinfo is not None else now_ts.tz_localize("UTC")
+
+        closed_end_utc = closed_open_utc + pd.Timedelta(minutes=15)
+        age_s = (now_ts - closed_end_utc).total_seconds()
+        bar_key = closed_open_utc.isoformat()
+        sym_key = self._canonical_pair_symbol(symbol)
+
+        if not hasattr(self, "_b2_last_eval_bar") or self._b2_last_eval_bar is None:
+            self._b2_last_eval_bar = {}
+        if self._b2_last_eval_bar.get(sym_key) == bar_key:
+            return False, bar_key, f"B2 closed 15m bar {bar_key} already evaluated."
+        if age_s < 0.0 or age_s > float(max_fresh_seconds):
+            return (
+                False,
+                bar_key,
+                f"B2 bar {bar_key} outside fresh-close window (age={age_s:.1f}s, allowed=0..{int(max_fresh_seconds)}s).",
+            )
+        self._b2_last_eval_bar[sym_key] = bar_key
+        return True, bar_key, ""
 
     def _fetch_live_ohlcv(self, symbol: str, timeframe: str, limit: int = 120) -> Optional[pd.DataFrame]:
         """Fetch live OHLCV bars cleanly from configured MT5 / Forex / Crypto feeds."""
@@ -2894,20 +2984,24 @@ class AutonomousTraderEngine:
                     elif strat_key == "B2_HTF_TREND_MICRO_PULLBACK":
                         ov = self._resolve_strategy_override(symbol, strat_key, curr_settings)
                         from src.strategies.b2_sniper_strategy import B2HtfTrendMicroPullbackStrategy
+                        b2_now_utc = datetime.now(timezone.utc)
                         df_b2 = pred.get('df_indicators')
                         if df_b2 is None or len(df_b2) < 65:
                             df_b2 = self._fetch_live_ohlcv(symbol, tf, limit=250)
-                        if df_b2 is not None and len(df_b2) >= 62:
+                        df_b2 = self._strip_forming_bars(df_b2, 15, now_utc=b2_now_utc)
+                        b2_gate_ok, _, b2_gate_msg = self._evaluate_b2_live_gate(
+                            symbol, df_b2, now_utc=b2_now_utc, max_fresh_seconds=120.0
+                        )
+                        if not b2_gate_ok:
+                            micro_skip_reasons.append(("Skipped: B2 Bar Timing Gate", b2_gate_msg))
+                        else:
                             if 'df_1h_b2' not in _live_cache:
                                 _live_cache['df_1h_b2'] = self._fetch_live_ohlcv(symbol, '1h', limit=600)
-                            df_1h_b2 = _live_cache.get('df_1h_b2')
-                            # Zero-lookahead: drop still-forming live 1h bar
-                            if df_1h_b2 is not None and len(df_1h_b2) >= 204:
-                                df_1h_b2 = df_1h_b2.sort_values('timestamp').iloc[:-1].copy()
-                            atr_b2 = float(pred.get('market_data', {}).get('atr') or 0.0)
+                            df_1h_b2 = self._strip_forming_bars(_live_cache.get('df_1h_b2'), 60, now_utc=b2_now_utc)
+                            # Pass atr=0.0 so ATR(14) is computed strictly on closed 15m bars (zero forming-bar leakage)
                             st_res = B2HtfTrendMicroPullbackStrategy.evaluate(
                                 df_b2,
-                                atr=atr_b2,
+                                atr=0.0,
                                 timeframe=tf,
                                 symbol=sym_canon,
                                 df_1h=df_1h_b2,
