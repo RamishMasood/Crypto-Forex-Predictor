@@ -335,6 +335,72 @@ class AutonomousTraderEngine:
 
         return df
 
+    def _cancel_expired_pending_orders(
+        self,
+        open_batches: Dict[str, Any],
+        open_orders: Any,
+        now_utc: datetime,
+        cycle_count: int = 0,
+    ) -> Tuple[bool, List[int]]:
+        """
+        Restart-safe TTL cancellation for unfilled pending LIMIT/STOP_LIMIT orders.
+        Reads live MT5 order.time_setup first so expiry survives app restarts.
+        """
+        if not open_batches or not open_orders:
+            return False, []
+        ord_by_ticket = {int(getattr(o, 'ticket', 0) or 0): o for o in open_orders}
+        state_changed = False
+        cancelled: List[int] = []
+        for bid, binfo in open_batches.items():
+            ttl_mins = int(binfo.get('limit_expiry_minutes', 0) or 0)
+            if ttl_mins <= 0:
+                exp_bars = int(binfo.get('limit_expiry_bars', 0) or 0)
+                if exp_bars > 0:
+                    tf_m = {'1m': 1, '3m': 3, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '4h': 240, '1d': 1440}.get(str(binfo.get('timeframe', '15m')).lower().strip(), 15)
+                    ttl_mins = exp_bars * tf_m
+                elif binfo.get('strategy_used') == 'B2_HTF_TREND_MICRO_PULLBACK' and str(binfo.get('entry_type', '')).upper() in ('LIMIT', 'STOP_LIMIT'):
+                    ttl_mins = 45
+            if ttl_mins <= 0:
+                continue
+            exec_s = binfo.get('executed_at')
+            for tkt in list(binfo.get('tickets', []) or []):
+                tkt_i = int(tkt)
+                ord_obj = ord_by_ticket.get(tkt_i)
+                if ord_obj is None:
+                    continue
+                setup_epoch = float(getattr(ord_obj, 'time_setup', 0) or 0.0)
+                if setup_epoch > 0:
+                    setup_dt = datetime.fromtimestamp(setup_epoch, tz=timezone.utc)
+                elif exec_s:
+                    try:
+                        setup_dt = datetime.fromisoformat(exec_s)
+                        if setup_dt.tzinfo is None:
+                            setup_dt = setup_dt.replace(tzinfo=timezone.utc)
+                    except Exception:
+                        continue
+                else:
+                    continue
+                if (now_utc - setup_dt).total_seconds() >= (ttl_mins * 60):
+                    res_c = self.executor.cancel_pending_order(tkt_i)
+                    if res_c.get('success'):
+                        binfo['status'] = 'EXPIRED_CANCELLED'
+                        binfo['expired_at'] = now_utc.isoformat()
+                        cancelled.append(tkt_i)
+                        state_changed = True
+                        msg = f"PENDING LIMIT EXPIRED ({ttl_mins}m TTL): Cancelled unfilled order #{tkt_i} ({binfo.get('symbol')}) for {binfo.get('strategy_used')}"
+                        logger.info(msg)
+                        self._append_activity_log({
+                            "timestamp": now_utc.strftime("%H:%M:%S UTC"),
+                            "cycle": cycle_count,
+                            "symbol": str(binfo.get('symbol', '')),
+                            "timeframe": str(binfo.get('timeframe', '15m')),
+                            "action": "CANCEL",
+                            "pillars": "TTL",
+                            "status": f"Pending Expired ({ttl_mins}m)",
+                            "details": msg,
+                        })
+        return state_changed, cancelled
+
     def _evaluate_b2_live_gate(
         self,
         symbol: str,
@@ -1899,6 +1965,19 @@ class AutonomousTraderEngine:
             deals = mt5.history_deals_get(now_utc - timedelta(hours=48), now_utc)
             open_pos = mt5.positions_get()
             open_tickets = {p.ticket for p in open_pos} if open_pos else set()
+            open_orders = mt5.orders_get()
+            open_order_tickets = {int(o.ticket) for o in open_orders} if open_orders else set()
+
+            # Pending Order TTL Guard (restart-safe via MT5 order.time_setup)
+            if open_orders:
+                _ttl_changed, _ = self._cancel_expired_pending_orders(
+                    open_batches=open_batches,
+                    open_orders=open_orders,
+                    now_utc=now_utc,
+                    cycle_count=state.get('cycle_count', 0),
+                )
+                if _ttl_changed:
+                    state_changed = True
 
             # Pre-News Macro Volatility Shield:
             # If high-impact news is due within 12 minutes (or blackout active),
@@ -2155,7 +2234,31 @@ class AutonomousTraderEngine:
             for batch_id, trade in list(open_batches.items()):
                 batch_tickets = set(trade.get('tickets', []))
                 active_in_batch = batch_tickets.intersection(open_tickets)
+                pending_in_batch = batch_tickets.intersection(open_order_tickets)
+                if active_in_batch and str(trade.get('status', '')).upper() in ('PENDING_LIMIT', 'PENDING_STOP_LIMIT'):
+                    trade['status'] = 'OPEN'
+                    trade.setdefault('filled_at', now_utc.isoformat())
+                    state_changed = True
+                if (not active_in_batch) and pending_in_batch:
+                    # Order is still resting as an unfilled pending limit/stop-limit in MT5
+                    continue
                 if not active_in_batch:
+                    if str(trade.get('status', '')).upper() in ('PENDING_LIMIT', 'PENDING_STOP_LIMIT', 'EXPIRED_CANCELLED'):
+                        # Verify no exit deal exists before cleanly purging unfilled/cancelled pending order
+                        _has_fill_deal = False
+                        for _t_p in batch_tickets:
+                            try:
+                                _pd_chk = mt5.history_deals_get(position=int(_t_p))
+                                if _pd_chk and any(getattr(_d, 'entry', 0) == 1 for _d in _pd_chk):
+                                    _has_fill_deal = True
+                                    break
+                            except Exception:
+                                pass
+                        if not _has_fill_deal:
+                            logger.info(f"Purging unfilled/expired pending batch #{batch_id} ({trade.get('symbol')}) — 0 PnL, SL streak unchanged.")
+                            del open_batches[batch_id]
+                            state_changed = True
+                            continue
                     total_batch_profit = 0.0
                     matched_deal_ids = set()
                     has_tp1_deal = False
@@ -3859,7 +3962,10 @@ class AutonomousTraderEngine:
                     'risk_usd': round(actual_risk_usd, 2),
                     'tickets': ticket_ids,
                     'executed_at': datetime.now(timezone.utc).isoformat(),
-                    'status': 'OPEN',
+                    'entry_type': _live_entry_type,
+                    'status': 'PENDING_LIMIT' if _live_entry_type == 'LIMIT' else ('PENDING_STOP_LIMIT' if _live_entry_type == 'STOP_LIMIT' else 'OPEN'),
+                    'limit_expiry_bars': _live_exp_bars if _live_entry_type in ('LIMIT', 'STOP_LIMIT') else 0,
+                    'limit_expiry_minutes': int(_live_exp_mins or 0),
                     'p1_score': (eval_res.get('p1', {}).get('score', 0.0) if isinstance(eval_res, dict) else 0.0),
                     'p1_prob': (eval_res.get('p1', {}).get('prob', 0.0) if isinstance(eval_res, dict) else 0.0),
                     'strategy_used': strategy_used,

@@ -6,18 +6,26 @@ Production implementation of the stress-audited BTC/USD 15m winner:
     * ADX_1h(14) >= 22 (Wilder ADX)
     * BUY:  close_1h > EMA_1h(50) > EMA_1h(200)
     * SELL: close_1h < EMA_1h(50) < EMA_1h(200)
-- Session window: London + New York ONLY (07:00-20:00 UTC).
-- 15m entry trigger (closed bar i, MARKET execution on bar i+1 Open / live):
+- Session window:
+    * Default (P1 / P1B BTC): London + New York ONLY (07:00-20:00 UTC).
+    * Opt-in (P2B XAU via override allow_24h=True, allow_xau=True): 24H (00:00-24:00 UTC),
+      with SL >= 6.5x spread automatically skipping rollover spread spikes.
+- 15m entry trigger (closed bar i):
     * Pullback within last 3 bars (i-3..i-1) touched/dipped EMA(20) without
       closing across EMA(50).
     * Resumption bar i:
         - BUY:  close > high[i-1], CLV >= +0.65, close > EMA(20), vol >= 1.20 * median(20)
         - SELL: close < low[i-1],  CLV <= -0.65, close < EMA(20), vol >= 1.20 * median(20)
+    * Entry modes:
+        - entry_mode="MARKET" (default P1, XAU 24H): MARKET on bar i+1 Open / live.
+        - entry_mode="LIMIT_500" (P1B BTC): passive 50% retrace LIMIT of signal bar
+          (BUY lim = high - 0.50*range < close; SELL lim = low + 0.50*range > close),
+          TTL expiry = 3 bars (45 minutes), zero same-bar TP lookahead.
 - Exit geometry (V4_CLEAN_FIXED_2R, StallCut=OFF, NO_EARLY_BE, NO trailing):
-    * SL: 3-bar swing extreme + 0.20 * ATR(14), clamped to [1.0, 1.8] * ATR(14)
-    * Strict spread guard: reject if SL_distance < 6.5 * spread_price
+    * SL: 4-bar swing extreme + 0.20 * ATR(14), clamped to [1.0, 1.8] * ATR(14)
+    * Strict spread guard: reject if SL_distance < 6.5 * spread_guard
     * Fixed TP = 2.0R (100/0/0 booking)
-    * Max hold time-stop = 240 minutes (16 bars on 15m)
+    * Max hold time-stop = 240 minutes (16 bars on 15m) from FILL time
 """
 
 from __future__ import annotations
@@ -162,8 +170,12 @@ class B2HtfTrendMicroPullbackStrategy:
     ) -> Dict[str, Any]:
         sym_norm = _norm_symbol(symbol)
         tf_norm = str(timeframe or "").lower().strip()
-        if sym_norm and sym_norm not in cls.ALLOWED_SYMBOLS:
-            return _hold(cls, "ASSET_INCOMPATIBLE", f"{sym_norm} excluded (B2 verified for BTC/USD 15m ONLY).")
+        allow_xau = bool(kwargs.get("allow_xau", False))
+        allowed_syms = set(cls.ALLOWED_SYMBOLS)
+        if allow_xau:
+            allowed_syms.add("XAUUSD")
+        if sym_norm and sym_norm not in allowed_syms:
+            return _hold(cls, "ASSET_INCOMPATIBLE", f"{sym_norm} excluded (B2 verified for BTC/USD 15m, opt-in XAU/USD 15m under P2B).")
         if tf_norm and tf_norm not in cls.ALLOWED_TIMEFRAMES:
             return _hold(cls, "TIMEFRAME_INCOMPATIBLE", f"{tf_norm} excluded (B2 verified for 15m ONLY).")
         if df is None or len(df) < 62:
@@ -173,9 +185,10 @@ class B2HtfTrendMicroPullbackStrategy:
         if bar_open_utc is None:
             return _hold(cls, "INSUFFICIENT_DATA", "Missing UTC timestamp on 15m bars.")
 
-        # Session Gate: London + NY ONLY (07:00 <= hour < 20:00 UTC)
+        # Session Gate: London + NY ONLY (07:00 <= hour < 20:00 UTC) unless opt-in allow_24h=True (e.g. XAU 24H under P2B)
+        allow_24h = bool(kwargs.get("allow_24h", False))
         hr_utc = int(bar_open_utc.hour)
-        if hr_utc < 7 or hr_utc >= 20:
+        if (not allow_24h) and (hr_utc < 7 or hr_utc >= 20):
             return _hold(cls, "SESSION_INCOMPATIBLE", f"Outside London+NY 07:00-20:00 UTC ({hr_utc:02d}:00 UTC).")
 
         o = df["open"].to_numpy(dtype=np.float64)
@@ -250,9 +263,31 @@ class B2HtfTrendMicroPullbackStrategy:
             return _hold(cls, "HOLD", "Invalid ATR(14).")
 
         sp_price = float(kwargs.get("spread_price") or 0.0)
+        sp_guard = sp_price
+        if "spread_price" in df.columns and len(df) >= 10:
+            try:
+                sp_med20 = float(pd.Series(df["spread_price"].tail(20), dtype=np.float64).median())
+                if np.isfinite(sp_med20) and sp_med20 > sp_guard:
+                    sp_guard = sp_med20
+            except Exception:
+                pass
         tp_r = float(kwargs.get("tp_r", 2.0))
         min_sl_sp_mult = float(kwargs.get("min_sl_spread_mult", 6.5))
-        entry_est = float(c[-1] + sp_price) if action == "BUY" else float(c[-1])
+        entry_mode = str(kwargs.get("entry_mode", "MARKET") or "MARKET").upper().strip()
+        is_limit_mode = entry_mode in ("LIMIT_500", "LIMIT", "LIMIT500")
+        limit_retrace = float(kwargs.get("limit_retrace", 0.50))
+        limit_expiry_bars = int(kwargs.get("limit_expiry_bars", 3) or 3)
+
+        if is_limit_mode:
+            # Passive retrace limit of closed signal bar i (must rest strictly passive vs close[i])
+            lim_px = float(h[-1] - limit_retrace * rng) if action == "BUY" else float(l[-1] + limit_retrace * rng)
+            if action == "BUY" and not (lim_px < float(c[-1])):
+                return _hold(cls, "HOLD", f"Passive BUY LIMIT {lim_px:.2f} not below close {c[-1]:.2f}.")
+            if action == "SELL" and not (lim_px > float(c[-1])):
+                return _hold(cls, "HOLD", f"Passive SELL LIMIT {lim_px:.2f} not above close {c[-1]:.2f}.")
+            entry_est = lim_px
+        else:
+            entry_est = float(c[-1] + sp_price) if action == "BUY" else float(c[-1])
 
         if action == "BUY":
             raw_d = entry_est - (sw_ref - 0.20 * cur_atr)
@@ -267,14 +302,41 @@ class B2HtfTrendMicroPullbackStrategy:
 
         if sl_dist <= 0:
             return _hold(cls, "HOLD", "Invalid SL distance.")
-        if sp_price > 0 and sl_dist < min_sl_sp_mult * sp_price:
+        if sp_guard > 0 and sl_dist < min_sl_sp_mult * sp_guard:
             return _hold(
                 cls,
                 "HOLD",
-                f"Spread guard rejected: SL {sl_dist:.2f} < {min_sl_sp_mult:.1f}x spread ({sp_price:.2f}).",
+                f"Spread guard rejected: SL {sl_dist:.2f} < {min_sl_sp_mult:.1f}x spread ({sp_guard:.2f}).",
                 metadata={"reject_stage": "SPREAD_GUARD"},
             )
 
+        trade_setup: Dict[str, Any] = {
+            "entry_type": "LIMIT" if is_limit_mode else "MARKET",
+            "next_bar_open_entry": (not is_limit_mode),
+            "entry_price": round(entry_est, 5),
+            "stop_loss": round(sl, 5),
+            "tp1": round(tp, 5),
+            "tp2": round(tp, 5),
+            "tp3": round(tp, 5),
+            "tp_r": tp_r,
+            "sl_swing_ref": round(sw_ref, 5),
+            "atr_14_signal": round(cur_atr, 5),
+            "atr_used": round(cur_atr, 5),
+            "booking_pcts": (100.0, 0.0, 0.0),
+            "max_hold_bars": 16,
+            "max_hold_minutes": 240,
+            "be_trigger_r": 999.0,
+            "min_sl_spread_mult": min_sl_sp_mult,
+            "breakeven_mode": "NO_EARLY_BE",
+            "candle_ts": bar_open_utc.isoformat(),
+        }
+        if is_limit_mode:
+            trade_setup["limit_price"] = round(entry_est, 5)
+            trade_setup["limit_expiry_bars"] = limit_expiry_bars
+            trade_setup["limit_expiry_minutes"] = limit_expiry_bars * 15
+            trade_setup["limit_retrace"] = limit_retrace
+
+        mode_tag = f"LIMIT {int(round(limit_retrace * 100))}% TTL={limit_expiry_bars}b" if is_limit_mode else "MARKET"
         return {
             "strategy_key": cls.KEY,
             "strategy_name": cls.NAME,
@@ -284,31 +346,14 @@ class B2HtfTrendMicroPullbackStrategy:
             "status": "SIGNAL_CONFIRMED",
             "confidence": 90.0,
             "candle_ts": bar_open_utc.isoformat(),
-            "trade_setup": {
-                "entry_type": "MARKET",
-                "next_bar_open_entry": True,
-                "entry_price": round(entry_est, 5),
-                "stop_loss": round(sl, 5),
-                "tp1": round(tp, 5),
-                "tp2": round(tp, 5),
-                "tp3": round(tp, 5),
-                "tp_r": tp_r,
-                "sl_swing_ref": round(sw_ref, 5),
-                "atr_14_signal": round(cur_atr, 5),
-                "atr_used": round(cur_atr, 5),
-                "booking_pcts": (100.0, 0.0, 0.0),
-                "max_hold_bars": 16,
-                "max_hold_minutes": 240,
-                "be_trigger_r": 999.0,
-                "min_sl_spread_mult": min_sl_sp_mult,
-                "breakeven_mode": "NO_EARLY_BE",
-                "candle_ts": bar_open_utc.isoformat(),
-            },
+            "trade_setup": trade_setup,
             "reasons": [
-                f"{action} B2 1H-Trend Micro-Pullback (CLV={clv:+.2f}, Vol={v[-1]/v_med20:.2f}x, SL={sl_dist:.2f}, TP={tp_r:.1f}R)"
+                f"{action} B2 1H-Trend Micro-Pullback [{mode_tag}] (CLV={clv:+.2f}, Vol={v[-1]/v_med20:.2f}x, SL={sl_dist:.2f}, TP={tp_r:.1f}R)"
             ],
             "metadata": {
-                "entry_type": "MARKET",
+                "entry_type": "LIMIT" if is_limit_mode else "MARKET",
+                "entry_mode": "LIMIT_500" if is_limit_mode else "MARKET",
+                "allow_24h": allow_24h,
                 "regime_1h": regime,
                 "clv": round(clv, 3),
                 "vol_ratio": round(float(v[-1] / v_med20), 2),
@@ -327,6 +372,7 @@ B2_STRATEGY_METADATA: Dict[str, Dict[str, Any]] = {
         "name": cls.NAME,
         "category": cls.CATEGORY,
         "allowed_symbols": sorted(cls.ALLOWED_SYMBOLS),
+        "opt_in_symbols": ["XAUUSD"],
         "allowed_timeframes": sorted(cls.ALLOWED_TIMEFRAMES),
         "allowed_sessions_utc": cls.ALLOWED_SESSIONS_UTC,
         "breakeven_mode": cls.BE_MODE,

@@ -488,7 +488,9 @@ class MT5TradeExecutor:
             current_market_price = tick.ask if is_buy else tick.bid
 
             # ── Minimum SL Floor (prevents razor-thin SL slippage blowups) ───────
-            sl_raw_check = abs(float(current_market_price) - float(sl_price))
+            _etype_floor = str(entry_type or 'MARKET').upper().strip()
+            _sl_anchor_p = float(limit_price) if (_etype_floor == 'LIMIT' and limit_price is not None and float(limit_price) > 0) else float(current_market_price)
+            sl_raw_check = abs(_sl_anchor_p - float(sl_price))
             live_spread_est = max(0.0, float(getattr(tick, 'ask', 0.0) or 0.0) - float(getattr(tick, 'bid', 0.0) or 0.0))
             if min_sl_spread_mult > 0 and live_spread_est > 0:
                 min_floor = float(min_sl_spread_mult) * live_spread_est
@@ -650,7 +652,8 @@ class MT5TradeExecutor:
                     }
 
                 result = mt5.order_send(request)
-                if result is None or result.retcode != mt5.TRADE_RETCODE_DONE:
+                _ok_codes = (mt5.TRADE_RETCODE_DONE, getattr(mt5, 'TRADE_RETCODE_PLACED', 10008))
+                if result is None or result.retcode not in _ok_codes:
                     ret_code = getattr(result, 'retcode', -1)
                     comment = getattr(result, 'comment', 'Order send failed')
                     errors.append(f"{label} (lots: {volume}) failed: {comment} (Code: {ret_code})")
@@ -684,6 +687,29 @@ class MT5TradeExecutor:
 
         except Exception as e:
             return {'success': False, 'error': str(e)}
+
+    def cancel_pending_order(self, order_ticket: int) -> Dict[str, Any]:
+        """Cancel an unfilled pending order in MT5 by order ticket (TRADE_ACTION_REMOVE)."""
+        if not self._ensure_connection():
+            return {'success': False, 'error': 'MT5 terminal not connected'}
+        try:
+            import MetaTrader5 as mt5
+            req = {
+                'action': mt5.TRADE_ACTION_REMOVE,
+                'order': int(order_ticket),
+            }
+            res = mt5.order_send(req)
+            ok_codes = (mt5.TRADE_RETCODE_DONE, getattr(mt5, 'TRADE_RETCODE_PLACED', 10008))
+            if res is not None and res.retcode in ok_codes:
+                return {'success': True, 'order': int(order_ticket)}
+            return {
+                'success': False,
+                'order': int(order_ticket),
+                'error': getattr(res, 'comment', 'Cancel pending order failed') if res is not None else 'order_send returned None',
+                'retcode': int(getattr(res, 'retcode', -1) or -1),
+            }
+        except Exception as e:
+            return {'success': False, 'order': int(order_ticket), 'error': str(e)}
 
     def get_open_positions(self, broker_symbol: Optional[str] = None) -> List[Dict[str, Any]]:
         """

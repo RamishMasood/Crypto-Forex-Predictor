@@ -1578,6 +1578,25 @@ def render_mt5_autonomous_engine_view(live_exec):
                 use_container_width=True,
                 help=VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["description"],
             )
+        auto_vp2_c1, auto_vp2_c2 = st.columns(2)
+        with auto_vp2_c1:
+            st.button(
+                VERIFIED_CENT_PRESETS["b2_btc_15m_limit500"]["label"],
+                key="btn_auto_preset_b2_btc_lim500",
+                on_click=_on_apply_cent_preset_auto,
+                args=("b2_btc_15m_limit500",),
+                use_container_width=True,
+                help=VERIFIED_CENT_PRESETS["b2_btc_15m_limit500"]["description"],
+            )
+        with auto_vp2_c2:
+            st.button(
+                VERIFIED_CENT_PRESETS["b2_p2b_btc_lim500_xau_24h"]["label"],
+                key="btn_auto_preset_b2_p2b",
+                on_click=_on_apply_cent_preset_auto,
+                args=("b2_p2b_btc_lim500_xau_24h",),
+                use_container_width=True,
+                help=VERIFIED_CENT_PRESETS["b2_p2b_btc_lim500_xau_24h"]["description"],
+            )
         st.caption("Loading a preset updates all controls below without turning Live Autonomous ON. Edit any field freely afterward.")
 
         auto_rst_c1, auto_rst_c2 = st.columns(2)
@@ -3503,6 +3522,25 @@ def render_mt5_backtest_engine_view():
             args=("raw_trio_xau5m_gbp15m_btc15m",),
             use_container_width=True,
             help=VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["description"],
+        )
+    bt_vp2_c1, bt_vp2_c2 = st.columns(2)
+    with bt_vp2_c1:
+        st.button(
+            VERIFIED_CENT_PRESETS["b2_btc_15m_limit500"]["label"],
+            key="btn_bt_preset_b2_btc_lim500",
+            on_click=_on_apply_cent_preset_bt,
+            args=("b2_btc_15m_limit500",),
+            use_container_width=True,
+            help=VERIFIED_CENT_PRESETS["b2_btc_15m_limit500"]["description"],
+        )
+    with bt_vp2_c2:
+        st.button(
+            VERIFIED_CENT_PRESETS["b2_p2b_btc_lim500_xau_24h"]["label"],
+            key="btn_bt_preset_b2_p2b",
+            on_click=_on_apply_cent_preset_bt,
+            args=("b2_p2b_btc_lim500_xau_24h",),
+            use_container_width=True,
+            help=VERIFIED_CENT_PRESETS["b2_p2b_btc_lim500_xau_24h"]["description"],
         )
     st.caption("Loading a preset updates all Backtesting controls below. You can freely tweak pairs, timeframes, risk, or targets afterward.")
 

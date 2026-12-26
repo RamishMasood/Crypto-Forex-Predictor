@@ -1276,3 +1276,19 @@ ightarrow$ 30-day rolling step).
   - 6Y Deep History (`2020-12..2026-12`): `5/6` full calendar years green (`PF 1.35`, `+43.6R`).
   - Parameter Plateau: `11/12 (91.7%)` passing `PF >= 1.25` & `3/3` green years.
   - 91-Day Real MT5 Ticks (`2026-09-22..2026-12-22`): `+4.38R` Std / `+4.21R` Raw, worst real-tick SL gap `-1.01R` Std / `-1.03R` Raw.
+
+---
+
+## 2026-12-27 — `P1B` (`B2_LIM_500`) & `P2B` (`BTC LIM500 + XAU 24H MKT`) Verified Demo Presets
+- **Problem / Opportunity**: Multi-family 26-symbol AI Quant Swarm (`150+` variants, `2024-01-01..2026-12-22`, strict IS/OOS + 91d real MT5 ticks) confirmed `WR >= 70% @ 1:1+ @ 100 trades/day` does not exist on retail Exness OHLCV/tick-volume feeds (tiny `0.31R` TP blew up at `PF_raw 0.50`; FX candle/limit/orderflow/triangular-arb/ML all lost or decayed OOS). Two genuinely stronger zero-lookahead extensions of `B2_HTF_TREND_MICRO_PULLBACK` survived full 3Y + 91d tick audits:
+  1. **`b2_btc_15m_limit500` (`P1B`)**: Passive `50%` retrace `LIMIT` on `BTC/USD 15m` (`LDN+NY 07:00-20:00 UTC`, `TTL = 3 bars / 45m`, zero same-bar TP, `SL >= 6.5x spread_guard`, `TP = 2.0R`, `240m` hold from fill).
+  2. **`b2_p2b_btc_lim500_xau_24h` (`P2B`)**: Combines `BTC/USD 15m` (`LIMIT_500`, `LDN+NY`) + `XAU/USD 15m` (`MARKET`, `24H` with opt-in `allow_xau=True, allow_24h=True`, rollover spikes rejected via `SL >= 6.5x spread`).
+- **Technical Changes**:
+  - Extended `src/strategies/b2_sniper_strategy.py` with opt-in `entry_mode="LIMIT_500"`, `allow_xau`, `allow_24h`, and causal `med20` spread guard (`P1` default unchanged).
+  - Updated `src/engine/mt5_executor.py` (exact `LIMIT` anchor in `SL_BELOW_MIN_SPREAD_FLOOR`, `TRADE_RETCODE_PLACED` acceptance, `cancel_pending_order`).
+  - Updated `src/engine/autonomous_manager.py` (restart-safe `order.time_setup` pending-order TTL cancellation, reconciliation protection for resting pending limits, unfilled/expired cleanup without affecting SL streaks).
+  - Added presets in `src/config/preset_loader.py` and Row-2 UI buttons in `app.py` (`P1` untouched).
+- **Verified Production `MT5BacktestEngine` Parity (`2024-01-01..2026-12-22`, `$10k`, 1% risk, Raw `$5/lot BTC` / `$7/lot XAU`, `same_bar_tp = 0`)**:
+  - **`P1B` (`b2_btc_15m_limit500`)**: `N=83`, `WR 51.8%`, `PF 1.92` (`EngPF 1.93`), `+33.72R` (`+$3,860.27`), `DD 6.06R (6.6%)`, `2024/25/26 = +14.28 / +0.51 / +18.93R`. 91d real ticks (`10/10`): `+2.53R` Std / `+2.42R` Raw, `0` phantom flips, worst `-1.056R`.
+  - **`P2B` (`b2_p2b_btc_lim500_xau_24h`)**: `N=405`, `WR 43.5%`, `PF 1.31`, `+63.24R` (`+$7,893.28`), `DD 8.52R (8.65%)`, `2024/25/26 = +11.81 / +18.51 / +32.92R` (`XAU leg: N=322, PF 1.17, +29.52R, Y=-2.47/+18.00/+13.99R`). 91d real ticks: `BTC 10/10 (+2.42R Raw, 0 flips)` + `XAU 27/27 (+3.92R Std / +3.78R Raw, 0 flips, worst -1.027R)`.
+  - Unit tests: `17/17 OK` (`test_backtest_lookahead_fix.py` + `test_b2_sniper_strategy.py`).
