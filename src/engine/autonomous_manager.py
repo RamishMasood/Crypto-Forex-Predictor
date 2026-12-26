@@ -141,9 +141,12 @@ AVAILABLE_STRATEGIES = StrategiesRegistry({
     # 2 Gatekeeper-Verified Uncorrelated Swarm Scalpers (3Y S3/S2 6/6 Positive Years):
     "SWARM_PDH_PDL_LIQ_RECLAIM": "🌊 Swarm Session Liquidity Sweep Reclaim v3 (BTC 15m)",
     "SWARM_GOLD_SESSION_PULLBACK_LIMIT": "🥇 Swarm Gold Session Pullback Limit (XAU 15m)",
+    # Verified Zero-Lookahead & 91d Real-Tick Winner:
+    "B2_HTF_TREND_MICRO_PULLBACK": "🎯 B2 Verified Sniper (BTC/USD 15m, 2R Fixed, 240m)",
 })
 
 from ..strategies.swarm_scalp_strategies import SWARM_SCALP_KEYS, SWARM_SCALP_METADATA
+from ..strategies.b2_sniper_strategy import B2_STRATEGY_KEYS, B2_STRATEGY_METADATA
 
 MICRO_SCALP_STRATEGIES = list(MICRO_SCALP_KEYS)
 SNIPER_STRATEGIES = list(SNIPER_STRATEGY_KEYS)
@@ -153,7 +156,7 @@ DUAL_ENGINE_LIVE_STRATEGIES = list(DUAL_ENGINE_LIVE_KEYS)
 QUANT_1M_HIGH_WR_STRATEGIES = list(QUANT_1M_HIGH_WR_KEYS)
 MOMENTUM_1M_SNIPER_STRATEGIES = list(MOMENTUM_1M_SNIPER_KEYS)
 BOOK_1M_SCALPER_STRATEGIES = list(BOOK_1M_SCALPER_KEYS)
-STRATEGY_METADATA = {**MICRO_SCALP_METADATA, **SWARM_SCALP_METADATA}
+STRATEGY_METADATA = {**MICRO_SCALP_METADATA, **SWARM_SCALP_METADATA, **B2_STRATEGY_METADATA}
 
 _SCAN_STOP_EVENT = threading.Event()
 _FORCE_STOP_EVENT = threading.Event()
@@ -1846,33 +1849,50 @@ class AutonomousTraderEngine:
                 except Exception as e_news_shield:
                     logger.debug(f"Pre-news defensive shield check error: {e_news_shield}")
 
-            # Time Stop Guard for 1m Mean-Reversion / Snapback Strategies (max_hold_bars)
+            # Time Stop Guard (supports max_hold_minutes + MT5 pos.time for restart safety, and legacy max_hold_bars)
             if open_pos:
                 now_ts_utc = datetime.now(timezone.utc)
+                pos_by_ticket = {getattr(p, 'ticket', None): p for p in open_pos}
                 for bid, binfo in open_batches.items():
-                    m_hold = int(binfo.get('max_hold_bars', 0) or 0)
+                    m_hold_mins = int(binfo.get('max_hold_minutes', 0) or 0)
+                    if m_hold_mins <= 0:
+                        if binfo.get('strategy_used') == 'B2_HTF_TREND_MICRO_PULLBACK':
+                            m_hold_mins = 240
+                        else:
+                            m_hold_mins = int(binfo.get('max_hold_bars', 0) or 0)
                     exec_s = binfo.get('executed_at')
-                    if m_hold > 0 and exec_s:
+                    if m_hold_mins > 0:
                         try:
-                            ex_dt = datetime.fromisoformat(exec_s)
-                            if (now_ts_utc - ex_dt).total_seconds() >= (m_hold * 60):
-                                for tkt in binfo.get('tickets', []):
-                                    if tkt in open_tickets:
-                                        self.executor.close_position(tkt)
-                                        open_batches[bid]['closed_by_time_stop'] = True
-                                        state_changed = True
-                                        ts_msg = f"TIME STOP ({m_hold}m): Closed stale ticket #{tkt} ({binfo.get('symbol')}) for {binfo.get('strategy_used')}"
-                                        logger.info(ts_msg)
-                                        self._append_activity_log({
-                                            "timestamp": now_ts_utc.strftime("%H:%M:%S UTC"),
-                                            "cycle": state.get('cycle_count', 0),
-                                            "symbol": str(binfo.get('symbol', '')),
-                                            "timeframe": str(binfo.get('timeframe', '1m')),
-                                            "action": "CLOSE",
-                                            "pillars": "STRAT",
-                                            "status": f"Time-Stop Close ({m_hold}m)",
-                                            "details": ts_msg,
-                                        })
+                            for tkt in binfo.get('tickets', []):
+                                if tkt not in open_tickets:
+                                    continue
+                                # Prefer live MT5 pos.time so time-stop survives app restarts cleanly
+                                pos_obj = pos_by_ticket.get(tkt)
+                                pos_time_epoch = float(getattr(pos_obj, 'time', 0) or 0.0) if pos_obj is not None else 0.0
+                                if pos_time_epoch > 0:
+                                    ex_dt = datetime.fromtimestamp(pos_time_epoch, tz=timezone.utc)
+                                elif exec_s:
+                                    ex_dt = datetime.fromisoformat(exec_s)
+                                    if ex_dt.tzinfo is None:
+                                        ex_dt = ex_dt.replace(tzinfo=timezone.utc)
+                                else:
+                                    continue
+                                if (now_ts_utc - ex_dt).total_seconds() >= (m_hold_mins * 60):
+                                    self.executor.close_position(tkt)
+                                    open_batches[bid]['closed_by_time_stop'] = True
+                                    state_changed = True
+                                    ts_msg = f"TIME STOP ({m_hold_mins}m): Closed stale ticket #{tkt} ({binfo.get('symbol')}) for {binfo.get('strategy_used')}"
+                                    logger.info(ts_msg)
+                                    self._append_activity_log({
+                                        "timestamp": now_ts_utc.strftime("%H:%M:%S UTC"),
+                                        "cycle": state.get('cycle_count', 0),
+                                        "symbol": str(binfo.get('symbol', '')),
+                                        "timeframe": str(binfo.get('timeframe', '15m')),
+                                        "action": "CLOSE",
+                                        "pillars": "STRAT",
+                                        "status": f"Time-Stop Close ({m_hold_mins}m)",
+                                        "details": ts_msg,
+                                    })
                         except Exception:
                             pass
 
@@ -2871,6 +2891,29 @@ class AutonomousTraderEngine:
                                 tom_allow_all_assets=bool(ov.get('tom_allow_all_assets', curr_settings.get('tom_allow_all_assets', False))),
                                 tom_allowed_tfs=ov.get('tom_allowed_tfs', curr_settings.get('tom_allowed_tfs')),
                             )
+                    elif strat_key == "B2_HTF_TREND_MICRO_PULLBACK":
+                        ov = self._resolve_strategy_override(symbol, strat_key, curr_settings)
+                        from src.strategies.b2_sniper_strategy import B2HtfTrendMicroPullbackStrategy
+                        df_b2 = pred.get('df_indicators')
+                        if df_b2 is None or len(df_b2) < 65:
+                            df_b2 = self._fetch_live_ohlcv(symbol, tf, limit=250)
+                        if df_b2 is not None and len(df_b2) >= 62:
+                            if 'df_1h_b2' not in _live_cache:
+                                _live_cache['df_1h_b2'] = self._fetch_live_ohlcv(symbol, '1h', limit=600)
+                            df_1h_b2 = _live_cache.get('df_1h_b2')
+                            # Zero-lookahead: drop still-forming live 1h bar
+                            if df_1h_b2 is not None and len(df_1h_b2) >= 204:
+                                df_1h_b2 = df_1h_b2.sort_values('timestamp').iloc[:-1].copy()
+                            atr_b2 = float(pred.get('market_data', {}).get('atr') or 0.0)
+                            st_res = B2HtfTrendMicroPullbackStrategy.evaluate(
+                                df_b2,
+                                atr=atr_b2,
+                                timeframe=tf,
+                                symbol=sym_canon,
+                                df_1h=df_1h_b2,
+                                spread_price=float(sp_price_live or 0.0),
+                                **ov,
+                            )
                     elif strat_key in SWARM_SCALP_KEYS:
                         ov = self._resolve_strategy_override(symbol, strat_key, curr_settings)
                         from src.strategies.swarm_scalp_strategies import SWARM_STRATEGY_MAP
@@ -3658,7 +3701,7 @@ class AutonomousTraderEngine:
                 limit_expiry_minutes=_live_exp_mins,
                 stop_price=_live_stop_price,
                 max_open_per_symbol=int(settings.get('max_open_per_symbol', 1) or 1),
-                min_sl_spread_mult=4.0,
+                min_sl_spread_mult=float(setup.get('min_sl_spread_mult') or settings.get('min_sl_spread_mult') or 4.0),
                 preserve_single_tp1=True,
             )
 
@@ -3727,7 +3770,8 @@ class AutonomousTraderEngine:
                     'p1_prob': (eval_res.get('p1', {}).get('prob', 0.0) if isinstance(eval_res, dict) else 0.0),
                     'strategy_used': strategy_used,
                     'strategy_name': strategy_name,
-                    'max_hold_bars': int(setup.get('max_hold_bars', 0) or 0)
+                    'max_hold_bars': int(setup.get('max_hold_bars', 0) or 0),
+                    'max_hold_minutes': int(setup.get('max_hold_minutes', 0) or (240 if strategy_used == 'B2_HTF_TREND_MICRO_PULLBACK' else 0))
                 }
 
                 if 'symbol_last_trade_time' not in state:

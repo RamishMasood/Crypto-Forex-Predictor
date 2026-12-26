@@ -1541,8 +1541,17 @@ def render_mt5_autonomous_engine_view(live_exec):
         VERIFIED_CENT_PRESETS = _pl_auto.VERIFIED_CENT_PRESETS
         save_current_as_default_presets = _pl_auto.save_current_as_default_presets
         st.markdown("##### 🏆 Verified Low-Drawdown Presets (Audited, Fully Editable)")
-        auto_vp_c1, auto_vp_c2, auto_vp_c3 = st.columns(3)
+        auto_vp_c1, auto_vp_c2, auto_vp_c3, auto_vp_c4 = st.columns(4)
         with auto_vp_c1:
+            st.button(
+                VERIFIED_CENT_PRESETS["b2_btc_15m_sniper"]["label"],
+                key="btn_auto_preset_b2_btc_15m",
+                on_click=_on_apply_cent_preset_auto,
+                args=("b2_btc_15m_sniper",),
+                use_container_width=True,
+                help=VERIFIED_CENT_PRESETS["b2_btc_15m_sniper"]["description"],
+            )
+        with auto_vp_c2:
             st.button(
                 VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["label"],
                 key="btn_auto_preset_cent_gold_5m",
@@ -1551,7 +1560,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 use_container_width=True,
                 help=VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["description"],
             )
-        with auto_vp_c2:
+        with auto_vp_c3:
             st.button(
                 VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["label"],
                 key="btn_auto_preset_raw_dual",
@@ -1560,7 +1569,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 use_container_width=True,
                 help=VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["description"],
             )
-        with auto_vp_c3:
+        with auto_vp_c4:
             st.button(
                 VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["label"],
                 key="btn_auto_preset_raw_trio",
@@ -3458,8 +3467,17 @@ def render_mt5_backtest_engine_view():
     VERIFIED_CENT_PRESETS = _pl_bt.VERIFIED_CENT_PRESETS
     save_current_as_default_presets = _pl_bt.save_current_as_default_presets
     st.markdown("##### 🏆 Verified Low-Drawdown Presets (Audited, Fully Editable)")
-    bt_vp_c1, bt_vp_c2, bt_vp_c3 = st.columns(3)
+    bt_vp_c1, bt_vp_c2, bt_vp_c3, bt_vp_c4 = st.columns(4)
     with bt_vp_c1:
+        st.button(
+            VERIFIED_CENT_PRESETS["b2_btc_15m_sniper"]["label"],
+            key="btn_bt_preset_b2_btc_15m",
+            on_click=_on_apply_cent_preset_bt,
+            args=("b2_btc_15m_sniper",),
+            use_container_width=True,
+            help=VERIFIED_CENT_PRESETS["b2_btc_15m_sniper"]["description"],
+        )
+    with bt_vp_c2:
         st.button(
             VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["label"],
             key="btn_bt_preset_cent_gold_5m",
@@ -3468,7 +3486,7 @@ def render_mt5_backtest_engine_view():
             use_container_width=True,
             help=VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["description"],
         )
-    with bt_vp_c2:
+    with bt_vp_c3:
         st.button(
             VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["label"],
             key="btn_bt_preset_raw_dual",
@@ -3477,7 +3495,7 @@ def render_mt5_backtest_engine_view():
             use_container_width=True,
             help=VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["description"],
         )
-    with bt_vp_c3:
+    with bt_vp_c4:
         st.button(
             VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["label"],
             key="btn_bt_preset_raw_trio",

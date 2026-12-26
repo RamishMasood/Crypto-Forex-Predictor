@@ -1112,10 +1112,11 @@ class MT5BacktestEngine:
                                 aux_df.attrs['symbol'] = sym
                                 data_feeds[sym][aux_tf] = aux_df
 
-                # Auto-fetch/resample 1h HTF feed when 5m/15m Swarm or micro-scalp strategies run without preloaded 1h data
+                # Auto-fetch/resample 1h HTF feed when 5m/15m Swarm, B2, or micro-scalp strategies run without preloaded 1h data
                 if '1h' not in data_feeds[sym] and any(t in data_feeds[sym] for t in ('5m', '15m')):
-                    if any(sk in MICRO_SCALP_KEYS or str(sk).startswith('SWARM_') for sk in strategies):
-                        aux_d_from_1h = d_from - timedelta(days=7)
+                    if any(sk in MICRO_SCALP_KEYS or str(sk).startswith('SWARM_') or sk == 'B2_HTF_TREND_MICRO_PULLBACK' for sk in strategies):
+                        _needs_long_1h = ('B2_HTF_TREND_MICRO_PULLBACK' in strategies)
+                        aux_d_from_1h = d_from - timedelta(days=30 if _needs_long_1h else 7)
                         aux_1h, _, _ = self.fetch_mt5_data(sym, '1h', aux_d_from_1h, d_to)
                         if aux_1h is None or len(aux_1h) < 55:
                             try:
@@ -1387,9 +1388,56 @@ class MT5BacktestEngine:
                     continue
                 b['last_eval_time'] = cur_time
 
-                # Strict Honest Pending LIMIT / STOP_LIMIT Order Lifecycle (Zero Fake Fills / Zero Same-Bar TP Lookahead)
+                # Strict Honest Pending LIMIT / STOP_LIMIT / NEXT-BAR-OPEN MARKET Lifecycle (Zero Lookahead)
                 filled_this_bar = False
-                if b.get('status') == 'PENDING_LIMIT':
+                if b.get('status') == 'PENDING_MARKET_NEXT_OPEN':
+                    if str(b.get('timeframe', '')).lower() != str(tf).lower():
+                        surviving_batches.append(b)
+                        continue
+                    _sp_open = float(arr['spread'][idx]) if ('spread' in arr and len(arr['spread']) > idx and float(arr['spread'][idx]) > 0) else cur_spread
+                    _fill_p = (cur_open + _sp_open) if b['action'] == 'BUY' else cur_open
+                    _sw_ref = float(b.get('sl_swing_ref', 0.0) or 0.0)
+                    _sig_atr = float(b.get('atr_14_signal', 0.0) or cur_atr)
+                    _tp_r = float(b.get('tp_r', 2.0) or 2.0)
+                    _min_sp_mult = float(b.get('min_sl_spread_mult', 6.5) or 6.5)
+                    if _sw_ref > 0 and _sig_atr > 0:
+                        _raw_d = (_fill_p - (_sw_ref - 0.20 * _sig_atr)) if b['action'] == 'BUY' else ((_sw_ref + 0.20 * _sig_atr) - _fill_p)
+                        _sl_d = min(max(_raw_d, 1.0 * _sig_atr), 1.8 * _sig_atr)
+                    else:
+                        _sl_d = float(b.get('orig_sl_dist', 0.0) or cur_atr)
+                    if _sl_d <= 0 or (_sp_open > 0 and _sl_d < _min_sp_mult * _sp_open):
+                        continue
+                    b['entry_price'] = round(_fill_p, 5)
+                    b['spread_applied'] = round(_sp_open, 5)
+                    b['orig_sl_dist'] = float(_sl_d)
+                    if b['action'] == 'BUY':
+                        b['sl_price'] = round(_fill_p - _sl_d, 5)
+                        b['tp1_price'] = round(_fill_p + _tp_r * _sl_d, 5)
+                        b['tp2_price'] = b['tp1_price']
+                        b['tp3_price'] = b['tp1_price']
+                    else:
+                        b['sl_price'] = round(_fill_p + _sl_d, 5)
+                        b['tp1_price'] = round(_fill_p - _tp_r * _sl_d, 5)
+                        b['tp2_price'] = b['tp1_price']
+                        b['tp3_price'] = b['tp1_price']
+                    _unit_r = self.convert_delta_to_usd(_sl_d, sym, cur_open, contract_size, 1.0, latest_prices)
+                    _dyn_pct = float(b.get('dyn_risk_pct', 0.0) or 0.0)
+                    if _dyn_pct > 0 and _unit_r > 0:
+                        _tgt_usd = max(0.0, balance) * (_dyn_pct / 100.0)
+                        _vmin = self.compute_symbol_vol_min(sym)
+                        _lots = max(_vmin, round(math.floor(((_tgt_usd / _unit_r) + 1e-9) / _vmin) * _vmin, 4))
+                        b['total_lots'] = _lots
+                        b['lot_tp1'] = _lots
+                        b['lot_tp2'] = 0.0
+                        b['lot_tp3'] = 0.0
+                        b['remaining_lots'] = _lots
+                        b['risk_usd'] = round(_lots * _unit_r, 2)
+                    b['status'] = 'OPEN'
+                    b['entry_bar_idx'] = idx
+                    b['executed_at'] = cur_time.isoformat()
+                    b['filled_at'] = cur_time.isoformat()
+                    # Market fill occurred at exact open[i+1], so entire bar i+1 High/Low is strictly AFTER entry!
+                elif b.get('status') == 'PENDING_LIMIT':
                     if str(b.get('timeframe', '')).lower() != str(tf).lower():
                         surviving_batches.append(b)
                         continue
@@ -1864,11 +1912,12 @@ class MT5BacktestEngine:
                             b['status'] = "WIN"
                             exit_price = tp3_p
 
-                # Time Stop (Stale Trade Exit for Mean-Reversion / Snapback Strategies)
+                # Time Stop (Stale Trade Exit for Mean-Reversion / Snapback / B2 Strategies)
                 if not closed_this_bar and int(b.get('max_hold_bars', 0) or 0) > 0:
                     max_hb = int(b['max_hold_bars'])
                     if str(b.get('timeframe', '')).lower() == str(tf).lower():
-                        bars_held = idx - int(b.get('entry_bar_idx', idx))
+                        _bars_offset = 1 if b.get('strategy_used') == 'B2_HTF_TREND_MICRO_PULLBACK' else 0
+                        bars_held = (idx - int(b.get('entry_bar_idx', idx))) + _bars_offset
                         if bars_held >= max_hb:
                             b_sp_ts = b.get('spread_applied', cur_spread)
                             exit_price = cur_close if act == 'BUY' else (cur_close + b_sp_ts)
@@ -2027,7 +2076,8 @@ class MT5BacktestEngine:
                         ts1h_arr = feed_arrays[sym]['1h']['ts_int']
                         pos1h = int(np.searchsorted(ts1h_arr, _cur_close_ns - (60 * 60_000_000_000), side='right'))
                         if pos1h > 0:
-                            df_1h_slice = data_feeds[sym]['1h'].iloc[max(0, pos1h - 100):pos1h]
+                            _h1_lookback = 600 if 'B2_HTF_TREND_MICRO_PULLBACK' in strategies else 100
+                            df_1h_slice = data_feeds[sym]['1h'].iloc[max(0, pos1h - _h1_lookback):pos1h]
 
                     # Evaluate only the active strategies selected in settings
                     triggered_candidates = []
@@ -2420,6 +2470,15 @@ class MT5BacktestEngine:
                             c_tp2 = c_tp1
                             c_tp3 = c_tp1
                             booking_pcts = (100.0, 0.0, 0.0)
+                        elif c_strat_key == 'B2_HTF_TREND_MICRO_PULLBACK' and setup_sl > 0:
+                            # Verified B2 Sniper always preserves exact 3-bar swing SL (1.0-1.8 ATR), 2.0R fixed TP, 100/0/0, NO_EARLY_BE
+                            c_sl = setup_sl
+                            sl_dist = abs(c_entry - c_sl) or cur_atr
+                            c_tp1 = setup_tp1
+                            c_tp2 = setup_tp1
+                            c_tp3 = setup_tp1
+                            booking_pcts = (100.0, 0.0, 0.0)
+                            c_be_mode = 'no_early_be'
                         elif c_strat_key == 'DEFAULT' or setup_sl <= 0 or has_custom_geom:
                             # Institutional Golden SL Geometry with customizable multiplier support (applies to ALL strategies incl. MICRO_SCALP_KEYS)
                             eff_atr_geom = cur_atr if cur_atr > 0 else (abs(c_entry - setup_sl) / 1.80 if setup_sl > 0 else 0.0)
@@ -2557,10 +2616,16 @@ class MT5BacktestEngine:
                             'entry_bar_close_time': entry_bar_close_time,
                             'entry_bar_idx': idx,
                             'max_hold_bars': int(setup.get('max_hold_bars', 0) or 0),
+                            'max_hold_minutes': int(setup.get('max_hold_minutes', 0) or 0),
+                            'sl_swing_ref': float(setup.get('sl_swing_ref', 0.0) or 0.0),
+                            'atr_14_signal': float(setup.get('atr_14_signal', 0.0) or 0.0),
+                            'tp_r': float(setup.get('tp_r', 2.0) or 2.0),
+                            'min_sl_spread_mult': float(setup.get('min_sl_spread_mult', cfg.get('min_sl_spread_mult', 4.0)) or 4.0),
+                            'dyn_risk_pct': float(eff_risk_pct) if (dyn_allowed and eff_risk_pct > 0) else 0.0,
                             'be_trigger_r': float(setup.get('be_trigger_r', 0.0) or 0.0),
                             'orig_sl_dist': float(sl_dist),
                             'last_eval_time': cur_time,
-                            'status': 'PENDING_STOP_LIMIT' if is_stop_limit_order else ('PENDING_LIMIT' if is_limit_order else 'OPEN')
+                            'status': 'PENDING_MARKET_NEXT_OPEN' if (c_strat_key == 'B2_HTF_TREND_MICRO_PULLBACK' and setup.get('next_bar_open_entry')) else ('PENDING_STOP_LIMIT' if is_stop_limit_order else ('PENDING_LIMIT' if is_limit_order else 'OPEN'))
                         }
                         open_batches.append(new_batch)
                         strat_trade_counts[c_strat_key] = strat_trade_counts.get(c_strat_key, 0) + 1
@@ -2570,7 +2635,7 @@ class MT5BacktestEngine:
             # ── C. Track Equity & Drawdown ────────────────────────────────────
             unrealized_pnl = 0.0
             for b in open_batches:
-                if b.get('status') in ('PENDING_LIMIT', 'PENDING_STOP_LIMIT'):
+                if b.get('status') in ('PENDING_LIMIT', 'PENDING_STOP_LIMIT', 'PENDING_MARKET_NEXT_OPEN'):
                     continue
                 b_sym = b['symbol']
                 b_price = latest_prices.get(b_sym, b['entry_price'])

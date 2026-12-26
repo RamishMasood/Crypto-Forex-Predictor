@@ -1,0 +1,335 @@
+"""
+B2 Verified Sniper — HTF Trend Micro-Pullback Strategy
+======================================================
+Production implementation of the stress-audited BTC/USD 15m winner:
+- Strictly causal 1H trend gate (ONLY completed 1H bars closed <= 15m bar close):
+    * ADX_1h(14) >= 22 (Wilder ADX)
+    * BUY:  close_1h > EMA_1h(50) > EMA_1h(200)
+    * SELL: close_1h < EMA_1h(50) < EMA_1h(200)
+- Session window: London + New York ONLY (07:00-20:00 UTC).
+- 15m entry trigger (closed bar i, MARKET execution on bar i+1 Open / live):
+    * Pullback within last 3 bars (i-3..i-1) touched/dipped EMA(20) without
+      closing across EMA(50).
+    * Resumption bar i:
+        - BUY:  close > high[i-1], CLV >= +0.65, close > EMA(20), vol >= 1.20 * median(20)
+        - SELL: close < low[i-1],  CLV <= -0.65, close < EMA(20), vol >= 1.20 * median(20)
+- Exit geometry (V4_CLEAN_FIXED_2R, StallCut=OFF, NO_EARLY_BE, NO trailing):
+    * SL: 3-bar swing extreme + 0.20 * ATR(14), clamped to [1.0, 1.8] * ATR(14)
+    * Strict spread guard: reject if SL_distance < 6.5 * spread_price
+    * Fixed TP = 2.0R (100/0/0 booking)
+    * Max hold time-stop = 240 minutes (16 bars on 15m)
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, Optional
+import numpy as np
+import pandas as pd
+
+
+def _norm_symbol(symbol: Optional[str]) -> str:
+    if not symbol:
+        return ""
+    s = str(symbol).upper().strip().replace("/", "").replace("_", "").replace("-", "").replace(" ", "")
+    for suffix in ("PRO", "RAW", "ECN"):
+        if len(s) > 6 + len(suffix) and s.endswith(suffix):
+            s = s[:-len(suffix)]
+    if len(s) > 6 and s[-1] in ("M", "C", "P"):
+        s = s[:-1]
+    return s
+
+
+def _ema(arr: np.ndarray, span: int) -> np.ndarray:
+    return pd.Series(arr, dtype=np.float64).ewm(span=int(span), adjust=False).mean().to_numpy(dtype=np.float64)
+
+
+def _sma_atr(h: np.ndarray, l: np.ndarray, c: np.ndarray, period: int = 14) -> np.ndarray:
+    c_prev = np.empty_like(c, dtype=np.float64)
+    c_prev[0] = c[0]
+    c_prev[1:] = c[:-1]
+    tr = np.maximum(h - l, np.maximum(np.abs(h - c_prev), np.abs(l - c_prev)))
+    return pd.Series(tr, dtype=np.float64).rolling(int(period), min_periods=int(period)).mean().to_numpy(dtype=np.float64)
+
+
+def _wilder_adx(h: np.ndarray, l: np.ndarray, c: np.ndarray, period: int = 14) -> np.ndarray:
+    if len(c) < period + 2:
+        return np.zeros(len(c), dtype=np.float64)
+    hs = pd.Series(h, dtype=np.float64)
+    ls = pd.Series(l, dtype=np.float64)
+    cs = pd.Series(c, dtype=np.float64)
+    up = hs.diff()
+    dn = -ls.diff()
+    pdm = pd.Series(np.where((up > dn) & (up > 0), up, 0.0), index=cs.index)
+    mdm = pd.Series(np.where((dn > up) & (dn > 0), dn, 0.0), index=cs.index)
+    tr = pd.concat([hs - ls, (hs - cs.shift(1)).abs(), (ls - cs.shift(1)).abs()], axis=1).max(axis=1)
+    atr_s = tr.ewm(alpha=1.0 / float(period), adjust=False).mean().replace(0.0, np.nan)
+    pdi = (pdm.ewm(alpha=1.0 / float(period), adjust=False).mean() / atr_s) * 100.0
+    mdi = (mdm.ewm(alpha=1.0 / float(period), adjust=False).mean() / atr_s) * 100.0
+    dx = (np.abs(pdi - mdi) / (pdi + mdi).replace(0.0, np.nan)) * 100.0
+    return dx.ewm(alpha=1.0 / float(period), adjust=False).mean().fillna(0.0).to_numpy(dtype=np.float64)
+
+
+def _extract_utc_ts(df: pd.DataFrame) -> Optional[pd.Timestamp]:
+    if df is None or len(df) == 0:
+        return None
+    raw = df["timestamp"].iloc[-1] if "timestamp" in df.columns else (df.index[-1] if isinstance(df.index, pd.DatetimeIndex) else None)
+    if raw is None:
+        return None
+    try:
+        ts = pd.Timestamp(raw)
+        return ts.tz_convert("UTC") if ts.tzinfo is not None else ts.tz_localize("UTC")
+    except Exception:
+        return None
+
+
+def _hold(cls, status: str, reason: str, metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    return {
+        "strategy_key": cls.KEY,
+        "strategy_name": cls.NAME,
+        "category": cls.CATEGORY,
+        "breakeven_mode": cls.BE_MODE,
+        "action": "HOLD",
+        "status": status,
+        "confidence": 0.0,
+        "trade_setup": {},
+        "reasons": [reason],
+        "metadata": metadata or {},
+    }
+
+
+def _causal_1h_regime(df_1h: Optional[pd.DataFrame], exec_close_utc: pd.Timestamp, adx_min: float = 22.0) -> int:
+    """
+    Evaluate strictly completed 1H bars closed <= exec_close_utc.
+    Returns +1 (bull trend), -1 (bear trend), or 0 (no trend / insufficient data).
+    """
+    if df_1h is None or len(df_1h) < 202:
+        return 0
+
+    if "timestamp" in df_1h.columns:
+        ts_1h = pd.to_datetime(df_1h["timestamp"], utc=True, errors="coerce")
+        closed_mask = (ts_1h + pd.Timedelta(hours=1)) <= exec_close_utc
+        df_c = df_1h.loc[closed_mask]
+    elif isinstance(df_1h.index, pd.DatetimeIndex):
+        idx_u = df_1h.index.tz_convert("UTC") if df_1h.index.tzinfo is not None else df_1h.index.tz_localize("UTC")
+        df_c = df_1h.loc[(idx_u + pd.Timedelta(hours=1)) <= exec_close_utc]
+    else:
+        return 0
+
+    if len(df_c) < 202:
+        return 0
+
+    # Sort ascending by timestamp for exact EMA/ADX causality
+    if "timestamp" in df_c.columns:
+        df_c = df_c.sort_values("timestamp")
+    else:
+        df_c = df_c.sort_index()
+
+    h1 = df_c["high"].to_numpy(dtype=np.float64)
+    l1 = df_c["low"].to_numpy(dtype=np.float64)
+    c1 = df_c["close"].to_numpy(dtype=np.float64)
+
+    ema50 = _ema(c1, 50)
+    ema200 = _ema(c1, 200)
+    adx14 = _wilder_adx(h1, l1, c1, 14)
+
+    if adx14[-1] < adx_min:
+        return 0
+    if c1[-1] > ema50[-1] and ema50[-1] > ema200[-1]:
+        return 1
+    if c1[-1] < ema50[-1] and ema50[-1] < ema200[-1]:
+        return -1
+    return 0
+
+
+class B2HtfTrendMicroPullbackStrategy:
+    KEY = "B2_HTF_TREND_MICRO_PULLBACK"
+    NAME = "🎯 B2 Verified Sniper (BTC/USD 15m, 2R Fixed, 240m)"
+    CATEGORY = "VERIFIED_SNIPER"
+    ALLOWED_SYMBOLS = {"BTCUSD"}
+    ALLOWED_TIMEFRAMES = {"15m"}
+    ALLOWED_SESSIONS_UTC = "LDN/NY 07:00-20:00 UTC"
+    MAX_SPREAD_POINTS = 5000
+    BE_MODE = "NO_EARLY_BE"
+
+    @classmethod
+    def evaluate(
+        cls,
+        df: pd.DataFrame,
+        atr: float = 0.0,
+        timeframe: str = "15m",
+        symbol: Optional[str] = None,
+        **kwargs: Any,
+    ) -> Dict[str, Any]:
+        sym_norm = _norm_symbol(symbol)
+        tf_norm = str(timeframe or "").lower().strip()
+        if sym_norm and sym_norm not in cls.ALLOWED_SYMBOLS:
+            return _hold(cls, "ASSET_INCOMPATIBLE", f"{sym_norm} excluded (B2 verified for BTC/USD 15m ONLY).")
+        if tf_norm and tf_norm not in cls.ALLOWED_TIMEFRAMES:
+            return _hold(cls, "TIMEFRAME_INCOMPATIBLE", f"{tf_norm} excluded (B2 verified for 15m ONLY).")
+        if df is None or len(df) < 62:
+            return _hold(cls, "INSUFFICIENT_DATA", "Need >= 62 closed 15m bars.")
+
+        bar_open_utc = _extract_utc_ts(df)
+        if bar_open_utc is None:
+            return _hold(cls, "INSUFFICIENT_DATA", "Missing UTC timestamp on 15m bars.")
+
+        # Session Gate: London + NY ONLY (07:00 <= hour < 20:00 UTC)
+        hr_utc = int(bar_open_utc.hour)
+        if hr_utc < 7 or hr_utc >= 20:
+            return _hold(cls, "SESSION_INCOMPATIBLE", f"Outside London+NY 07:00-20:00 UTC ({hr_utc:02d}:00 UTC).")
+
+        o = df["open"].to_numpy(dtype=np.float64)
+        h = df["high"].to_numpy(dtype=np.float64)
+        l = df["low"].to_numpy(dtype=np.float64)
+        c = df["close"].to_numpy(dtype=np.float64)
+        if "volume" in df.columns:
+            v = df["volume"].to_numpy(dtype=np.float64)
+        elif "tick_volume" in df.columns:
+            v = df["tick_volume"].to_numpy(dtype=np.float64)
+        else:
+            return _hold(cls, "INSUFFICIENT_DATA", "Missing tick volume column.")
+
+        # Cheap volume check BEFORE expensive 1H EMA/ADX computation (identical output, ~50x faster)
+        prior_v = v[-21:-1]
+        if len(prior_v) < 20:
+            return _hold(cls, "INSUFFICIENT_DATA", "Need >= 20 prior bars for volume median.")
+        v_med20 = float(np.median(prior_v))
+        vol_mult = float(kwargs.get("vol_mult", 1.20))
+        if not (v_med20 > 0 and v[-1] >= vol_mult * v_med20):
+            return _hold(cls, "HOLD", "Volume below 1.20x prior 20-bar median.")
+
+        rng = float(h[-1] - l[-1])
+        if rng <= 0:
+            return _hold(cls, "HOLD", "Zero-range signal bar.")
+        clv = float(((c[-1] - l[-1]) - (h[-1] - c[-1])) / rng)
+        clv_min = float(kwargs.get("clv_min", 0.65))
+        if abs(clv) < clv_min:
+            return _hold(cls, "HOLD", f"CLV {clv:+.2f} below threshold.")
+
+        # Strictly cheap directional breakout check before 1H EMA/ADX
+        cand_dir = 0
+        if clv >= clv_min and c[-1] > h[-2]:
+            cand_dir = 1
+        elif clv <= -clv_min and c[-1] < l[-2]:
+            cand_dir = -1
+        if cand_dir == 0:
+            return _hold(cls, "HOLD", "No B2 breakout resumption close.")
+
+        ema20 = _ema(c, 20)
+        ema50 = _ema(c, 50)
+        action: Optional[str] = None
+        sw_ref = 0.0
+        if cand_dir == 1:
+            if c[-1] > ema20[-1]:
+                touched = any(l[k] <= ema20[k] for k in (-4, -3, -2))
+                held_50 = all(c[k] >= ema50[k] for k in (-4, -3, -2))
+                if touched and held_50:
+                    action = "BUY"
+                    sw_ref = float(np.min(l[-4:]))
+        else:
+            if c[-1] < ema20[-1]:
+                touched = any(h[k] >= ema20[k] for k in (-4, -3, -2))
+                held_50 = all(c[k] <= ema50[k] for k in (-4, -3, -2))
+                if touched and held_50:
+                    action = "SELL"
+                    sw_ref = float(np.max(h[-4:]))
+
+        if action is None:
+            return _hold(cls, "HOLD", "No B2 pullback + resumption trigger.")
+
+        # Strictly causal 1H Trend Gate (completed 1H bars closed <= 15m bar close)
+        exec_close_utc = bar_open_utc + pd.Timedelta(minutes=15)
+        adx_min = float(kwargs.get("adx_min_1h", 22.0))
+        regime = _causal_1h_regime(kwargs.get("df_1h"), exec_close_utc, adx_min=adx_min)
+        if (action == "BUY" and regime != 1) or (action == "SELL" and regime != -1):
+            return _hold(cls, "HOLD", "1H regime gate not aligned (need ADX>=22 & EMA50/200 stack).")
+
+        atr_arr = _sma_atr(h, l, c, 14)
+        cur_atr = float(atr) if (atr and atr > 0 and np.isfinite(atr)) else float(atr_arr[-1])
+        if not (np.isfinite(cur_atr) and cur_atr > 0):
+            return _hold(cls, "HOLD", "Invalid ATR(14).")
+
+        sp_price = float(kwargs.get("spread_price") or 0.0)
+        tp_r = float(kwargs.get("tp_r", 2.0))
+        min_sl_sp_mult = float(kwargs.get("min_sl_spread_mult", 6.5))
+        entry_est = float(c[-1] + sp_price) if action == "BUY" else float(c[-1])
+
+        if action == "BUY":
+            raw_d = entry_est - (sw_ref - 0.20 * cur_atr)
+            sl_dist = min(max(raw_d, 1.0 * cur_atr), 1.8 * cur_atr)
+            sl = entry_est - sl_dist
+            tp = entry_est + tp_r * sl_dist
+        else:
+            raw_d = (sw_ref + 0.20 * cur_atr) - entry_est
+            sl_dist = min(max(raw_d, 1.0 * cur_atr), 1.8 * cur_atr)
+            sl = entry_est + sl_dist
+            tp = entry_est - tp_r * sl_dist
+
+        if sl_dist <= 0:
+            return _hold(cls, "HOLD", "Invalid SL distance.")
+        if sp_price > 0 and sl_dist < min_sl_sp_mult * sp_price:
+            return _hold(
+                cls,
+                "HOLD",
+                f"Spread guard rejected: SL {sl_dist:.2f} < {min_sl_sp_mult:.1f}x spread ({sp_price:.2f}).",
+                metadata={"reject_stage": "SPREAD_GUARD"},
+            )
+
+        return {
+            "strategy_key": cls.KEY,
+            "strategy_name": cls.NAME,
+            "category": cls.CATEGORY,
+            "breakeven_mode": cls.BE_MODE,
+            "action": action,
+            "status": "SIGNAL_CONFIRMED",
+            "confidence": 90.0,
+            "candle_ts": bar_open_utc.isoformat(),
+            "trade_setup": {
+                "entry_type": "MARKET",
+                "next_bar_open_entry": True,
+                "entry_price": round(entry_est, 5),
+                "stop_loss": round(sl, 5),
+                "tp1": round(tp, 5),
+                "tp2": round(tp, 5),
+                "tp3": round(tp, 5),
+                "tp_r": tp_r,
+                "sl_swing_ref": round(sw_ref, 5),
+                "atr_14_signal": round(cur_atr, 5),
+                "atr_used": round(cur_atr, 5),
+                "booking_pcts": (100.0, 0.0, 0.0),
+                "max_hold_bars": 16,
+                "max_hold_minutes": 240,
+                "be_trigger_r": 999.0,
+                "min_sl_spread_mult": min_sl_sp_mult,
+                "breakeven_mode": "NO_EARLY_BE",
+                "candle_ts": bar_open_utc.isoformat(),
+            },
+            "reasons": [
+                f"{action} B2 1H-Trend Micro-Pullback (CLV={clv:+.2f}, Vol={v[-1]/v_med20:.2f}x, SL={sl_dist:.2f}, TP={tp_r:.1f}R)"
+            ],
+            "metadata": {
+                "entry_type": "MARKET",
+                "regime_1h": regime,
+                "clv": round(clv, 3),
+                "vol_ratio": round(float(v[-1] / v_med20), 2),
+            },
+        }
+
+
+B2_STRATEGY_MAP: Dict[str, Any] = {
+    "B2_HTF_TREND_MICRO_PULLBACK": B2HtfTrendMicroPullbackStrategy,
+}
+
+B2_STRATEGY_KEYS = list(B2_STRATEGY_MAP.keys())
+
+B2_STRATEGY_METADATA: Dict[str, Dict[str, Any]] = {
+    k: {
+        "name": cls.NAME,
+        "category": cls.CATEGORY,
+        "allowed_symbols": sorted(cls.ALLOWED_SYMBOLS),
+        "allowed_timeframes": sorted(cls.ALLOWED_TIMEFRAMES),
+        "allowed_sessions_utc": cls.ALLOWED_SESSIONS_UTC,
+        "breakeven_mode": cls.BE_MODE,
+    }
+    for k, cls in B2_STRATEGY_MAP.items()
+}

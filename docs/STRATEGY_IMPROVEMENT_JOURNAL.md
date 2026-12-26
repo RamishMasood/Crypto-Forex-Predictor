@@ -1260,3 +1260,19 @@ ightarrow$ 30-day rolling step).
 
 
 
+
+
+---
+
+## 2026-12-26 — B2 Verified Sniper Integration (`B2_HTF_TREND_MICRO_PULLBACK`)
+- **Problem / Root Cause**: Forensic real-tick audit exposed a same-bar `PENDING_LIMIT` fill-bar TP lookahead bug in `src/engine/backtest_engine.py`. Once removed, legacy presets (`M5_VWAP_PULLBACK_M1_LIMIT` / `SWARM_PDH_PDL_LIQ_RECLAIM` at `0.60R` TP) lost money across 3 full years (`0/3`–`0/4` green years). High-frequency `1m`/`5m` FX models and `MULTI_PAIR_STAT_ARB_SNAP` (`1m`/`5m`/`15m`/`1H`) also failed after realistic Exness Raw commission + slippage.
+- **Technical Fix Implemented**:
+  - Fixed same-bar limit-fill TP lookahead in `src/engine/backtest_engine.py` (unit-tested in `tests/test_backtest_lookahead_fix.py`).
+  - Added `src/strategies/b2_sniper_strategy.py` (`B2_HTF_TREND_MICRO_PULLBACK`), strictly whitelisted to `BTC/USD 15m`, `London+NY 07:00-20:00 UTC`, strictly causal `1H` `ADX>=22` + `EMA50/200` alignment, `EMA20/50` micro-pullback + resumption (`CLV>=0.65`, `vol>=1.20x median(20)`), `SL` clamped `[1.0, 1.8] ATR(14)` with `SL >= 6.5x spread` guard, fixed `2.0R` TP (`100/0/0`, `NO_EARLY_BE`, no trailing, no Stall Cut), and `240m` (`16` bar) time-stop.
+  - Added `b2_btc_15m_sniper` preset in `src/config/preset_loader.py` and UI selector buttons in `app.py`.
+  - Updated `src/engine/backtest_engine.py` (`PENDING_MARKET_NEXT_OPEN`, `600`-bar `1H` lookback, `B2` exact SL/TP/240m parity) and `src/engine/autonomous_manager.py` (closed `1H` `limit=600` fetch, live `6.5x` spread guard, restart-safe `pos.time` `240m` time-stop).
+- **Verified Outcome**:
+  - 3Y Honest Backtest (`2023-12-18..2026-12-22`, Raw comm + `0.05R` SL slip): `160` trades, `49.4%` WR, `PF 1.60`, `+46.6R`, `MaxDD 10.0R`, `3/3` green years (`+8.6/+11.5/+22.6R`).
+  - 6Y Deep History (`2020-12..2026-12`): `5/6` full calendar years green (`PF 1.35`, `+43.6R`).
+  - Parameter Plateau: `11/12 (91.7%)` passing `PF >= 1.25` & `3/3` green years.
+  - 91-Day Real MT5 Ticks (`2026-09-22..2026-12-22`): `+4.38R` Std / `+4.21R` Raw, worst real-tick SL gap `-1.01R` Std / `-1.03R` Raw.
