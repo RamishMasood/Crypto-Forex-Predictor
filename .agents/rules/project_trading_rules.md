@@ -28,3 +28,19 @@ description: Critical trading geometry, UI stability, and learning journal rules
 - Before altering or modifying any strategy code in `src/strategies/`, always consult [`docs/STRATEGY_IMPROVEMENT_JOURNAL.md`](file:///c:/Users/FATTANI%20COMPUTRS/Desktop/Crypto-Forex-Predictor/docs/STRATEGY_IMPROVEMENT_JOURNAL.md).
 - **Mandatory Update Logging**: Whenever any strategy is improved, tuned, or updated, you MUST immediately log the change in `docs/STRATEGY_IMPROVEMENT_JOURNAL.md` with the date, problem/root cause, technical fix implemented, and expected outcome.
 - Never regress or remove past optimizations (timeframe noise pruning, session killzones, EMA fanning, ADX thresholds, signal bar completion) that were added to eliminate historical losses.
+
+## 6. Zero-Lookahead Backtest & Live Execution Parity
+- **No Same-Bar Limit TP Lookahead**: In OHLC backtests, a `PENDING_LIMIT` order that fills on bar `j` must NEVER trigger `TP1`/`TP2`/`TP3` on bar `j`; evaluate conservative `SL` breach only on bar `j`, and begin normal `SL`/`TP` monitoring on bar `j+1`.
+- **Bid/Ask Realism**: `BUY` limit fills require `low + spread <= limit` (exits on `Bid`). `SELL` exits require Ask (`high + spread >= sl`, `low + spread <= tp`). Always audit `20:00-23:00 UTC` NY rollover exposure before trusting high-PF spread/mean-reversion/TOD results.
+- **Timestamp-Based Closed Bars & Freshness (Live)**: Never use blind `iloc[:-1]` on live feeds. Drop tail bar(s) strictly while `(bar_open_utc + bar_minutes) > now_utc`, enforce once-per-closed-bar deduplication, and restrict `MARKET` entries to a fresh-close window (e.g., `0..120s` for `15m`) for `open[i+1]` parity.
+- **Restart-Safe MT5 Timers**: Pending `LIMIT` TTL cancellations must read `order.time_setup`; open-position max-hold time-stops must read `pos.time` (falling back to `executed_at` only if unavailable).
+
+## 7. UI Preset Editability Contract (app.py & preset_loader.py)
+- **Preset = Pre-Fill, Never a Lock**: Selecting a preset populates controls once and preserves `preset_id`; never disable controls solely because a preset is active, and never overwrite user edits on Streamlit reruns.
+- **Untouched = Parity; Edited = Effective**: Engines preserve verified defaults only when a control matches its preset default; editing `Active Trading Sessions`, `Order Execution Mode` (`NATIVE`/`MARKET`/`LIMIT`), `Loose Breakeven`, `Smart Solution`, `Economic News Guard`, `SL/TP` multipliers, or `TP1/TP2/TP3 Close %` must override hardcoded strategy defaults.
+- **Fixed Lot Override**: When a user edits `Batch Lot Size`, clear ALL dynamic-sizing keys together (`use_dynamic_risk_sizing=False`, `dynamic_risk_pct=0.0`, `risk_pct_by_strategy={}`) so dynamic % sizing never silently overrides fixed lot size.
+
+## 8. Local MT5 Disk, RAM & Live-State Safety
+- Never modify `.autonomous_trader_settings.json` / `.backtest_engine_*.json` or call `mt5.order_send` / `order_check` during read-only research/audits.
+- Check `C:` free space before MT5 downloads; never pull unseen `.hcc` symbols or call `copy_ticks_range` outside the cached tick window (`2026-09-22..2026-12-22`) without explicit approval.
+- Run heavy research scripts with `C:\Python311\python.exe -B`, sequential per-symbol processing + `gc.collect()`, and compact JSON outputs (`< 200 KB`).
