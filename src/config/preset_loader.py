@@ -508,6 +508,8 @@ def detect_preset_overrides(settings: Optional[Dict[str, Any]]) -> Dict[str, Any
     user_tf_override = bool(cfg.get("user_tf_override", False))
     user_strat_override = False
     user_session_override = bool(cfg.get("user_session_override", False))
+    user_dynamic_risk_override = bool(cfg.get("user_dynamic_risk_override", False))
+    user_risk_cap_override = False
 
     if preset is not None:
         preset_sym_set = {_norm_canon_sym(s) for s in (preset.get("selected_symbols") or [])}
@@ -524,6 +526,12 @@ def detect_preset_overrides(settings: Optional[Dict[str, Any]]) -> Dict[str, Any
             user_session_override = True
         elif not cur_sess and preset.get("active_sessions"):
             user_session_override = True
+        if abs(float(cfg.get("max_dollar_risk", 0.0) or 0.0) - float(preset.get("max_dollar_risk", 0.0) or 0.0)) > 1e-4:
+            user_risk_cap_override = True
+
+    effective_use_dynamic_risk = bool(cfg.get("use_dynamic_risk_sizing", False))
+    if user_risk_cap_override and not user_dynamic_risk_override:
+        effective_use_dynamic_risk = False
 
     relax_symbol_cap = bool(
         cfg.get("allow_same_tf_trades", False)
@@ -580,6 +588,9 @@ def detect_preset_overrides(settings: Optional[Dict[str, Any]]) -> Dict[str, Any
         "user_tf_override": user_tf_override,
         "user_strat_override": user_strat_override,
         "user_session_override": user_session_override,
+        "user_dynamic_risk_override": user_dynamic_risk_override,
+        "user_risk_cap_override": user_risk_cap_override,
+        "effective_use_dynamic_risk": effective_use_dynamic_risk,
         "relax_symbol_cap": relax_symbol_cap,
         "effective_whitelist": eff_wl,
     }
@@ -595,6 +606,8 @@ def clear_preset_lock(settings: Dict[str, Any], reset_b2_be: bool = True) -> Dic
     settings["user_symbol_override"] = False
     settings["user_tf_override"] = False
     settings["user_session_override"] = False
+    settings["user_dynamic_risk_override"] = False
+    settings["user_scan_delay_override"] = False
     if reset_b2_be and str(settings.get("breakeven_mode", "")).upper().strip() == "NO_EARLY_BE":
         settings["breakeven_mode"] = "loose" if bool(settings.get("loose_breakeven", False)) else "tight"
     if prev_preset is not None and bool(prev_preset.get("use_dynamic_risk_sizing", False)):
@@ -623,6 +636,8 @@ def apply_verified_cent_preset(
     out["user_symbol_override"] = False
     out["user_tf_override"] = False
     out["user_session_override"] = False
+    out["user_dynamic_risk_override"] = False
+    out["user_scan_delay_override"] = False
 
     for k, v in preset.items():
         if k in ("label", "description"):

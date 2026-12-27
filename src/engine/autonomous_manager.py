@@ -3885,15 +3885,21 @@ class AutonomousTraderEngine:
                     )
                     return False
 
-            # 3. Calculate position sizing & lot split (Per-Strategy Dynamic Risk % parity)
+            # 3. Calculate position sizing & lot split (Strict Dynamic % vs Fixed Batch Lot + Max Risk Cap parity)
+            _ov_meta_exec = self._get_preset_override_meta(settings)
             risk_pct_map = settings.get('risk_pct_by_strategy') or {}
-            if strategy_used in risk_pct_map and float(risk_pct_map[strategy_used] or 0.0) > 0:
+            _dyn_pct_live = float(settings.get('dynamic_risk_pct', 0.0) or 0.0)
+            if bool(_ov_meta_exec.get('user_dynamic_risk_override', False)) and _dyn_pct_live > 0:
+                eff_risk_pct = _dyn_pct_live
+            elif strategy_used in risk_pct_map and float(risk_pct_map[strategy_used] or 0.0) > 0:
                 eff_risk_pct = float(risk_pct_map[strategy_used])
             elif strategy_used in MICRO_SCALP_KEYS and float(settings.get('micro_risk_pct', 0.0) or 0.0) > 0:
                 eff_risk_pct = float(settings['micro_risk_pct'])
+            elif _dyn_pct_live > 0:
+                eff_risk_pct = _dyn_pct_live
             else:
                 eff_risk_pct = float(risk_pct)
-            use_dyn_sizing = bool(settings.get('use_dynamic_risk_sizing', False))
+            use_dyn_sizing = bool(_ov_meta_exec.get('effective_use_dynamic_risk', settings.get('use_dynamic_risk_sizing', False)))
             active_lot_size = None if (use_dyn_sizing and eff_risk_pct > 0) else (batch_lot_size if (batch_lot_size is not None and batch_lot_size > 0) else float(settings.get('batch_lot_size', 0.03)))
             lot_sizing = self.executor.calculate_lot_and_risk(
                 broker_symbol=broker_sym,
@@ -4296,10 +4302,13 @@ class AutonomousTraderEngine:
                             logger.info(f"[SymbolGuard] Skipping scan for {sym}: already has {len(active_on_sym)} active batch running.")
                             return None
 
-                        # COOLDOWN GUARD: 5-minute (300s) for Micro-Scalpers / 10-minute (600s) otherwise per symbol
+                        # COOLDOWN GUARD: honor user-edited Scan Delay (Min); otherwise 5m (Micro) / 10m (Standard)
                         last_trades = curr_st.get('symbol_last_trade_time', {})
                         last_t = float(last_trades.get(norm_s, 0.0))
-                        cooldown_sec = 300 if any(sk in MICRO_SCALP_KEYS for sk in settings.get('active_strategies', [])) else 600
+                        if bool(settings.get('user_scan_delay_override', False)) or interval not in (15, 180):
+                            cooldown_sec = max(0, int(interval))
+                        else:
+                            cooldown_sec = 300 if any(sk in MICRO_SCALP_KEYS for sk in settings.get('active_strategies', [])) else 600
                         time_elapsed = time.time() - last_t
                         if time_elapsed < cooldown_sec:
                             rem = int(cooldown_sec - time_elapsed)

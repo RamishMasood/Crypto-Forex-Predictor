@@ -1074,6 +1074,8 @@ _AUTO_WIDGET_KEYS = [
     "auto_cfg_max_active_batches",
     "auto_cfg_max_risk_usd",
     "auto_cfg_batch_lot_size",
+    "auto_cfg_use_dynamic_risk",
+    "auto_cfg_dynamic_risk_pct",
     "auto_cfg_allow_same_tf_trades",
     "auto_cfg_allow_diff_strat_same_tf",
     "auto_cfg_loose_breakeven",
@@ -1109,6 +1111,8 @@ _BT_WIDGET_KEYS = [
     "bt_max_batches_input",
     "bt_max_risk_input",
     "bt_batch_lot_input",
+    "bt_use_dynamic_risk_toggle",
+    "bt_dynamic_risk_pct_input",
     "bt_active_sessions_input",
     "bt_same_tf_toggle",
     "bt_diff_strat_toggle",
@@ -1997,6 +2001,39 @@ def render_mt5_autonomous_engine_view(live_exec):
                 help="Total volume per trade batch. (0.03 = 0.01 each on TP1/TP2/TP3. For pairs with higher broker minimum like ETH/USD (min 0.10), lot is automatically clamped to broker min without affecting other pairs)."
             )
 
+        _pl_sz_auto = _get_preset_loader_module()
+        _ov_sz_auto = _pl_sz_auto.detect_preset_overrides(settings)
+        _eff_dyn_auto = bool(_ov_sz_auto.get("effective_use_dynamic_risk", settings.get("use_dynamic_risk_sizing", False)))
+        _cur_dyn_pct_auto = float(settings.get('dynamic_risk_pct') or settings.get('risk_pct') or settings.get('micro_risk_pct') or 0.75)
+        if _cur_dyn_pct_auto <= 0:
+            _cur_dyn_pct_auto = 0.75
+        dyn_c1, dyn_c2, dyn_c3 = st.columns([1.4, 1.1, 2.5])
+        with dyn_c1:
+            use_dyn_risk_cfg = st.toggle(
+                "📐 Dynamic % Risk Sizing",
+                value=_eff_dyn_auto,
+                key=f"auto_cfg_use_dynamic_risk_{_auto_nonce}",
+                help="ON (verified presets): sizes trades by Risk % / Trade of account balance. OFF: sizes strictly from Batch Lot Size auto-scaled down by Max Risk Cap ($ USD). Editing Max Risk Cap or Batch Lot Size automatically switches this OFF."
+            )
+        with dyn_c2:
+            dyn_risk_pct_cfg = st.number_input(
+                "Risk % / Trade:",
+                min_value=0.05,
+                max_value=20.0,
+                value=min(20.0, max(0.05, _cur_dyn_pct_auto)),
+                step=0.25,
+                format="%.2f",
+                key=f"auto_cfg_dynamic_risk_pct_{_auto_nonce}",
+                help="Percent of account balance risked per trade when Dynamic % Risk Sizing is ON."
+            )
+        with dyn_c3:
+            if use_dyn_risk_cfg:
+                _cap_note = f", capped at ${max_risk_usd_cfg:.2f}" if max_risk_usd_cfg > 0 else ""
+                st.caption(f"🎯 **Active Sizing Mode:** Dynamic **`{dyn_risk_pct_cfg:.2f}%`** of balance per trade{_cap_note}.")
+            else:
+                _cap_note2 = f"auto-scaled down to ≤ **${max_risk_usd_cfg:.2f}** SL risk" if max_risk_usd_cfg > 0 else "no USD cap"
+                st.caption(f"📦 **Active Sizing Mode:** Fixed Batch Lot **`{batch_lot_size_cfg:.2f}`** ({_cap_note2}).")
+
         cfg_t1, cfg_t2, cfg_t3 = st.columns([1.2, 1.4, 1.2])
         with cfg_t1:
             allow_same_tf_cfg = st.toggle(
@@ -2211,6 +2248,10 @@ def render_mt5_autonomous_engine_view(live_exec):
         _saved_strats_cmp = sorted(list(settings.get('active_strategies') or ['DEFAULT']))
         _saved_sess_cmp = sorted(list(settings.get('active_sessions') or []))
         _saved_be_cmp = 'loose' if str(settings.get('breakeven_mode', 'tight')).lower().strip() == 'loose' else 'tight'
+        _saved_dyn_on_auto = bool(settings.get('use_dynamic_risk_sizing', False))
+        _saved_dyn_pct_auto = float(settings.get('dynamic_risk_pct') or settings.get('risk_pct') or settings.get('micro_risk_pct') or 0.75)
+        if _saved_dyn_pct_auto <= 0:
+            _saved_dyn_pct_auto = 0.75
         settings_changed = (
             sorted(chosen_symbols) != _saved_syms_cmp
             or sorted(chosen_tfs) != _saved_tfs_cmp
@@ -2220,6 +2261,8 @@ def render_mt5_autonomous_engine_view(live_exec):
             or int(max_batches_cfg) != int(settings.get('max_active_batches', 1) or 1)
             or abs(float(max_risk_usd_cfg) - float(settings.get('max_dollar_risk', 0.0) or 0.0)) > 1e-4
             or abs(batch_lot_size_cfg - float(settings.get('batch_lot_size', 0.03))) > 1e-4
+            or bool(use_dyn_risk_cfg) != _saved_dyn_on_auto
+            or (bool(use_dyn_risk_cfg) and abs(float(dyn_risk_pct_cfg) - _saved_dyn_pct_auto) > 1e-4)
             or abs(sl_mult_cfg - float(settings.get('sl_atr_mult', 1.80))) > 1e-4
             or abs(tp1_mult_cfg - float(settings.get('tp1_atr_mult', 0.55))) > 1e-4
             or abs(tp2_mult_cfg - float(settings.get('tp2_rr_mult', 1.15))) > 1e-4
@@ -2254,15 +2297,43 @@ def render_mt5_autonomous_engine_view(live_exec):
 
             settings['target_trades_per_symbol'] = target_trades
             settings['min_pillars_required'] = min_pillars_cfg
+            _prev_int_auto = int(settings.get('scan_interval_sec', 180) or 180)
             settings['scan_interval_sec'] = new_interval_sec
-            settings['max_active_batches'] = max_batches_cfg
-            settings['max_dollar_risk'] = max_risk_usd_cfg
+            if abs(new_interval_sec - _prev_int_auto) > 1:
+                settings['user_scan_delay_override'] = True
+            settings['max_active_batches'] = int(max_batches_cfg)
+            settings['max_concurrent_batches'] = int(max_batches_cfg)
+            settings['max_open_positions'] = int(max_batches_cfg)
+            _prev_cap_auto = float(settings.get('max_dollar_risk', 0.0) or 0.0)
             _prev_lot_auto = float(settings.get('batch_lot_size', 0.03))
+            _cap_chg_auto = abs(float(max_risk_usd_cfg) - _prev_cap_auto) > 1e-4
+            _lot_chg_auto = abs(batch_lot_size_cfg - _prev_lot_auto) > 1e-4
+            _dyn_tgl_chg_auto = (bool(use_dyn_risk_cfg) != _saved_dyn_on_auto)
+            _dyn_pct_chg_auto = (bool(use_dyn_risk_cfg) and abs(float(dyn_risk_pct_cfg) - _saved_dyn_pct_auto) > 1e-4)
+            settings['max_dollar_risk'] = float(max_risk_usd_cfg)
             settings['batch_lot_size'] = round(batch_lot_size_cfg, 2)
-            if abs(batch_lot_size_cfg - _prev_lot_auto) > 1e-4:
+            _need_auto_remount_dyn = False
+            if (_cap_chg_auto or _lot_chg_auto) and not (_dyn_tgl_chg_auto and use_dyn_risk_cfg) and not _dyn_pct_chg_auto:
                 settings['use_dynamic_risk_sizing'] = False
                 settings['dynamic_risk_pct'] = 0.0
                 settings['risk_pct_by_strategy'] = {}
+                settings['user_dynamic_risk_override'] = False
+                if _saved_dyn_on_auto:
+                    _need_auto_remount_dyn = True
+            elif _dyn_tgl_chg_auto or _dyn_pct_chg_auto:
+                if use_dyn_risk_cfg:
+                    _np_a = round(float(dyn_risk_pct_cfg), 2)
+                    settings['use_dynamic_risk_sizing'] = True
+                    settings['dynamic_risk_pct'] = _np_a
+                    settings['risk_pct'] = _np_a
+                    settings['micro_risk_pct'] = _np_a
+                    settings['risk_pct_by_strategy'] = {k: _np_a for k in chosen_strats}
+                    settings['user_dynamic_risk_override'] = True
+                else:
+                    settings['use_dynamic_risk_sizing'] = False
+                    settings['dynamic_risk_pct'] = 0.0
+                    settings['risk_pct_by_strategy'] = {}
+                    settings['user_dynamic_risk_override'] = False
             settings['sl_atr_mult'] = round(sl_mult_cfg, 2)
             settings['tp1_atr_mult'] = round(tp1_mult_cfg, 2)
             settings['tp2_rr_mult'] = round(tp2_mult_cfg, 2)
@@ -2321,6 +2392,9 @@ def render_mt5_autonomous_engine_view(live_exec):
             auto_engine.save_state(state)
 
             st.toast(f"⚙️ Settings Updated: {len(chosen_strats)} Active Strategies Selected!", icon="✅")
+            if _need_auto_remount_dyn:
+                _trigger_auto_settings_remount(just_reset_defaults=True)
+                st.rerun(scope="app")
 
         # ── 4. Dynamic Pair Metrics, Live Floating PnL & Global 4-Card KPI Row ────
         st.markdown("##### 📊 Target Progress & Independent Pair Win Rates:")
@@ -3956,6 +4030,39 @@ def render_mt5_backtest_engine_view():
             help="Total batch lot size (0.03 = 0.01 on TP1/TP2/TP3. For pairs with higher min like ETH 0.10, auto-takes min and closes at TP1)."
         )
 
+    _pl_sz_bt = _get_preset_loader_module()
+    _ov_sz_bt = _pl_sz_bt.detect_preset_overrides(bt_settings)
+    _eff_dyn_bt = bool(_ov_sz_bt.get("effective_use_dynamic_risk", bt_settings.get("use_dynamic_risk_sizing", False)))
+    _cur_dyn_pct_bt = float(bt_settings.get('dynamic_risk_pct') or bt_settings.get('risk_pct') or bt_settings.get('micro_risk_pct') or 0.75)
+    if _cur_dyn_pct_bt <= 0:
+        _cur_dyn_pct_bt = 0.75
+    bd1, bd2, bd3 = st.columns([1.4, 1.1, 2.5])
+    with bd1:
+        sel_use_dyn_risk_bt = st.toggle(
+            "📐 Dynamic % Risk Sizing",
+            value=_eff_dyn_bt,
+            key=f"bt_use_dynamic_risk_toggle_{_bt_nonce}",
+            help="ON (verified presets): sizes trades by Risk % / Trade of account balance. OFF: sizes strictly from Batch Lot Size auto-scaled down by Max Risk Cap ($ USD). Editing Max Risk Cap or Batch Lot Size automatically switches this OFF."
+        )
+    with bd2:
+        sel_dyn_risk_pct_bt = st.number_input(
+            "Risk % / Trade:",
+            min_value=0.05,
+            max_value=20.0,
+            value=min(20.0, max(0.05, _cur_dyn_pct_bt)),
+            step=0.25,
+            format="%.2f",
+            key=f"bt_dynamic_risk_pct_input_{_bt_nonce}",
+            help="Percent of account balance risked per trade when Dynamic % Risk Sizing is ON."
+        )
+    with bd3:
+        if sel_use_dyn_risk_bt:
+            _bcap_note = f", capped at ${sel_max_risk:.2f}" if sel_max_risk > 0 else ""
+            st.caption(f"🎯 **Active Sizing Mode:** Dynamic **`{sel_dyn_risk_pct_bt:.2f}%`** of balance per trade{_bcap_note}.")
+        else:
+            _bcap_note2 = f"auto-scaled down to ≤ **${sel_max_risk:.2f}** SL risk" if sel_max_risk > 0 else "no USD cap"
+            st.caption(f"📦 **Active Sizing Mode:** Fixed Batch Lot **`{sel_lot_size:.2f}`** ({_bcap_note2}).")
+
     st.markdown("##### 🌍 Trading Sessions & High-Probability Filters:")
     all_session_opts = ["London Session", "New York Session", "Asian Session", "24/7 (Any Session)"]
     saved_sessions = bt_settings.get('active_sessions', ["London Session", "New York Session", "24/7 (Any Session)"])
@@ -4178,16 +4285,47 @@ def render_mt5_backtest_engine_view():
             bt_settings['date_from'] = sel_date_from.isoformat()
             bt_settings['date_to'] = sel_date_to.isoformat()
             bt_settings['initial_balance'] = sel_initial_bal
-            bt_settings['target_trades_per_symbol'] = sel_target_trades
-            bt_settings['scan_delay_mins'] = sel_scan_delay
+            bt_settings['target_trades_per_symbol'] = int(sel_target_trades)
+            _prev_delay_bt = float(bt_settings.get('scan_delay_mins', 3.0))
+            bt_settings['scan_delay_mins'] = float(sel_scan_delay)
+            if abs(float(sel_scan_delay) - _prev_delay_bt) > 1e-4:
+                bt_settings['user_scan_delay_override'] = True
+            _prev_cap_bt = float(bt_settings.get('max_dollar_risk', 0.0) or 0.0)
             _prev_lot_bt = float(bt_settings.get('batch_lot_size', 0.03))
-            bt_settings['batch_lot_size'] = sel_lot_size
-            if abs(float(sel_lot_size) - _prev_lot_bt) > 1e-4:
+            _prev_dyn_on_bt = bool(bt_settings.get('use_dynamic_risk_sizing', False))
+            _prev_dyn_pct_bt = float(bt_settings.get('dynamic_risk_pct') or bt_settings.get('risk_pct') or bt_settings.get('micro_risk_pct') or 0.75)
+            if _prev_dyn_pct_bt <= 0:
+                _prev_dyn_pct_bt = 0.75
+            _cap_chg_bt = abs(float(sel_max_risk) - _prev_cap_bt) > 1e-4
+            _lot_chg_bt = abs(float(sel_lot_size) - _prev_lot_bt) > 1e-4
+            _dyn_tgl_chg_bt = (bool(sel_use_dyn_risk_bt) != _prev_dyn_on_bt)
+            _dyn_pct_chg_bt = (bool(sel_use_dyn_risk_bt) and abs(float(sel_dyn_risk_pct_bt) - _prev_dyn_pct_bt) > 1e-4)
+            bt_settings['batch_lot_size'] = float(sel_lot_size)
+            bt_settings['max_dollar_risk'] = float(sel_max_risk)
+            if (_cap_chg_bt or _lot_chg_bt) and not (_dyn_tgl_chg_bt and sel_use_dyn_risk_bt) and not _dyn_pct_chg_bt:
                 bt_settings['use_dynamic_risk_sizing'] = False
                 bt_settings['dynamic_risk_pct'] = 0.0
                 bt_settings['risk_pct_by_strategy'] = {}
-            bt_settings['max_dollar_risk'] = sel_max_risk
-            bt_settings['max_active_batches'] = sel_max_batches
+                bt_settings['user_dynamic_risk_override'] = False
+                st.session_state.pop(f"bt_use_dynamic_risk_toggle_{_bt_nonce}", None)
+                st.session_state.pop(f"bt_dynamic_risk_pct_input_{_bt_nonce}", None)
+            elif _dyn_tgl_chg_bt or _dyn_pct_chg_bt:
+                if sel_use_dyn_risk_bt:
+                    _np_b = round(float(sel_dyn_risk_pct_bt), 2)
+                    bt_settings['use_dynamic_risk_sizing'] = True
+                    bt_settings['dynamic_risk_pct'] = _np_b
+                    bt_settings['risk_pct'] = _np_b
+                    bt_settings['micro_risk_pct'] = _np_b
+                    bt_settings['risk_pct_by_strategy'] = {k: _np_b for k in _new_bt_strats}
+                    bt_settings['user_dynamic_risk_override'] = True
+                else:
+                    bt_settings['use_dynamic_risk_sizing'] = False
+                    bt_settings['dynamic_risk_pct'] = 0.0
+                    bt_settings['risk_pct_by_strategy'] = {}
+                    bt_settings['user_dynamic_risk_override'] = False
+            bt_settings['max_active_batches'] = int(sel_max_batches)
+            bt_settings['max_concurrent_batches'] = int(sel_max_batches)
+            bt_settings['max_open_positions'] = int(sel_max_batches)
             bt_settings['min_pillars_required'] = sel_min_pillars
             bt_settings['allow_same_tf_trades'] = sel_same_tf
             bt_settings['allow_diff_strat_same_tf'] = sel_diff_strat

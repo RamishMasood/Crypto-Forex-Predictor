@@ -566,6 +566,176 @@ class TestUISettingsOverrides(unittest.TestCase):
             self.assertEqual(len(res["closed_batches"]), 1)
             self.assertEqual(res["closed_batches"][0]["strategy_used"], "ICT")
 
+    def test_max_risk_cap_150_and_lot_60_auto_disables_hidden_dynamic_risk_in_both_engines(self):
+        from src.config.preset_loader import detect_preset_overrides
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+
+        # 1. Untouched ALL-STAR keeps effective_use_dynamic_risk=True (~$7.50 SL on $1,000)
+        star = apply_verified_cent_preset("master_all_verified_profitable", {}, is_autonomous=False)
+        self.assertTrue(detect_preset_overrides(star)["effective_use_dynamic_risk"])
+
+        # 2. Setting Max Risk Cap = 150.0 & Batch Lot = 60.0 (even with stale use_dynamic_risk_sizing=True!) auto-unlocks
+        star_150 = dict(star, max_dollar_risk=150.0, batch_lot_size=60.0)
+        meta_150 = detect_preset_overrides(star_150)
+        self.assertTrue(meta_150["user_risk_cap_override"])
+        self.assertFalse(meta_150["effective_use_dynamic_risk"])
+
+        # 3. MT5BacktestEngine proof: SL risk scales to $150.00 (0.50 lot on BTC $300 SL), NOT $7.50!
+        eng = MT5BacktestEngine()
+        base_dt = datetime(2026, 10, 1, 10, 0, tzinfo=timezone.utc)
+        df_syn = _make_bt_df(n=35, start_dt=base_dt, px=70000.0)
+        df_syn["spread_price"] = 10.0
+        df_syn["atr"] = 200.0
+
+        class _FakeB2Risk:
+            NAME = "FakeB2Risk"
+            BE_MODE = "NO_EARLY_BE"
+            @classmethod
+            def evaluate(cls, df_sl, **kw):
+                if len(df_sl) == 22:
+                    return {
+                        "strategy_key": "B2_HTF_TREND_MICRO_PULLBACK", "strategy_name": "FakeB2Risk",
+                        "breakeven_mode": "NO_EARLY_BE", "action": "BUY", "status": "SIGNAL_CONFIRMED",
+                        "trade_setup": {
+                            "entry_type": "MARKET", "next_bar_open_entry": True,
+                            "entry_price": 70010.0, "stop_loss": 69710.0,
+                            "tp1": 70610.0, "tp2": 70610.0, "tp3": 70610.0,
+                            "atr_14_signal": 200.0, "max_hold_bars": 16, "max_hold_minutes": 240,
+                            "booking_pcts": (100.0, 0.0, 0.0), "tp_r": 2.0, "min_sl_spread_mult": 6.5,
+                        },
+                    }
+                return {"action": "HOLD", "status": "HOLD"}
+
+        with patch.dict(MasterStreamerPlaybook.STRATEGY_MAP, {"B2_HTF_TREND_MICRO_PULLBACK": _FakeB2Risk}):
+            cfg_dyn = dict(star, selected_symbols=["BTC/USD"], timeframes=["15m"], active_strategies=["B2_HTF_TREND_MICRO_PULLBACK"],
+                           initial_balance=1000.0, commission_per_lot=0.0, slippage_pips=0.0, enable_swaps=False,
+                           skip_state_save=True, news_filter_enabled=False,
+                           preloaded_feeds={"data_feeds": {"BTC/USD": {"15m": df_syn}}, "broker_symbols": {"BTC/USD": "BTCUSDm"}, "spread_maps": {"BTC/USD": 10.0}})
+            t_dyn = eng.run_backtest(cfg_dyn)["closed_batches"][0]
+            self.assertAlmostEqual(t_dyn["risk_usd"], 6.0, delta=3.0)  # ~$7.50 floored to 0.02 lot * $300 = $6.00
+
+            cfg_cap = dict(cfg_dyn, max_dollar_risk=150.0, batch_lot_size=60.0)
+            t_cap = eng.run_backtest(cfg_cap)["closed_batches"][0]
+            self.assertGreaterEqual(t_cap["total_lots"], 0.45)
+            self.assertGreaterEqual(t_cap["risk_usd"], 140.0)
+            self.assertLessEqual(t_cap["risk_usd"], 150.01)
+
+            # 4. Also prove dynamic % risk override (0.75% -> 5.0% = ~$50.00 SL on $1,000)
+            cfg_5p = dict(cfg_dyn, use_dynamic_risk_sizing=True, dynamic_risk_pct=5.0, risk_pct=5.0,
+                          user_dynamic_risk_override=True, max_dollar_risk=150.0, batch_lot_size=60.0)
+            t_5p = eng.run_backtest(cfg_5p)["closed_batches"][0]
+            self.assertGreaterEqual(t_5p["risk_usd"], 44.0)
+            self.assertLessEqual(t_5p["risk_usd"], 50.01)
+
+        # 5. AutonomousManager.execute_trade_batch proof: cap=150 + lot=60 passes active_lot_size=60.0 (NOT None!) and scales to 0.50 lot ($150)
+        captured = []
+        aeng = AutonomousTraderEngine.__new__(AutonomousTraderEngine)
+        aeng._b2_last_eval_bar = {}
+        aeng._append_activity_log = MagicMock()
+        aeng.load_settings = lambda: dict(star, enabled=True, max_dollar_risk=150.0, batch_lot_size=60.0, tp1_booking_pct=100.0, tp2_booking_pct=0.0, tp3_booking_pct=0.0)
+        aeng.load_state = lambda: {"open_batches": {}, "executed_candle_keys": [], "trades_by_symbol": {}, "symbol_last_trade_time": {}}
+        aeng.save_state = MagicMock()
+        aeng.normalize_symbol = lambda s: str(s).replace("/", "").upper()
+        def _fake_calc(**kw):
+            lots = float(kw["total_volume_lots"] if kw["total_volume_lots"] is not None else 0.02)
+            captured.append(lots)
+            return {"actual_risk_usd": round(lots * 300.0, 2), "lot_split": {"tp1_lots": lots, "tp2_lots": 0.0, "tp3_lots": 0.0}, "total_lots": lots, "vol_min": 0.01, "vol_step": 0.01}
+        aeng.executor = MagicMock()
+        aeng.executor._ensure_connection.return_value = True
+        aeng.executor.calculate_lot_and_risk.side_effect = _fake_calc
+        aeng.executor.execute_multi_target_trade.return_value = {"success": True, "batch_id": 901, "tickets": [12345]}
+        setup_data = {
+            "symbol": "BTC/USD", "timeframe": "15m", "asset_type": "crypto", "cycle": 1,
+            "strategy_used": "B2_HTF_TREND_MICRO_PULLBACK", "strategy_name": "B2", "action": "BUY",
+            "trade_setup": {"entry_type": "MARKET", "stop_loss": 69700.0, "tp1": 70600.0, "tp2": 70600.0, "tp3": 70600.0, "recommended_entry": 70000.0},
+            "prediction": {"market_data": {"current_price": 70000.0, "atr": 200.0}},
+            "evaluation": {},
+        }
+        with patch("MetaTrader5.account_info", return_value=SimpleNamespace(balance=1000.0)), \
+             patch("MetaTrader5.symbol_info", return_value=SimpleNamespace(spread=1000, point=0.01)):
+            ok = aeng.execute_trade_batch(setup_data, risk_pct=0.75, max_dollar_risk=150.0, batch_lot_size=60.0)
+        self.assertTrue(ok)
+        self.assertEqual(captured[0], 60.0)   # Fixed Batch Lot 60 requested (dynamic % disabled!)
+        self.assertAlmostEqual(captured[-1], 0.50, places=2)  # Auto-scaled to $150 SL risk!
+
+    def test_top_5_risk_controls_target_delay_and_concurrency_after_preset(self):
+        # BacktestEngine: after loading ALL-STAR, editing Target=1, ScanDelay=120m, MaxConcurrent=3 works cleanly
+        eng = MT5BacktestEngine()
+        base_dt = datetime(2026, 10, 1, 8, 0, tzinfo=timezone.utc)
+        df_syn = _make_bt_df(n=45, start_dt=base_dt, px=70000.0)
+        df_syn["spread_price"] = 10.0
+        df_syn["atr"] = 100.0
+        df_syn["ci"] = 30.0
+
+        class _MultiSig:
+            NAME = "MultiSig"
+            BE_MODE = "tight"
+            @classmethod
+            def evaluate(cls, df_sl, **kw):
+                if len(df_sl) in (21, 22, 23, 24):
+                    return {
+                        "strategy_key": "ICT", "strategy_name": "MultiSig",
+                        "action": "BUY", "status": "SIGNAL_CONFIRMED",
+                        "trade_setup": {"entry_type": "MARKET", "stop_loss": 69800.0, "tp1": 70300.0},
+                    }
+                return {"action": "HOLD", "status": "HOLD"}
+
+        with patch.dict(MasterStreamerPlaybook.STRATEGY_MAP, {"ICT": _MultiSig}):
+            base = apply_verified_cent_preset("master_all_verified_profitable", {}, is_autonomous=False)
+            base.update({
+                "selected_symbols": ["BTC/USD"], "timeframes": ["15m"], "active_strategies": ["ICT"],
+                "initial_balance": 10000.0, "use_dynamic_risk_sizing": False, "dynamic_risk_pct": 0.0, "risk_pct_by_strategy": {},
+                "batch_lot_size": 0.05, "max_dollar_risk": 0.0,
+                "commission_per_lot": 0.0, "slippage_pips": 0.0, "enable_swaps": False,
+                "skip_state_save": True, "news_filter_enabled": False, "regime_filter_enabled": False,
+                "preloaded_feeds": {"data_feeds": {"BTC/USD": {"15m": df_syn}}, "broker_symbols": {"BTC/USD": "BTCUSDm"}, "spread_maps": {"BTC/USD": 10.0}},
+            })
+            # Concurrency=3 + Target=0 + Delay=0 -> opens 3 concurrent trades (4th blocked by cap=3!)
+            r_c3 = eng.run_backtest(dict(base, max_active_batches=3, allow_same_tf_trades=True, target_trades_per_symbol=0, scan_delay_mins=0.0))
+            self.assertEqual(len(r_c3["closed_batches"]), 3)
+            # Target=1 -> caps strictly at 1
+            r_t1 = eng.run_backtest(dict(base, max_active_batches=3, allow_same_tf_trades=True, target_trades_per_symbol=1, scan_delay_mins=0.0))
+            self.assertEqual(len(r_t1["closed_batches"]), 1)
+            # Scan Delay=120m -> spaces 15m signals so only 1 fires in a 45m window
+            r_d120 = eng.run_backtest(dict(base, max_active_batches=3, allow_same_tf_trades=True, target_trades_per_symbol=0, scan_delay_mins=120.0))
+            self.assertEqual(len(r_d120["closed_batches"]), 1)
+
+    def test_backtest_ignores_stale_dynamic_risk_pct_when_flag_is_false(self):
+        # Even if dynamic_risk_pct=0.75 is leftover in dict, use_dynamic_risk_sizing=False MUST use Batch Lot Size!
+        eng = MT5BacktestEngine()
+        base_dt = datetime(2026, 10, 1, 10, 0, tzinfo=timezone.utc)
+        df_syn = _make_bt_df(n=35, start_dt=base_dt, px=70000.0)
+        df_syn["spread_price"] = 10.0
+        df_syn["atr"] = 200.0
+
+        class _SigOne:
+            NAME = "SigOne"
+            BE_MODE = "tight"
+            @classmethod
+            def evaluate(cls, df_sl, **kw):
+                if len(df_sl) == 22:
+                    return {
+                        "strategy_key": "ICT", "strategy_name": "SigOne",
+                        "action": "BUY", "status": "SIGNAL_CONFIRMED",
+                        "trade_setup": {"entry_type": "MARKET", "stop_loss": 69700.0, "tp1": 70600.0},
+                    }
+                return {"action": "HOLD", "status": "HOLD"}
+
+        with patch.dict(MasterStreamerPlaybook.STRATEGY_MAP, {"ICT": _SigOne}):
+            cfg = {
+                "selected_symbols": ["BTC/USD"], "timeframes": ["15m"], "active_strategies": ["ICT"],
+                "active_sessions": ["24/7 (Any Session)"], "initial_balance": 1000.0,
+                "use_dynamic_risk_sizing": False, "dynamic_risk_pct": 0.75, "risk_pct_by_strategy": {"ICT": 0.75},
+                "batch_lot_size": 60.0, "max_dollar_risk": 150.0, "sl_atr_mult": 1.50,
+                "commission_per_lot": 0.0, "slippage_pips": 0.0, "enable_swaps": False,
+                "skip_state_save": True, "news_filter_enabled": False, "regime_filter_enabled": False,
+                "preloaded_feeds": {"data_feeds": {"BTC/USD": {"15m": df_syn}}, "broker_symbols": {"BTC/USD": "BTCUSDm"}, "spread_maps": {"BTC/USD": 10.0}},
+            }
+            t = eng.run_backtest(cfg)["closed_batches"][0]
+            self.assertGreaterEqual(t["risk_usd"], 140.0)
+            self.assertLessEqual(t["risk_usd"], 150.01)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2698,13 +2698,15 @@ class MT5BacktestEngine:
                         effective_batch_lot = max(sym_vol_min, batch_lot_size)
                         unit_risk = self.convert_delta_to_usd(sl_dist, sym, cur_close, contract_size, 1.0, latest_prices)
 
-                        use_dynamic_risk_sizing = bool(cfg.get('use_dynamic_risk_sizing', False))
-                        dyn_allowed = use_dynamic_risk_sizing or (dynamic_risk_pct > 0)
+                        use_dynamic_risk_sizing = bool(_ov_meta_bt.get('effective_use_dynamic_risk', cfg.get('use_dynamic_risk_sizing', False)))
+                        dyn_allowed = use_dynamic_risk_sizing
                         micro_risk_pct = float(cfg.get('micro_risk_pct', 0.75) if cfg.get('micro_risk_pct') is not None else 0.75)
                         explicit_strat_risk = risk_pct_by_strategy.get(c_strat_key)
                         eff_risk_pct = 0.0
                         if dyn_allowed:
-                            if explicit_strat_risk is not None and float(explicit_strat_risk) > 0:
+                            if bool(_ov_meta_bt.get('user_dynamic_risk_override', False)) and dynamic_risk_pct > 0:
+                                eff_risk_pct = dynamic_risk_pct
+                            elif explicit_strat_risk is not None and float(explicit_strat_risk) > 0:
                                 eff_risk_pct = float(explicit_strat_risk)
                             elif c_strat_key in MICRO_SCALP_KEYS and micro_risk_pct > 0:
                                 eff_risk_pct = micro_risk_pct
