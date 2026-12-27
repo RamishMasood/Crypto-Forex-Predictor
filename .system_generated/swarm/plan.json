@@ -1,0 +1,26 @@
+{
+  "goal": {
+    "title": "Round 3: Scaled real-tick, DOM & HTF audit",
+    "line": "Sequential deep dive into tick scaling, DOM flags, Tom Hougaard & Hurst/entropy."
+  },
+  "tasks": {
+    "r3-tick-scaled": "Probe MT5 DOM/flags & scale BTC/FX tick imbalance",
+    "r3-htf-tom-entropy": "Verify Tom Hougaard 30m/1h, repo matrix & Hurst/entropy",
+    "r2-auditor": "Audit Round-2 & Round-3 findings vs P1/P1B/P2B",
+    "monitor": "Watch board and break any swarm stalls"
+  },
+  "threads": [
+    {
+      "id": "t-r3-seq",
+      "title": "Round-3 sequential deep research",
+      "goal": "Zero-unseen-symbol probe of DOM, wider-SL tick imbalance, 30m/1h friction & repo strategies.",
+      "tasks": ["r3-tick-scaled", "r3-htf-tom-entropy"]
+    },
+    {
+      "id": "t-r3-audit",
+      "title": "Independent Round-3 audit",
+      "goal": "Verify zero leakage, tick parity & comparison against locked B2 presets.",
+      "tasks": ["r2-auditor", "monitor"]
+    }
+  ]
+}

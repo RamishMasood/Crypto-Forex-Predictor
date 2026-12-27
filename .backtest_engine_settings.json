@@ -1,58 +1,71 @@
 {
   "selected_symbols": [
-    "XAU/USD",
     "BTC/USD",
-    "XAUUSD247",
-    "EUR/USD",
-    "GBP/USD",
-    "USD/JPY",
-    "USD/CHF",
-    "AUD/USD",
-    "NZD/USD",
-    "USD/CAD",
-    "EUR/GBP",
-    "EUR/JPY",
-    "XAG/USD",
-    "CAD/JPY",
-    "GBP/JPY"
+    "XAU/USD"
   ],
   "timeframes": [
-    "5m",
-    "15m"
+    "15m",
+    "30m",
+    "1h"
   ],
   "active_strategies": [
-    "M5_VWAP_PULLBACK_M1_LIMIT",
-    "SWARM_PDH_PDL_LIQ_RECLAIM"
+    "B2_HTF_TREND_MICRO_PULLBACK"
   ],
   "strategy_pair_whitelist": {},
   "symbol_strategy_overrides": {
-    "XAU/USD::M5_VWAP_PULLBACK_M1_LIMIT": {
-      "min_adx_15m": 22.0,
-      "vol_regime_mult": 1.0,
-      "wick_min_ratio": 0.45,
-      "limit_retrace": 0.6,
-      "tp1_rr_mult": 0.65,
-      "tp1_pct": 85.0
+    "BTC/USD::B2_HTF_TREND_MICRO_PULLBACK": {
+      "adx_min_1h": 22.0,
+      "clv_min": 0.65,
+      "vol_mult": 1.2,
+      "tp_r": 2.0,
+      "min_sl_spread_mult": 6.5,
+      "max_hold_bars": 16,
+      "max_hold_minutes": 240,
+      "entry_mode": "MARKET",
+      "allow_24h": false,
+      "allow_xau": false
+    },
+    "XAU/USD::B2_HTF_TREND_MICRO_PULLBACK": {
+      "adx_min_1h": 22.0,
+      "adx_min_htf": 22.0,
+      "clv_min": 0.65,
+      "vol_mult": 1.2,
+      "tp_r": 2.0,
+      "min_sl_spread_mult": 6.5,
+      "max_hold_bars": 16,
+      "entry_mode": "MARKET",
+      "allow_24h": true,
+      "allow_24h_1h": false,
+      "allow_xau": true,
+      "allow_1h": true
+    },
+    "XAU/USD::TOM_HOUGAARD": {
+      "tom_allow_all_assets": false,
+      "tom_allowed_tfs": [
+        "30m"
+      ],
+      "override_sl_atr_mult": 1.5,
+      "override_tp_r": 1.0,
+      "override_be_mode": "NO_EARLY_BE"
     }
   },
-  "date_from": "2021-03-01",
-  "date_to": "2026-12-25",
+  "date_from": "2021-01-01",
+  "date_to": "2026-12-27",
   "initial_balance": 1000.0,
   "target_trades_per_symbol": 0,
   "scan_delay_mins": 0.25,
   "use_dynamic_risk_sizing": false,
   "batch_lot_size": 60.0,
-  "max_active_batches": 2,
+  "max_active_batches": 3,
   "max_micro_concurrent": 3,
   "max_open_per_symbol": 1,
-  "max_dollar_risk": 150.0,
+  "max_dollar_risk": 20.0,
   "min_pillars_required": 5,
   "allow_same_tf_trades": false,
-  "allow_diff_strat_same_tf": false,
-  "breakeven_mode": "tight",
+  "allow_diff_strat_same_tf": true,
+  "breakeven_mode": "NO_EARLY_BE",
   "active_sessions": [
-    "London Session",
-    "New York Session"
+    "24/7 (Any Session)"
   ],
   "htf_filter_enabled": false,
   "regime_filter_enabled": true,
@@ -64,21 +77,17 @@
   "enable_swaps": false,
   "worst_case_sl_first": true,
   "sl_atr_mult": 1.0,
-  "tp1_atr_mult": 0.6,
-  "tp2_rr_mult": 1.2,
-  "tp3_rr_mult": 1.5,
+  "tp1_atr_mult": 2.0,
+  "tp2_rr_mult": 2.0,
+  "tp3_rr_mult": 2.0,
   "tp1_booking_pct": 100.0,
   "tp2_booking_pct": 0.0,
   "tp3_booking_pct": 0.0,
   "max_daily_loss_pct": 3.0,
   "enforce_daily_cb_all_strategies": true,
   "max_consecutive_sl_per_strategy_day": 3,
-  "micro_risk_pct": 0.6,
-  "risk_pct_by_strategy": {
-    "BOOK_1M_PATS_H2L2_SCALPER": 0.6,
-    "BOOK_1M_TURTLE_SOUP_SWEEP": 0.6,
-    "TOM_HOUGAARD": 0.75
-  },
+  "micro_risk_pct": 0.75,
+  "risk_pct_by_strategy": {},
   "orb_vol_regime_enabled": true,
   "orb_vol_regime_mult": 0.9,
   "pats_vol_regime_enabled": true,
@@ -91,11 +100,25 @@
   ],
   "isolated_news_sniper_enabled": false,
   "max_hold_bars": null,
-  "execution_mode": "NATIVE",
-  "max_concurrent_batches": 2,
+  "execution_mode": "MARKET",
+  "max_concurrent_batches": 3,
   "htf_confluence_filter": false,
   "smart_solution": false,
   "loose_breakeven": false,
   "allow_multi_trades_same_tf": false,
-  "allow_diff_strats_same_tf": false
+  "allow_diff_strats_same_tf": false,
+  "risk_pct": 0.75,
+  "dynamic_risk_pct": 0.0,
+  "min_sl_spread_mult": 6.5,
+  "max_hold_minutes": 240,
+  "tp_r": 2.0,
+  "limit_expiry_bars": 3,
+  "limit_expiry_minutes": 45,
+  "preset_id": "master_all_verified_profitable",
+  "user_symbol_override": false,
+  "user_tf_override": false,
+  "user_session_override": false,
+  "user_dynamic_risk_override": false,
+  "user_scan_delay_override": false,
+  "max_open_positions": 3
 }
