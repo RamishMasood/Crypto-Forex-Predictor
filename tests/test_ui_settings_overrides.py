@@ -344,6 +344,228 @@ class TestUISettingsOverrides(unittest.TestCase):
             self.assertAlmostEqual(te["lot_tp3"], 0.02, places=4)
             self.assertEqual(te["breakeven_mode"], "loose")
 
+    def test_detect_preset_overrides_and_clear_preset_lock(self):
+        from src.config.preset_loader import detect_preset_overrides, clear_preset_lock
+        # All 6 untouched presets produce zero override flags and exact preset whitelist
+        for pid in (
+            "b2_btc_15m_sniper", "b2_btc_15m_limit500", "b2_p2b_btc_lim500_xau_24h",
+            "b2_p2_btc_mkt_xau_24h", "b2_xau_1h_ldny_sniper", "master_all_verified_profitable",
+        ):
+            cfg = apply_verified_cent_preset(pid, {}, is_autonomous=False)
+            meta = detect_preset_overrides(cfg)
+            self.assertFalse(meta["user_symbol_override"], pid)
+            self.assertFalse(meta["user_tf_override"], pid)
+            self.assertFalse(meta["user_strat_override"], pid)
+            self.assertFalse(meta["user_session_override"], pid)
+            self.assertEqual(meta["effective_whitelist"], cfg["strategy_pair_whitelist"], pid)
+
+        # Adding EUR/USD expands P1 whitelist & flags user_symbol_override
+        p1_eur = apply_verified_cent_preset("b2_btc_15m_sniper", {}, is_autonomous=False)
+        p1_eur["selected_symbols"] = ["BTC/USD", "EUR/USD"]
+        m_eur = detect_preset_overrides(p1_eur)
+        self.assertTrue(m_eur["user_symbol_override"])
+        self.assertIn(["EUR/USD", "15m"], m_eur["effective_whitelist"]["B2_HTF_TREND_MICRO_PULLBACK"])
+
+        # Adding 5m expands P1 whitelist & flags user_tf_override
+        p1_5m = apply_verified_cent_preset("b2_btc_15m_sniper", {}, is_autonomous=False)
+        p1_5m["timeframes"] = ["15m", "5m"]
+        m_5m = detect_preset_overrides(p1_5m)
+        self.assertTrue(m_5m["user_tf_override"])
+        self.assertIn(["BTC/USD", "5m"], m_5m["effective_whitelist"]["B2_HTF_TREND_MICRO_PULLBACK"])
+
+        # Removing XAU/USD from ALL-STAR does NOT expand BTC/USD onto 30m/1h
+        star_no_xau = apply_verified_cent_preset("master_all_verified_profitable", {}, is_autonomous=False)
+        star_no_xau["selected_symbols"] = ["BTC/USD"]
+        m_rm = detect_preset_overrides(star_no_xau)
+        self.assertEqual(m_rm["added_symbols"], [])
+        self.assertNotIn(["BTC/USD", "30m"], m_rm["effective_whitelist"]["B2_HTF_TREND_MICRO_PULLBACK"])
+
+        # Changing strategies clears whitelist completely
+        p1_ict = apply_verified_cent_preset("b2_btc_15m_sniper", {}, is_autonomous=False)
+        p1_ict["active_strategies"] = ["B2_HTF_TREND_MICRO_PULLBACK", "ICT"]
+        m_ict = detect_preset_overrides(p1_ict)
+        self.assertTrue(m_ict["user_strat_override"])
+        self.assertEqual(m_ict["effective_whitelist"], {})
+
+        # clear_preset_lock clears preset_id, overrides, NO_EARLY_BE, and preset dynamic risk keys
+        star_clr = apply_verified_cent_preset("master_all_verified_profitable", {}, is_autonomous=True)
+        clear_preset_lock(star_clr)
+        self.assertIsNone(star_clr["preset_id"])
+        self.assertEqual(star_clr["strategy_pair_whitelist"], {})
+        self.assertEqual(star_clr["symbol_strategy_overrides"], {})
+        self.assertEqual(star_clr["breakeven_mode"], "tight")
+        self.assertFalse(star_clr["use_dynamic_risk_sizing"])
+        self.assertEqual(star_clr["dynamic_risk_pct"], 0.0)
+        self.assertEqual(star_clr["risk_pct_by_strategy"], {})
+
+    def test_adding_symbol_after_p1_and_allstar_runs_in_both_engines(self):
+        # Strategy-level: EUR/USD blocked without override, allowed with user_symbol_override=True
+        df_15 = _make_b2_15m("BUY", hour_utc=14)
+        df_1h = _make_b2_1h("BUY", end_dt=datetime(2026, 10, 1, 13, 0, tzinfo=timezone.utc))
+        r_blk = B2HtfTrendMicroPullbackStrategy.evaluate(df_15, timeframe="15m", symbol="EUR/USD", df_1h=df_1h, spread_price=10.0)
+        self.assertEqual(r_blk["status"], "ASSET_INCOMPATIBLE")
+        r_ok = B2HtfTrendMicroPullbackStrategy.evaluate(df_15, timeframe="15m", symbol="EUR/USD", df_1h=df_1h, spread_price=10.0, user_symbol_override=True)
+        self.assertEqual(r_ok["action"], "BUY")
+
+        # Autonomous whitelist check allows added EUR/USD on P1 & ALL-STAR
+        p1_eur = apply_verified_cent_preset("b2_btc_15m_sniper", {}, is_autonomous=True)
+        p1_eur["selected_symbols"] = ["BTC/USD", "EUR/USD"]
+        ok_a, _ = AutonomousTraderEngine._is_strategy_pair_allowed("B2_HTF_TREND_MICRO_PULLBACK", "EUR/USD", "15m", p1_eur)
+        self.assertTrue(ok_a)
+
+        # BacktestEngine executes EUR/USD when added onto P1 preset
+        eng = MT5BacktestEngine()
+        df_eur = _make_bt_df(n=35, px=1.1000)
+        df_eur["spread_price"] = 0.0001
+        df_eur["atr"] = 0.0010
+        seen_syms = []
+
+        class _FakeB2Sym:
+            NAME = "FakeB2Sym"
+            BE_MODE = "NO_EARLY_BE"
+            @classmethod
+            def evaluate(cls, df_sl, **kw):
+                if kw.get("symbol") == "EUR/USD" and kw.get("user_symbol_override"):
+                    seen_syms.append("EUR/USD")
+                    if len(df_sl) == 22:
+                        return {
+                            "strategy_key": "B2_HTF_TREND_MICRO_PULLBACK", "strategy_name": "FakeB2Sym",
+                            "breakeven_mode": "NO_EARLY_BE", "action": "BUY", "status": "SIGNAL_CONFIRMED",
+                            "trade_setup": {
+                                "entry_type": "MARKET", "next_bar_open_entry": True,
+                                "entry_price": 1.1001, "stop_loss": 1.0990, "tp1": 1.1023, "tp2": 1.1023, "tp3": 1.1023,
+                                "atr_14_signal": 0.0010, "max_hold_bars": 16, "max_hold_minutes": 240,
+                                "booking_pcts": (100.0, 0.0, 0.0), "tp_r": 2.0, "min_sl_spread_mult": 6.5,
+                            },
+                        }
+                return {"action": "HOLD", "status": "HOLD"}
+
+        with patch.dict(MasterStreamerPlaybook.STRATEGY_MAP, {"B2_HTF_TREND_MICRO_PULLBACK": _FakeB2Sym}):
+            cfg = apply_verified_cent_preset("b2_btc_15m_sniper", {}, is_autonomous=False)
+            cfg.update({
+                "selected_symbols": ["BTC/USD", "EUR/USD"], "initial_balance": 10000.0,
+                "commission_per_lot": 0.0, "slippage_pips": 0.0, "enable_swaps": False,
+                "skip_state_save": True, "news_filter_enabled": False,
+                "preloaded_feeds": {
+                    "data_feeds": {"BTC/USD": {"15m": _make_bt_df(n=35)}, "EUR/USD": {"15m": df_eur}},
+                    "broker_symbols": {"BTC/USD": "BTCUSDm", "EUR/USD": "EURUSDm"},
+                    "spread_maps": {"BTC/USD": 10.0, "EUR/USD": 0.0001},
+                },
+            })
+            res = eng.run_backtest(cfg)
+            self.assertIn("EUR/USD", seen_syms)
+            self.assertEqual(len(res["closed_batches"]), 1)
+            self.assertEqual(res["closed_batches"][0]["symbol"], "EUR/USD")
+
+    def test_adding_and_removing_tf_after_preset_in_both_engines(self):
+        # Strategy-level: 5m blocked without override, allowed with user_tf_override=True (1H HTF, 80m hold)
+        sig_open = datetime(2026, 10, 1, 14, 0, tzinfo=timezone.utc)
+        rows = []
+        base = 70000.0
+        for i in range(66):
+            ts = sig_open - timedelta(minutes=5 * (69 - i))
+            rows.append({"timestamp": ts, "open": base, "high": base + 55.0, "low": base - 40.0, "close": base + 15.0, "volume": 100.0})
+            base += 15.0
+        p0 = base
+        rows += [
+            {"timestamp": sig_open - timedelta(minutes=15), "open": p0, "high": p0 + 20, "low": p0 - 260, "close": p0 - 40, "volume": 100.0},
+            {"timestamp": sig_open - timedelta(minutes=10), "open": p0 - 40, "high": p0 + 10, "low": p0 - 240, "close": p0 - 30, "volume": 100.0},
+            {"timestamp": sig_open - timedelta(minutes=5), "open": p0 - 30, "high": p0 + 40, "low": p0 - 120, "close": p0 + 10, "volume": 100.0},
+            {"timestamp": sig_open, "open": p0 + 10, "high": p0 + 190, "low": p0 - 10, "close": p0 + 185, "volume": 180.0},
+        ]
+        df_5m = pd.DataFrame(rows)
+        df_1h = _make_b2_1h("BUY", end_dt=datetime(2026, 10, 1, 13, 0, tzinfo=timezone.utc))
+        r_blk = B2HtfTrendMicroPullbackStrategy.evaluate(df_5m, timeframe="5m", symbol="BTC/USD", df_1h=df_1h, spread_price=10.0)
+        self.assertEqual(r_blk["status"], "TIMEFRAME_INCOMPATIBLE")
+        r_ok = B2HtfTrendMicroPullbackStrategy.evaluate(df_5m, timeframe="5m", symbol="BTC/USD", df_1h=df_1h, spread_price=10.0, user_tf_override=True)
+        self.assertEqual(r_ok["action"], "BUY")
+        self.assertEqual(r_ok["metadata"]["htf_used"], "1H")
+        self.assertEqual(r_ok["trade_setup"]["max_hold_minutes"], 80)
+
+        # Autonomous allows added 5m on P1
+        p1_5m = apply_verified_cent_preset("b2_btc_15m_sniper", {}, is_autonomous=True)
+        p1_5m["timeframes"] = ["15m", "5m"]
+        ok_a, _ = AutonomousTraderEngine._is_strategy_pair_allowed("B2_HTF_TREND_MICRO_PULLBACK", "BTC/USD", "5m", p1_5m)
+        self.assertTrue(ok_a)
+
+        # BacktestEngine executes added 5m on P1 & skips removed 30m on ALL-STAR
+        eng = MT5BacktestEngine()
+        base_dt = datetime(2026, 10, 1, 10, 0, tzinfo=timezone.utc)
+        df_syn5 = _make_bt_df(n=35, start_dt=base_dt, px=70000.0)
+        df_syn5["timestamp"] = [base_dt + timedelta(minutes=5 * k) for k in range(35)]
+
+        class _FakeB2Tf:
+            NAME = "FakeB2Tf"
+            BE_MODE = "NO_EARLY_BE"
+            @classmethod
+            def evaluate(cls, df_sl, **kw):
+                if kw.get("timeframe") == "5m" and kw.get("user_tf_override") and len(df_sl) == 22:
+                    return {
+                        "strategy_key": "B2_HTF_TREND_MICRO_PULLBACK", "strategy_name": "FakeB2Tf",
+                        "breakeven_mode": "NO_EARLY_BE", "action": "BUY", "status": "SIGNAL_CONFIRMED",
+                        "trade_setup": {
+                            "entry_type": "MARKET", "next_bar_open_entry": True,
+                            "entry_price": 70010.0, "stop_loss": 69910.0, "tp1": 70210.0, "tp2": 70210.0, "tp3": 70210.0,
+                            "atr_14_signal": 100.0, "max_hold_bars": 16, "max_hold_minutes": 80,
+                            "booking_pcts": (100.0, 0.0, 0.0), "tp_r": 2.0, "min_sl_spread_mult": 6.5,
+                        },
+                    }
+                return {"action": "HOLD", "status": "HOLD"}
+
+        with patch.dict(MasterStreamerPlaybook.STRATEGY_MAP, {"B2_HTF_TREND_MICRO_PULLBACK": _FakeB2Tf}):
+            cfg = apply_verified_cent_preset("b2_btc_15m_sniper", {}, is_autonomous=False)
+            cfg.update({
+                "timeframes": ["15m", "5m"], "initial_balance": 10000.0,
+                "commission_per_lot": 0.0, "slippage_pips": 0.0, "enable_swaps": False,
+                "skip_state_save": True, "news_filter_enabled": False,
+                "preloaded_feeds": {
+                    "data_feeds": {"BTC/USD": {"15m": _make_bt_df(n=35), "5m": df_syn5}},
+                    "broker_symbols": {"BTC/USD": "BTCUSDm"},
+                    "spread_maps": {"BTC/USD": 10.0},
+                },
+            })
+            res = eng.run_backtest(cfg)
+            self.assertEqual(len(res["closed_batches"]), 1)
+            self.assertEqual(res["closed_batches"][0]["timeframe"], "5m")
+
+    def test_manual_strategy_add_and_quick_select_bypass_preset_whitelist(self):
+        # Adding ICT onto P1 allows ICT in both Autonomous whitelist check & MT5BacktestEngine
+        p1_ict = apply_verified_cent_preset("b2_btc_15m_sniper", {}, is_autonomous=True)
+        p1_ict["active_strategies"] = ["B2_HTF_TREND_MICRO_PULLBACK", "ICT"]
+        ok_ict, _ = AutonomousTraderEngine._is_strategy_pair_allowed("ICT", "BTC/USD", "15m", p1_ict)
+        self.assertTrue(ok_ict)
+
+        eng = MT5BacktestEngine()
+        base_dt = datetime(2026, 10, 1, 8, 0, tzinfo=timezone.utc)
+        df_syn = _make_bt_df(n=35, start_dt=base_dt, px=70000.0)
+        df_syn["ci"] = 30.0
+
+        class _FakeICT:
+            NAME = "FakeICT"
+            BE_MODE = "tight"
+            @classmethod
+            def evaluate(cls, df_sl, **kw):
+                if len(df_sl) == 22:
+                    return {
+                        "strategy_key": "ICT", "strategy_name": "FakeICT",
+                        "action": "BUY", "status": "SIGNAL_CONFIRMED",
+                        "trade_setup": {"entry_type": "MARKET", "stop_loss": 69850.0, "tp1": 70200.0},
+                    }
+                return {"action": "HOLD", "status": "HOLD"}
+
+        with patch.dict(MasterStreamerPlaybook.STRATEGY_MAP, {"ICT": _FakeICT}):
+            cfg = apply_verified_cent_preset("b2_btc_15m_sniper", {}, is_autonomous=False)
+            cfg.update({
+                "active_strategies": ["B2_HTF_TREND_MICRO_PULLBACK", "ICT"],
+                "initial_balance": 10000.0, "scan_delay_mins": 0.0,
+                "commission_per_lot": 0.0, "slippage_pips": 0.0, "enable_swaps": False,
+                "skip_state_save": True, "news_filter_enabled": False, "regime_filter_enabled": False,
+                "preloaded_feeds": {"data_feeds": {"BTC/USD": {"15m": df_syn}}, "broker_symbols": {"BTC/USD": "BTCUSDm"}, "spread_maps": {"BTC/USD": 10.0}},
+            })
+            res = eng.run_backtest(cfg)
+            self.assertEqual(len(res["closed_batches"]), 1)
+            self.assertEqual(res["closed_batches"][0]["strategy_used"], "ICT")
+
 
 if __name__ == "__main__":
     unittest.main()

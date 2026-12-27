@@ -465,6 +465,145 @@ VERIFIED_CENT_PRESETS: Dict[str, Dict[str, Any]] = {
 }
 
 
+def _norm_canon_sym(symbol: Optional[str]) -> str:
+    if not symbol:
+        return ""
+    s = str(symbol).upper().strip().replace("/", "").replace("_", "").replace("-", "").replace(" ", "")
+    for suffix in ("PRO", "RAW", "ECN"):
+        if len(s) > 6 + len(suffix) and s.endswith(suffix):
+            s = s[:-len(suffix)]
+    if len(s) > 6 and s[-1] in ("M", "C", "P"):
+        s = s[:-1]
+    return s
+
+
+def _norm_tf(tf: Optional[str]) -> str:
+    return str(tf or "").lower().strip()
+
+
+def detect_preset_overrides(settings: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Single source of truth detecting user edits on top of an active verified preset.
+
+    Golden contract:
+    - Untouched preset -> exact preset whitelist & zero override flags (100% 3Y parity).
+    - Adding symbols -> relaxes whitelist for added symbols & sets user_symbol_override=True.
+    - Adding timeframes -> relaxes whitelist for added TFs & sets user_tf_override=True.
+    - Changing strategies -> clears whitelist completely & sets user_strat_override=True.
+    - Changing sessions -> sets user_session_override=True.
+    - Removing symbols/TFs only -> does NOT expand remaining preset pairs.
+    """
+    cfg = settings or {}
+    pid = cfg.get("preset_id")
+    preset = VERIFIED_CENT_PRESETS.get(pid) if pid else None
+
+    cur_syms = list(cfg.get("selected_symbols") or [])
+    cur_tfs = list(cfg.get("timeframes") or [])
+    cur_strats = list(cfg.get("active_strategies") or [])
+    cur_sess = set(cfg.get("active_sessions") or [])
+    raw_wl = cfg.get("strategy_pair_whitelist") or {}
+
+    added_symbols: list = []
+    added_tfs: list = []
+    user_symbol_override = bool(cfg.get("user_symbol_override", False))
+    user_tf_override = bool(cfg.get("user_tf_override", False))
+    user_strat_override = False
+    user_session_override = bool(cfg.get("user_session_override", False))
+
+    if preset is not None:
+        preset_sym_set = {_norm_canon_sym(s) for s in (preset.get("selected_symbols") or [])}
+        preset_tf_set = {_norm_tf(t) for t in (preset.get("timeframes") or [])}
+        added_symbols = [s for s in cur_syms if _norm_canon_sym(s) not in preset_sym_set]
+        added_tfs = [t for t in cur_tfs if _norm_tf(t) not in preset_tf_set]
+        if added_symbols:
+            user_symbol_override = True
+        if added_tfs:
+            user_tf_override = True
+        if sorted(cur_strats) != sorted(preset.get("active_strategies") or []):
+            user_strat_override = True
+        if cur_sess and cur_sess != set(preset.get("active_sessions") or []):
+            user_session_override = True
+        elif not cur_sess and preset.get("active_sessions"):
+            user_session_override = True
+
+    relax_symbol_cap = bool(
+        cfg.get("allow_same_tf_trades", False)
+        or cfg.get("allow_diff_strat_same_tf", False)
+        or (
+            preset is not None
+            and int(cfg.get("max_active_batches", 1) or 1) > int(preset.get("max_active_batches", 1) or 1)
+        )
+    )
+
+    if user_strat_override:
+        eff_wl: Dict[str, Any] = {}
+    elif not raw_wl:
+        eff_wl = {}
+    else:
+        eff_wl = {}
+        cur_tfs_norm = [_norm_tf(t) for t in cur_tfs if _norm_tf(t)]
+        for sk, pairs in raw_wl.items():
+            seen = set()
+            merged = []
+            for item in (pairs or []):
+                if isinstance(item, (list, tuple)) and len(item) >= 2:
+                    p_sym = str(item[0]).strip()
+                    p_tf = _norm_tf(item[1])
+                    key = (_norm_canon_sym(p_sym), p_tf)
+                    if key not in seen:
+                        seen.add(key)
+                        merged.append([p_sym, p_tf])
+            if added_symbols:
+                target_tfs = cur_tfs_norm or sorted({p[1] for p in merged})
+                for asym in added_symbols:
+                    for tf in target_tfs:
+                        key = (_norm_canon_sym(asym), tf)
+                        if key not in seen:
+                            seen.add(key)
+                            merged.append([asym, tf])
+            if added_tfs:
+                target_syms = cur_syms or sorted({p[0] for p in merged})
+                for sym in target_syms:
+                    for atf in added_tfs:
+                        atf_n = _norm_tf(atf)
+                        key = (_norm_canon_sym(sym), atf_n)
+                        if key not in seen:
+                            seen.add(key)
+                            merged.append([sym, atf_n])
+            eff_wl[str(sk)] = merged
+
+    return {
+        "has_preset": preset is not None,
+        "preset_id": pid if preset is not None else None,
+        "added_symbols": added_symbols,
+        "added_tfs": [_norm_tf(t) for t in added_tfs],
+        "user_symbol_override": user_symbol_override,
+        "user_tf_override": user_tf_override,
+        "user_strat_override": user_strat_override,
+        "user_session_override": user_session_override,
+        "relax_symbol_cap": relax_symbol_cap,
+        "effective_whitelist": eff_wl,
+    }
+
+
+def clear_preset_lock(settings: Dict[str, Any], reset_b2_be: bool = True) -> Dict[str, Any]:
+    """Clear preset pinning when user clicks a strategy quick-select button."""
+    prev_pid = settings.get("preset_id")
+    prev_preset = VERIFIED_CENT_PRESETS.get(prev_pid) if prev_pid else None
+    settings["preset_id"] = None
+    settings["strategy_pair_whitelist"] = {}
+    settings["symbol_strategy_overrides"] = {}
+    settings["user_symbol_override"] = False
+    settings["user_tf_override"] = False
+    settings["user_session_override"] = False
+    if reset_b2_be and str(settings.get("breakeven_mode", "")).upper().strip() == "NO_EARLY_BE":
+        settings["breakeven_mode"] = "loose" if bool(settings.get("loose_breakeven", False)) else "tight"
+    if prev_preset is not None and bool(prev_preset.get("use_dynamic_risk_sizing", False)):
+        settings["use_dynamic_risk_sizing"] = False
+        settings["dynamic_risk_pct"] = 0.0
+        settings["risk_pct_by_strategy"] = {}
+    return settings
+
+
 def apply_verified_cent_preset(
     preset_id: str,
     current_settings: Optional[Dict[str, Any]] = None,
@@ -481,6 +620,9 @@ def apply_verified_cent_preset(
     out = dict(current_settings or {})
     prev_enabled = bool(out.get("enabled", False)) if is_autonomous else False
     out["preset_id"] = preset_id
+    out["user_symbol_override"] = False
+    out["user_tf_override"] = False
+    out["user_session_override"] = False
 
     for k, v in preset.items():
         if k in ("label", "description"):

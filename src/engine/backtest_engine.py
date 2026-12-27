@@ -941,7 +941,9 @@ class MT5BacktestEngine:
         comm_per_lot = float(cfg.get('commission_per_lot', 6.0))
         commission_by_symbol = cfg.get('commission_by_symbol') or {}
         strategy_symbol_whitelist = cfg.get('strategy_symbol_whitelist') or {}
-        raw_pair_wl = cfg.get('strategy_pair_whitelist') or {}
+        from ..config.preset_loader import detect_preset_overrides as _detect_preset_overrides
+        _ov_meta_bt = _detect_preset_overrides(cfg)
+        raw_pair_wl = _ov_meta_bt['effective_whitelist']
         strategy_pair_whitelist: Dict[str, set] = {}
         for _wsk, _wpairs in raw_pair_wl.items():
             _norm_set = set()
@@ -1112,15 +1114,15 @@ class MT5BacktestEngine:
                                 aux_df.attrs['symbol'] = sym
                                 data_feeds[sym][aux_tf] = aux_df
 
-                # Auto-fetch/resample 1h HTF feed when 5m/15m Swarm, B2, or micro-scalp strategies run without preloaded 1h data
-                if '1h' not in data_feeds[sym] and any(t in data_feeds[sym] for t in ('5m', '15m')):
+                # Auto-fetch/resample 1h HTF feed when intraday Swarm, B2, or micro-scalp strategies run without preloaded 1h data
+                if '1h' not in data_feeds[sym] and any(t in data_feeds[sym] for t in ('1m', '3m', '5m', '15m', '30m')):
                     if any(sk in MICRO_SCALP_KEYS or str(sk).startswith('SWARM_') or sk == 'B2_HTF_TREND_MICRO_PULLBACK' for sk in strategies):
                         _needs_long_1h = ('B2_HTF_TREND_MICRO_PULLBACK' in strategies)
                         aux_d_from_1h = d_from - timedelta(days=45 if _needs_long_1h else 7)
                         aux_1h, _, _ = self.fetch_mt5_data(sym, '1h', aux_d_from_1h, d_to)
                         if aux_1h is None or len(aux_1h) < 55:
                             try:
-                                _src_tf = '15m' if '15m' in data_feeds[sym] else '5m'
+                                _src_tf = next(t for t in ('30m', '15m', '5m', '3m', '1m') if t in data_feeds[sym])
                                 _tmp = data_feeds[sym][_src_tf].copy()
                                 _tmp['timestamp'] = pd.to_datetime(_tmp['timestamp'], utc=True)
                                 _agg = {'open': 'first', 'high': 'max', 'low': 'min', 'close': 'last'}
@@ -1135,7 +1137,7 @@ class MT5BacktestEngine:
                             aux_1h.attrs['symbol'] = sym
                             data_feeds[sym]['1h'] = aux_1h
 
-                # Auto-resample 4h HTF feed from 1h (zero extra disk downloads!) when B2 runs on 1h
+                # Auto-resample 4h & 1d HTF feeds from 1h (zero extra disk downloads!) when B2 runs on 30m/1h/4h
                 if '4h' not in data_feeds[sym] and '1h' in data_feeds[sym] and 'B2_HTF_TREND_MICRO_PULLBACK' in strategies:
                     try:
                         _tmp4 = data_feeds[sym]['1h'].copy()
@@ -1151,6 +1153,23 @@ class MT5BacktestEngine:
                         if len(aux_4h) >= 205:
                             aux_4h.attrs['symbol'] = sym
                             data_feeds[sym]['4h'] = aux_4h
+                    except Exception:
+                        pass
+                if '1d' not in data_feeds[sym] and '4h' in data_feeds[sym] and '4h' in timeframes and 'B2_HTF_TREND_MICRO_PULLBACK' in strategies:
+                    try:
+                        _tmpd = data_feeds[sym]['4h'].copy()
+                        _tmpd['timestamp'] = pd.to_datetime(_tmpd['timestamp'], utc=True)
+                        _aggd = {'open': 'first', 'high': 'max', 'low': 'min', 'close': 'last'}
+                        if 'volume' in _tmpd.columns:
+                            _aggd['volume'] = 'sum'
+                        if 'spread_price' in _tmpd.columns:
+                            _aggd['spread_price'] = 'median'
+                        aux_1d = _tmpd.set_index('timestamp').sort_index().resample(
+                            '1d', label='left', closed='left'
+                        ).agg(_aggd).dropna(subset=['close']).reset_index()
+                        if len(aux_1d) >= 205:
+                            aux_1d.attrs['symbol'] = sym
+                            data_feeds[sym]['1d'] = aux_1d
                     except Exception:
                         pass
                 
@@ -2045,17 +2064,7 @@ class MT5BacktestEngine:
                     can_open = False
 
             if can_open:
-                _relax_sym_cap = bool(allow_same_tf or allow_diff_strat)
-                _pid_cap = cfg.get('preset_id')
-                if _pid_cap and not _relax_sym_cap:
-                    try:
-                        from ..config.preset_loader import VERIFIED_CENT_PRESETS as _VCP_CAP
-                        if _pid_cap in _VCP_CAP:
-                            _def_max_b = int(_VCP_CAP[_pid_cap].get('max_active_batches', max_active_batches) or max_active_batches)
-                            if max_active_batches > _def_max_b:
-                                _relax_sym_cap = True
-                    except Exception:
-                        pass
+                _relax_sym_cap = bool(_ov_meta_bt['relax_symbol_cap'])
                 if (not _relax_sym_cap) and max_open_per_symbol > 0 and sum(1 for b in open_batches if b['symbol'] == sym) >= max_open_per_symbol:
                     can_open = False
 
@@ -2131,6 +2140,12 @@ class MT5BacktestEngine:
                         pos4h = int(np.searchsorted(ts4h_arr, _cur_close_ns - (240 * 60_000_000_000), side='right'))
                         if pos4h > 0:
                             df_4h_slice = data_feeds[sym]['4h'].iloc[max(0, pos4h - 600):pos4h]
+                    df_1d_slice = None
+                    if '1d' in data_feeds.get(sym, {}) and tf != '1d':
+                        ts1d_arr = feed_arrays[sym]['1d']['ts_int']
+                        pos1d = int(np.searchsorted(ts1d_arr, _cur_close_ns - (1440 * 60_000_000_000), side='right'))
+                        if pos1d > 0:
+                            df_1d_slice = data_feeds[sym]['1d'].iloc[max(0, pos1d - 600):pos1d]
 
                     # Evaluate only the active strategies selected in settings
                     triggered_candidates = []
@@ -2203,23 +2218,12 @@ class MT5BacktestEngine:
                                 continue
 
                         # 3. Check Strategy Killzones & Session Rules
-                        _user_sess_ov_bt = bool(cfg.get('user_session_override', False))
-                        _pid_sess_bt = cfg.get('preset_id')
-                        if _pid_sess_bt and not _user_sess_ov_bt:
-                            try:
-                                from ..config.preset_loader import VERIFIED_CENT_PRESETS as _VCP_SESS
-                                if _pid_sess_bt in _VCP_SESS:
-                                    _def_sess_bt0 = set(_VCP_SESS[_pid_sess_bt].get('active_sessions') or [])
-                                    if set(allowed_sessions or []) != _def_sess_bt0:
-                                        _user_sess_ov_bt = True
-                            except Exception:
-                                pass
                         is_sess_ok, _ = SessionManager.is_strategy_session_allowed(
                             strategy_key=s_k,
                             dt=cur_time,
                             generic_allowed_sessions=allowed_sessions,
                             asset_type=asset_type,
-                            user_session_override=_user_sess_ov_bt,
+                            user_session_override=bool(_ov_meta_bt['user_session_override']),
                         )
                         if not is_sess_ok:
                             continue
@@ -2248,6 +2252,7 @@ class MT5BacktestEngine:
                                     "df_15m": df_15m_slice,
                                     "df_1h": df_1h_slice,
                                     "df_4h": df_4h_slice,
+                                    "df_1d": df_1d_slice,
                                     "spread_price": cur_spread,
                                     "orb_vol_regime_enabled": bool(cfg.get('orb_vol_regime_enabled', True)),
                                     "orb_vol_regime_mult": float(cfg.get('orb_vol_regime_mult', 1.00)),
@@ -2258,8 +2263,12 @@ class MT5BacktestEngine:
                                     "pats_min_15m_adx": ov.get('pats_min_15m_adx', cfg.get('pats_min_15m_adx')),
                                     "pats_vol_regime_enabled": ov.get('pats_vol_regime_enabled', cfg.get('pats_vol_regime_enabled', False)),
                                     "pats_vol_regime_mult": ov.get('pats_vol_regime_mult', cfg.get('pats_vol_regime_mult', 0.90)),
-                                    "tom_allow_all_assets": ov.get('tom_allow_all_assets', cfg.get('tom_allow_all_assets', False)),
-                                    "tom_allowed_tfs": ov.get('tom_allowed_tfs', cfg.get('tom_allowed_tfs')),
+                                    "tom_allow_all_assets": True if _ov_meta_bt['user_symbol_override'] else ov.get('tom_allow_all_assets', cfg.get('tom_allow_all_assets', False)),
+                                    "tom_allowed_tfs": (
+                                        sorted(set(ov.get('tom_allowed_tfs') or cfg.get('tom_allowed_tfs') or ['30m']) | set(_ov_meta_bt['added_tfs']))
+                                        if _ov_meta_bt['user_tf_override'] and _ov_meta_bt['added_tfs']
+                                        else ov.get('tom_allowed_tfs', cfg.get('tom_allowed_tfs'))
+                                    ),
                                 }
                                 if s_k == 'NEWS_POST_T1M_PULLBACK_SNIPER' and econ_manager:
                                     try:
@@ -2279,18 +2288,12 @@ class MT5BacktestEngine:
                                         _eval_kw['entry_mode'] = 'MARKET'
                                     elif _exec_mode_u == 'LIMIT':
                                         _eval_kw['entry_mode'] = 'LIMIT_500'
-                                    _pid_bt = cfg.get('preset_id')
-                                    if _pid_bt:
-                                        try:
-                                            from ..config.preset_loader import VERIFIED_CENT_PRESETS as _VCP_BT
-                                            if _pid_bt in _VCP_BT:
-                                                _def_sess_bt = set(_VCP_BT[_pid_bt].get('active_sessions') or [])
-                                                if set(allowed_sessions or []) != _def_sess_bt:
-                                                    _eval_kw['user_session_override'] = True
-                                        except Exception:
-                                            pass
-                                    elif bool(cfg.get('user_session_override', False)):
+                                    if _ov_meta_bt['user_session_override']:
                                         _eval_kw['user_session_override'] = True
+                                    if _ov_meta_bt['user_symbol_override']:
+                                        _eval_kw['user_symbol_override'] = True
+                                    if _ov_meta_bt['user_tf_override']:
+                                        _eval_kw['user_tf_override'] = True
                                 st_res = strat_cls.evaluate(historical_slice, **_eval_kw)
                                 if st_res:
                                     st_status = str(st_res.get('status', ''))

@@ -173,22 +173,18 @@ class AutonomousTraderEngine:
         self._b2_last_eval_bar: Dict[str, str] = {}
 
     @staticmethod
+    def _get_preset_override_meta(settings: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        from src.config.preset_loader import detect_preset_overrides
+        return detect_preset_overrides(settings)
+
+    @staticmethod
     def _should_relax_symbol_cap(settings: Dict[str, Any]) -> bool:
         """Match backtest_engine per-symbol cap relaxation when user overrides concurrency toggles."""
-        if bool(settings.get('allow_same_tf_trades', False)) or bool(settings.get('allow_diff_strat_same_tf', False)):
-            return True
-        pid = settings.get('preset_id')
-        if pid:
-            try:
-                from src.config.preset_loader import VERIFIED_CENT_PRESETS as _VCP_CAP
-                if pid in _VCP_CAP:
-                    max_b = int(settings.get('max_active_batches', 1) or 1)
-                    def_max_b = int(_VCP_CAP[pid].get('max_active_batches', max_b) or max_b)
-                    if max_b > def_max_b:
-                        return True
-            except Exception:
-                pass
-        return False
+        try:
+            from src.config.preset_loader import detect_preset_overrides
+            return bool(detect_preset_overrides(settings).get("relax_symbol_cap", False))
+        except Exception:
+            return bool((settings or {}).get('allow_same_tf_trades', False)) or bool((settings or {}).get('allow_diff_strat_same_tf', False))
 
     @staticmethod
     def _is_strat_session_allowed(
@@ -249,7 +245,11 @@ class AutonomousTraderEngine:
         settings: Optional[Dict[str, Any]] = None,
     ) -> Tuple[bool, str]:
         """Enforce strict (strategy -> [(symbol, timeframe)]) pinning when strategy_pair_whitelist is configured."""
-        wl = (settings or {}).get('strategy_pair_whitelist') or {}
+        try:
+            from src.config.preset_loader import detect_preset_overrides
+            wl = detect_preset_overrides(settings).get('effective_whitelist') or {}
+        except Exception:
+            wl = (settings or {}).get('strategy_pair_whitelist') or {}
         if not wl or strat_key not in wl:
             return True, ""
         allowed_pairs = wl.get(strat_key) or []
@@ -2785,8 +2785,9 @@ class AutonomousTraderEngine:
                 if tf not in rec_profile.get('timeframes', []):
                     continue
 
-            # Pre-check strategy_pair_whitelist before running heavy ML/SMC prediction
-            pre_pair_wl = curr_settings.get('strategy_pair_whitelist') or {}
+            # Pre-check effective strategy_pair_whitelist before running heavy ML/SMC prediction
+            _ov_meta_live = self._get_preset_override_meta(curr_settings)
+            pre_pair_wl = _ov_meta_live.get('effective_whitelist') or {}
             if pre_pair_wl and active_strats_check:
                 any_wl_allowed = False
                 for _ask in active_strats_check:
@@ -3103,13 +3104,17 @@ class AutonomousTraderEngine:
                                 df_th = df_long
                         atr_th = float(pred.get('market_data', {}).get('atr') or 0.0)
                         if df_th is not None and len(df_th) >= 30:
+                            _th_allow_all_live = True if _ov_meta_live.get('user_symbol_override') else bool(ov.get('tom_allow_all_assets', curr_settings.get('tom_allow_all_assets', False)))
+                            _th_tfs_live = ov.get('tom_allowed_tfs', curr_settings.get('tom_allowed_tfs'))
+                            if _ov_meta_live.get('user_tf_override') and _ov_meta_live.get('added_tfs'):
+                                _th_tfs_live = sorted(set(_th_tfs_live or ['30m']) | set(_ov_meta_live['added_tfs']))
                             st_res = TomHougaardStrategy.evaluate(
                                 df_th,
                                 atr=atr_th,
                                 timeframe=tf,
                                 symbol=sym_canon,
-                                tom_allow_all_assets=bool(ov.get('tom_allow_all_assets', curr_settings.get('tom_allow_all_assets', False))),
-                                tom_allowed_tfs=ov.get('tom_allowed_tfs', curr_settings.get('tom_allowed_tfs')),
+                                tom_allow_all_assets=_th_allow_all_live,
+                                tom_allowed_tfs=_th_tfs_live,
                             )
                             if st_res and str(st_res.get('action', '')).upper() in ('BUY', 'SELL') and ov.get('override_tp_r'):
                                 _user_be_ov_th = (
@@ -3127,22 +3132,16 @@ class AutonomousTraderEngine:
                             ov = {**ov, 'entry_mode': 'MARKET'}
                         elif _exec_mode_auto_u == 'LIMIT':
                             ov = {**ov, 'entry_mode': 'LIMIT_500'}
-                        _pid_auto = curr_settings.get('preset_id')
-                        if _pid_auto:
-                            try:
-                                from src.config.preset_loader import VERIFIED_CENT_PRESETS as _VCP_AUTO
-                                if _pid_auto in _VCP_AUTO:
-                                    _def_sess_auto = set(_VCP_AUTO[_pid_auto].get('active_sessions') or [])
-                                    _cur_sess_auto = set(curr_settings.get('active_sessions') or [])
-                                    if _cur_sess_auto != _def_sess_auto:
-                                        ov = {**ov, 'user_session_override': True}
-                            except Exception:
-                                pass
-                        elif bool(curr_settings.get('user_session_override', False)):
+                        if _ov_meta_live.get('user_session_override'):
                             ov = {**ov, 'user_session_override': True}
+                        if _ov_meta_live.get('user_symbol_override'):
+                            ov = {**ov, 'user_symbol_override': True}
+                        if _ov_meta_live.get('user_tf_override'):
+                            ov = {**ov, 'user_tf_override': True}
                         from src.strategies.b2_sniper_strategy import B2HtfTrendMicroPullbackStrategy
                         b2_now_utc = datetime.now(timezone.utc)
-                        _b2_tf_mins = 60 if str(tf).lower().strip() == '1h' else 15
+                        _b2_tf_low = str(tf).lower().strip()
+                        _b2_tf_mins = {'1m': 1, '3m': 3, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '4h': 240, '1d': 1440}.get(_b2_tf_low, 15)
                         df_b2 = pred.get('df_indicators')
                         if df_b2 is None or len(df_b2) < 65:
                             df_b2 = self._fetch_live_ohlcv(symbol, tf, limit=250)
@@ -3155,7 +3154,16 @@ class AutonomousTraderEngine:
                         else:
                             df_1h_b2 = None
                             df_4h_b2 = None
-                            if _b2_tf_mins == 60:
+                            df_1d_b2 = None
+                            if _b2_tf_low in ('4h', '1d'):
+                                if 'df_1d_b2' not in _live_cache:
+                                    _live_cache['df_1d_b2'] = self._fetch_live_ohlcv(symbol, '1d', limit=260)
+                                df_1d_b2 = self._strip_forming_bars(_live_cache.get('df_1d_b2'), 1440, now_utc=b2_now_utc)
+                                if df_1d_b2 is None or len(df_1d_b2) < 202:
+                                    if 'df_4h_b2' not in _live_cache:
+                                        _live_cache['df_4h_b2'] = self._fetch_live_ohlcv(symbol, '4h', limit=600)
+                                    df_4h_b2 = self._strip_forming_bars(_live_cache.get('df_4h_b2'), 240, now_utc=b2_now_utc)
+                            elif _b2_tf_low in ('30m', '1h'):
                                 if 'df_4h_b2' not in _live_cache:
                                     _live_cache['df_4h_b2'] = self._fetch_live_ohlcv(symbol, '4h', limit=600)
                                 df_4h_b2 = self._strip_forming_bars(_live_cache.get('df_4h_b2'), 240, now_utc=b2_now_utc)
@@ -3171,6 +3179,7 @@ class AutonomousTraderEngine:
                                 symbol=sym_canon,
                                 df_1h=df_1h_b2,
                                 df_4h=df_4h_b2,
+                                df_1d=df_1d_b2,
                                 spread_price=float(sp_price_live or 0.0),
                                 **ov,
                             )
@@ -3289,22 +3298,11 @@ class AutonomousTraderEngine:
                             except Exception:
                                 pass
                         # Enforce Strategy-Specific Execution Window from Sessions & Killzones Playbook
-                        _user_sess_ov_auto_st = bool(curr_settings.get('user_session_override', False))
-                        _pid_sess_auto_st = curr_settings.get('preset_id')
-                        if _pid_sess_auto_st and not _user_sess_ov_auto_st:
-                            try:
-                                from src.config.preset_loader import VERIFIED_CENT_PRESETS as _VCP_SA
-                                if _pid_sess_auto_st in _VCP_SA:
-                                    _def_sess_auto_st = set(_VCP_SA[_pid_sess_auto_st].get('active_sessions') or [])
-                                    if set(active_sessions or []) != _def_sess_auto_st:
-                                        _user_sess_ov_auto_st = True
-                            except Exception:
-                                pass
                         is_st_session_ok, st_session_desc = self._is_strat_session_allowed(
                             strategy_key=strat_key,
                             generic_allowed_sessions=active_sessions,
                             asset_type=asset_type,
-                            user_session_override=_user_sess_ov_auto_st,
+                            user_session_override=bool(_ov_meta_live.get('user_session_override', False)),
                         )
 
                         if not is_st_session_ok:
