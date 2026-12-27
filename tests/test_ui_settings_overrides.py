@@ -249,6 +249,15 @@ class TestUISettingsOverrides(unittest.TestCase):
 
         with patch.dict(MasterStreamerPlaybook.STRATEGY_MAP, {"B2_HTF_TREND_MICRO_PULLBACK": _FakeB2Xau, "TOM_HOUGAARD": _FakeTom}):
             cfg_untouched = apply_verified_cent_preset("master_all_verified_profitable", {}, is_autonomous=False)
+            cfg_untouched["active_strategies"] = ["B2_HTF_TREND_MICRO_PULLBACK", "TOM_HOUGAARD"]
+            cfg_untouched["strategy_pair_whitelist"] = {
+                "B2_HTF_TREND_MICRO_PULLBACK": [["BTC/USD", "15m"], ["XAU/USD", "15m"], ["XAU/USD", "1h"]],
+                "TOM_HOUGAARD": [["XAU/USD", "30m"]],
+            }
+            cfg_untouched["symbol_strategy_overrides"]["XAU/USD::TOM_HOUGAARD"] = {
+                "tom_allow_all_assets": False, "tom_allowed_tfs": ["30m"],
+                "override_sl_atr_mult": 1.50, "override_tp_r": 1.0, "override_be_mode": "NO_EARLY_BE",
+            }
             cfg_untouched.update({
                 "selected_symbols": ["XAU/USD"], "timeframes": ["15m", "30m"],
                 "initial_balance": 10000.0, "scan_delay_mins": 0.0,
@@ -315,6 +324,10 @@ class TestUISettingsOverrides(unittest.TestCase):
         with patch.dict(MasterStreamerPlaybook.STRATEGY_MAP, {"TOM_HOUGAARD": _FakeTomOnly}):
             # Untouched ALL-STAR TOM_HOUGAARD -> 1.50 ATR SL (15.0), 1.0R TP, 100/0/0, no_early_be
             cfg_u = apply_verified_cent_preset("master_all_verified_profitable", {}, is_autonomous=False)
+            cfg_u["symbol_strategy_overrides"]["XAU/USD::TOM_HOUGAARD"] = {
+                "tom_allow_all_assets": False, "tom_allowed_tfs": ["30m"],
+                "override_sl_atr_mult": 1.50, "override_tp_r": 1.0, "override_be_mode": "NO_EARLY_BE",
+            }
             cfg_u.update({
                 "selected_symbols": ["XAU/USD"], "timeframes": ["30m"], "active_strategies": ["TOM_HOUGAARD"],
                 "initial_balance": 10000.0, "scan_delay_mins": 0.0,
@@ -378,7 +391,7 @@ class TestUISettingsOverrides(unittest.TestCase):
         star_no_xau["selected_symbols"] = ["BTC/USD"]
         m_rm = detect_preset_overrides(star_no_xau)
         self.assertEqual(m_rm["added_symbols"], [])
-        self.assertNotIn(["BTC/USD", "30m"], m_rm["effective_whitelist"]["B2_HTF_TREND_MICRO_PULLBACK"])
+        self.assertNotIn(["BTC/USD", "1h"], m_rm["effective_whitelist"]["B2_HTF_TREND_MICRO_PULLBACK"])
 
         # Changing strategies clears whitelist completely
         p1_ict = apply_verified_cent_preset("b2_btc_15m_sniper", {}, is_autonomous=False)

@@ -505,11 +505,12 @@ class TestB2SniperStrategy(unittest.TestCase):
         star = apply_verified_cent_preset("master_all_verified_profitable", {"enabled": False}, is_autonomous=True)
         self.assertEqual(star["max_open_per_symbol"], 1)
         self.assertEqual(star["max_concurrent_batches"], 2)
+        self.assertEqual(star["active_strategies"], ["B2_HTF_TREND_MICRO_PULLBACK"])
+        self.assertEqual(star["risk_pct"], 0.50)
+        self.assertEqual(star["min_sl_spread_mult"], 12.0)
+        self.assertEqual(star["symbol_strategy_overrides"]["BTC/USD::B2_HTF_TREND_MICRO_PULLBACK"]["clv_min"], 0.75)
         self.assertFalse(star["symbol_strategy_overrides"]["XAU/USD::B2_HTF_TREND_MICRO_PULLBACK"]["allow_24h_1h"])
         self.assertTrue(star["symbol_strategy_overrides"]["XAU/USD::B2_HTF_TREND_MICRO_PULLBACK"]["allow_24h"])
-        self.assertEqual(star["symbol_strategy_overrides"]["XAU/USD::TOM_HOUGAARD"]["override_sl_atr_mult"], 1.50)
-        self.assertEqual(star["symbol_strategy_overrides"]["XAU/USD::TOM_HOUGAARD"]["override_tp_r"], 1.0)
-        self.assertEqual(star["symbol_strategy_overrides"]["XAU/USD::TOM_HOUGAARD"]["override_be_mode"], "NO_EARLY_BE")
 
     def test_allstar_b2_live_gate_separates_15m_and_1h_and_4h_strip(self):
         from src.engine.autonomous_manager import AutonomousTraderEngine

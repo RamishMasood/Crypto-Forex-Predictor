@@ -1324,3 +1324,22 @@ ightarrow$ 30-day rolling step).
   - `ALL_STAR_NO_TOM` (all B2 legs): `39/39 | Bar +4.98R | Std +8.15R | Raw +7.88R | W->L=0, L->W=1 | worst -1.028R`
   - `ALL_STAR`: `45/45 | Bar +15.66R | Std +18.90R | Raw +18.57R | W->L=1 (TOM_HOUGAARD 30m close-entry vs open-tick offset), L->W=1 | worst -1.028R`
 - **Verification**: `29/29` unit tests passing (`test_backtest_lookahead_fix.py`, `test_b2_sniper_strategy.py`, `test_ui_settings_overrides.py`), `ALL_AST_OK: 9`.
+
+---
+
+## 2026-12-27 — 6-Year Multi-Regime Stress Audit (`2021-01-01..2026-12-22`) & Anti-Overfit Preset Calibration
+- **MT5 Data Span (full 6Y overlap confirmed):** `BTCUSDm` earliest `2018-02-09T10:00Z` (`15m=215,099`, `1h=53,781` bars); `XAUUSDm` earliest `2014-01-14T00:00Z` (`15m=145,084`, `30m=72,560`, `1h=36,300` bars). `$1,000` start, Raw `$5/lot BTC` / `$7/lot XAU`, `worst_case_sl_first=True`, `skip_state_save=True`, `same_bar_tp=0` across all baseline & candidate runs.
+- **Root Cause of 2021–2023 Bear/Chop Drawdown:**
+  - `XAU 15m 24H` at `SL>=6.5x spread` suffered `med_sp/ATR = 9.9–12.6%` (`raw_cost/ATR = 13.3–16.5%`) in low-vol 2021–2023 Gold, losing `IS -32R to -37R` and pushing `P2B`/`P2`/`ALL-STAR` to `30.98–36.05%` MTM DD.
+  - Raising `min_sl_spread_mult: 6.5 -> 12.0` (spread `<= 8.3%` of SL) produced a strictly monotonic plateau (`6.5x -> 20x`) while retaining `100%` of 2025–2026 trades (`232/232`).
+  - Raising `BTC 15m clv_min: 0.65 -> 0.75` sat cleanly inside a monotonic plateau (`0.55 -> 0.85`), cutting 2022 BTC bear loss `-12.4R -> -5.0R`.
+  - `R3_XAU1H` was regime-skewed (`IS 2021-24: -7.74R PF 0.832`, `OOS 2025-26: +35.20R PF 3.555`) and `100%` floored to `0.01` lot on `$1,000` (max risk `$168.17 = 10.48%`). Kept `AS-IS` with explicit caveat.
+  - `TOM_HOUGAARD XAU 30m` was flat/marginal over 6Y (`136T, WR 51.5%, RR 0.98, PF 1.038, +2.56R`, `3/6` red yrs) and dropped from `ALL-STAR`.
+- **6-Year Before → After (`MT5BacktestEngine`, Raw `$5/$7`, `same_bar_tp=0`, all 13 `91d` tick replays `W->L=0`):**
+  - `P1` (`clv_min 0.65->0.75`): `235T->184T | WR 45.5%->48.4% | GD 48.1%->50.3% | PF 1.414->1.529 | +49.25R/$465->+48.60R/$505 | MTM DD 14.12%->7.51% | 5/6 yrs | ticks 9/9 +3.70R`
+  - `P1B` (`clv_min 0.65->0.75`): `125T->91T | WR 46.4%->49.5% | GD 47.0%->50.6% | PF 1.437->1.636 | +27.87R/$216->+28.34R/$237 | MTM DD 11.35%->8.60% | 5/6 yrs | ticks 6/6 +5.13R`
+  - `P2` (`sl>=12x, risk 1.0%->0.75%`): `867T->707T | WR 40.4%->42.9% | GD 46.7%->48.5% | PF 1.108->1.244 | +51.26R/$422->+88.90R/$658 | MTM DD 32.93%->10.82% | IS -18.82R->+17.79R | 5/6 yrs | ticks 41/41 +9.64R`
+  - `P2B` (`sl>=12x, risk 1.0%->0.75%`): `757T->622T | WR 39.8%->41.8% | GD 45.0%->47.1% | PF 1.071->1.191 | +29.87R/$231->+62.30R/$449 | MTM DD 36.05%->11.06% | IS -23.32R->+11.99R | 4/6 yrs | ticks 35/35 +8.53R`
+  - `R3 Gold 1H` (`KEEP AS-IS`): `135T | WR 48.9% | GD 48.1% | PF 1.459 | +27.45R | MTM DD 9.59% | IS -7.74R / OOS +35.20R | 4/6 yrs | ticks 2/2 +0.15R`
+  - `ALL-STAR` (`-TOM, BTC clv=0.75, sl>=12x, risk 0.75%->0.50%`): `1050T->761T | WR 43.0%->43.8% | GD 47.4%->49.5% | PF 1.129->1.247 | +71.56R->+95.83R | MTM DD 30.98%->10.40% [noFloor 10.52%] | IS -27.43R->+8.35R | 5/6 yrs | ticks 32/32 +7.71R`
+- **North Star Gap (honest ceiling):** `R:R >= 1:1+` PASS (`1.59–1.67` realized, `2.0R` nominal) and `MTM DD <= 15%` PASS across all 6Y (`7.51–11.06%`). `WR >= 70%` (`41.8–49.5%`, gap `-20.5% to -28.2%`) and `100%` Green Days (`47.1–50.6%`) remain mathematically unreachable on retail Exness OHLCV/Bid-Ask without cutting TP `< 1:1` or overfitting.
