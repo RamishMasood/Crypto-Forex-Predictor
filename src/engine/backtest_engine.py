@@ -1116,7 +1116,7 @@ class MT5BacktestEngine:
                 if '1h' not in data_feeds[sym] and any(t in data_feeds[sym] for t in ('5m', '15m')):
                     if any(sk in MICRO_SCALP_KEYS or str(sk).startswith('SWARM_') or sk == 'B2_HTF_TREND_MICRO_PULLBACK' for sk in strategies):
                         _needs_long_1h = ('B2_HTF_TREND_MICRO_PULLBACK' in strategies)
-                        aux_d_from_1h = d_from - timedelta(days=30 if _needs_long_1h else 7)
+                        aux_d_from_1h = d_from - timedelta(days=45 if _needs_long_1h else 7)
                         aux_1h, _, _ = self.fetch_mt5_data(sym, '1h', aux_d_from_1h, d_to)
                         if aux_1h is None or len(aux_1h) < 55:
                             try:
@@ -1134,6 +1134,25 @@ class MT5BacktestEngine:
                         if aux_1h is not None and len(aux_1h) >= 52:
                             aux_1h.attrs['symbol'] = sym
                             data_feeds[sym]['1h'] = aux_1h
+
+                # Auto-resample 4h HTF feed from 1h (zero extra disk downloads!) when B2 runs on 1h
+                if '4h' not in data_feeds[sym] and '1h' in data_feeds[sym] and 'B2_HTF_TREND_MICRO_PULLBACK' in strategies:
+                    try:
+                        _tmp4 = data_feeds[sym]['1h'].copy()
+                        _tmp4['timestamp'] = pd.to_datetime(_tmp4['timestamp'], utc=True)
+                        _agg4 = {'open': 'first', 'high': 'max', 'low': 'min', 'close': 'last'}
+                        if 'volume' in _tmp4.columns:
+                            _agg4['volume'] = 'sum'
+                        if 'spread_price' in _tmp4.columns:
+                            _agg4['spread_price'] = 'median'
+                        aux_4h = _tmp4.set_index('timestamp').sort_index().resample(
+                            '4h', label='left', closed='left'
+                        ).agg(_agg4).dropna(subset=['close']).reset_index()
+                        if len(aux_4h) >= 205:
+                            aux_4h.attrs['symbol'] = sym
+                            data_feeds[sym]['4h'] = aux_4h
+                    except Exception:
+                        pass
                 
                 prog = 0.05 + (0.25 * ((p_idx + 1) / max(total_pairs, 1)))
                 if progress_callback:
@@ -1246,7 +1265,7 @@ class MT5BacktestEngine:
                     'high': df['high'].to_numpy(dtype=float),
                     'low': df['low'].to_numpy(dtype=float),
                     'close': df['close'].to_numpy(dtype=float),
-                    'atr': df['atr'].to_numpy(dtype=float),
+                    'atr': df['atr'].to_numpy(dtype=float) if 'atr' in df.columns else np.zeros(len(df), dtype=float),
                     'spread': df['spread_price'].to_numpy(dtype=float) if 'spread_price' in df.columns else np.zeros(len(df), dtype=float),
                     'ts_int': pd.to_datetime(df['timestamp'], utc=True).dt.as_unit('ns').astype('int64').to_numpy(),
                 }
@@ -2026,7 +2045,18 @@ class MT5BacktestEngine:
                     can_open = False
 
             if can_open:
-                if max_open_per_symbol > 0 and sum(1 for b in open_batches if b['symbol'] == sym) >= max_open_per_symbol:
+                _relax_sym_cap = bool(allow_same_tf or allow_diff_strat)
+                _pid_cap = cfg.get('preset_id')
+                if _pid_cap and not _relax_sym_cap:
+                    try:
+                        from ..config.preset_loader import VERIFIED_CENT_PRESETS as _VCP_CAP
+                        if _pid_cap in _VCP_CAP:
+                            _def_max_b = int(_VCP_CAP[_pid_cap].get('max_active_batches', max_active_batches) or max_active_batches)
+                            if max_active_batches > _def_max_b:
+                                _relax_sym_cap = True
+                    except Exception:
+                        pass
+                if (not _relax_sym_cap) and max_open_per_symbol > 0 and sum(1 for b in open_batches if b['symbol'] == sym) >= max_open_per_symbol:
                     can_open = False
 
             if can_open:
@@ -2095,6 +2125,12 @@ class MT5BacktestEngine:
                         if pos1h > 0:
                             _h1_lookback = 600 if 'B2_HTF_TREND_MICRO_PULLBACK' in strategies else 100
                             df_1h_slice = data_feeds[sym]['1h'].iloc[max(0, pos1h - _h1_lookback):pos1h]
+                    df_4h_slice = None
+                    if '4h' in data_feeds.get(sym, {}) and tf != '4h':
+                        ts4h_arr = feed_arrays[sym]['4h']['ts_int']
+                        pos4h = int(np.searchsorted(ts4h_arr, _cur_close_ns - (240 * 60_000_000_000), side='right'))
+                        if pos4h > 0:
+                            df_4h_slice = data_feeds[sym]['4h'].iloc[max(0, pos4h - 600):pos4h]
 
                     # Evaluate only the active strategies selected in settings
                     triggered_candidates = []
@@ -2167,11 +2203,23 @@ class MT5BacktestEngine:
                                 continue
 
                         # 3. Check Strategy Killzones & Session Rules
+                        _user_sess_ov_bt = bool(cfg.get('user_session_override', False))
+                        _pid_sess_bt = cfg.get('preset_id')
+                        if _pid_sess_bt and not _user_sess_ov_bt:
+                            try:
+                                from ..config.preset_loader import VERIFIED_CENT_PRESETS as _VCP_SESS
+                                if _pid_sess_bt in _VCP_SESS:
+                                    _def_sess_bt0 = set(_VCP_SESS[_pid_sess_bt].get('active_sessions') or [])
+                                    if set(allowed_sessions or []) != _def_sess_bt0:
+                                        _user_sess_ov_bt = True
+                            except Exception:
+                                pass
                         is_sess_ok, _ = SessionManager.is_strategy_session_allowed(
                             strategy_key=s_k,
                             dt=cur_time,
                             generic_allowed_sessions=allowed_sessions,
-                            asset_type=asset_type
+                            asset_type=asset_type,
+                            user_session_override=_user_sess_ov_bt,
                         )
                         if not is_sess_ok:
                             continue
@@ -2199,6 +2247,7 @@ class MT5BacktestEngine:
                                     "df_5m": df_5m_slice,
                                     "df_15m": df_15m_slice,
                                     "df_1h": df_1h_slice,
+                                    "df_4h": df_4h_slice,
                                     "spread_price": cur_spread,
                                     "orb_vol_regime_enabled": bool(cfg.get('orb_vol_regime_enabled', True)),
                                     "orb_vol_regime_mult": float(cfg.get('orb_vol_regime_mult', 1.00)),
@@ -2553,6 +2602,46 @@ class MT5BacktestEngine:
                                 c_tp3 = setup_tp1
                             booking_pcts = (bt_tp1_bk, bt_tp2_bk, bt_tp3_bk) if _b2_custom_bk else (100.0, 0.0, 0.0)
                             if not _user_loose_be and not smart_solution_enabled:
+                                c_be_mode = 'no_early_be'
+                        elif c_strat_key == 'TOM_HOUGAARD' and setup_sl > 0 and (
+                            (symbol_strategy_overrides.get(f"{sym}::TOM_HOUGAARD") or {}).get('override_tp_r')
+                        ):
+                            _th_ov = symbol_strategy_overrides.get(f"{sym}::TOM_HOUGAARD") or {}
+                            _th_custom_geom = (
+                                abs(bt_sl_mult - 1.00) > 0.01 or
+                                abs(bt_tp1_mult - 2.00) > 0.01 or
+                                abs(bt_tp2_mult - 2.00) > 0.01 or
+                                abs(bt_tp3_mult - 2.00) > 0.01
+                            )
+                            _th_custom_bk = (
+                                abs(bt_tp1_bk - 100.0) > 0.1 or
+                                abs(bt_tp2_bk - 0.0) > 0.1 or
+                                abs(bt_tp3_bk - 0.0) > 0.1
+                            )
+                            _th_sl_m = bt_sl_mult if _th_custom_geom else float(_th_ov.get('override_sl_atr_mult', 1.50))
+                            eff_atr_th = cur_atr if cur_atr > 0 else (abs(c_entry - setup_sl) / 1.80)
+                            sl_dist = _th_sl_m * eff_atr_th
+                            if _th_custom_geom:
+                                if c_act == 'BUY':
+                                    c_sl = c_entry - sl_dist
+                                    c_tp1 = c_entry + (bt_tp1_mult * eff_atr_th)
+                                    c_tp2 = c_entry + (bt_tp2_mult * sl_dist)
+                                    c_tp3 = c_entry + (bt_tp3_mult * sl_dist)
+                                else:
+                                    c_sl = c_entry + sl_dist
+                                    c_tp1 = max(c_entry * 0.001, c_entry - (bt_tp1_mult * eff_atr_th))
+                                    c_tp2 = max(c_entry * 0.001, c_entry - (bt_tp2_mult * sl_dist))
+                                    c_tp3 = max(c_entry * 0.001, c_entry - (bt_tp3_mult * sl_dist))
+                            else:
+                                _th_rr = float(_th_ov.get('override_tp_r', 1.0))
+                                if c_act == 'BUY':
+                                    c_sl = c_entry - sl_dist
+                                    c_tp1 = c_tp2 = c_tp3 = c_entry + (_th_rr * sl_dist)
+                                else:
+                                    c_sl = c_entry + sl_dist
+                                    c_tp1 = c_tp2 = c_tp3 = max(c_entry * 0.001, c_entry - (_th_rr * sl_dist))
+                            booking_pcts = (bt_tp1_bk, bt_tp2_bk, bt_tp3_bk) if _th_custom_bk else (100.0, 0.0, 0.0)
+                            if str(_th_ov.get('override_be_mode', '')).upper() == 'NO_EARLY_BE' and not _user_loose_be and not smart_solution_enabled:
                                 c_be_mode = 'no_early_be'
                         elif c_strat_key == 'DEFAULT' or setup_sl <= 0 or has_custom_geom:
                             # Institutional Golden SL Geometry with customizable multiplier support (applies to ALL strategies incl. MICRO_SCALP_KEYS)

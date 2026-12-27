@@ -173,7 +173,30 @@ class AutonomousTraderEngine:
         self._b2_last_eval_bar: Dict[str, str] = {}
 
     @staticmethod
-    def _is_strat_session_allowed(strategy_key: str, generic_allowed_sessions: Optional[List[str]] = None, asset_type: str = 'forex'):
+    def _should_relax_symbol_cap(settings: Dict[str, Any]) -> bool:
+        """Match backtest_engine per-symbol cap relaxation when user overrides concurrency toggles."""
+        if bool(settings.get('allow_same_tf_trades', False)) or bool(settings.get('allow_diff_strat_same_tf', False)):
+            return True
+        pid = settings.get('preset_id')
+        if pid:
+            try:
+                from src.config.preset_loader import VERIFIED_CENT_PRESETS as _VCP_CAP
+                if pid in _VCP_CAP:
+                    max_b = int(settings.get('max_active_batches', 1) or 1)
+                    def_max_b = int(_VCP_CAP[pid].get('max_active_batches', max_b) or max_b)
+                    if max_b > def_max_b:
+                        return True
+            except Exception:
+                pass
+        return False
+
+    @staticmethod
+    def _is_strat_session_allowed(
+        strategy_key: str,
+        generic_allowed_sessions: Optional[List[str]] = None,
+        asset_type: str = 'forex',
+        user_session_override: bool = False,
+    ):
         global SessionManager
         if not hasattr(SessionManager, 'is_strategy_session_allowed'):
             try:
@@ -188,7 +211,8 @@ class AutonomousTraderEngine:
             return SessionManager.is_strategy_session_allowed(
                 strategy_key=strategy_key,
                 generic_allowed_sessions=generic_allowed_sessions,
-                asset_type=asset_type
+                asset_type=asset_type,
+                user_session_override=user_session_override,
             )
         return SessionManager.is_session_allowed(generic_allowed_sessions or ["24/7 (Any Session)"])
 
@@ -404,26 +428,27 @@ class AutonomousTraderEngine:
     def _evaluate_b2_live_gate(
         self,
         symbol: str,
-        df_15m_closed: Optional[pd.DataFrame],
+        df_closed: Optional[pd.DataFrame],
         now_utc: Optional[datetime] = None,
         max_fresh_seconds: float = 120.0,
+        bar_minutes: int = 15,
     ) -> Tuple[bool, Optional[str], str]:
         """
-        Enforce once-per-closed-15m-bar deduplication and fresh-close window (0..120s)
-        so live B2 market orders match backtest open[i+1] entry parity.
+        Enforce once-per-closed-bar deduplication and fresh-close window (0..120s)
+        so live B2 market orders match backtest open[i+1] entry parity (15m or 1h).
         """
-        if df_15m_closed is None or len(df_15m_closed) < 62:
-            return False, None, "Insufficient closed 15m bars for B2 (need >= 62)."
+        if df_closed is None or len(df_closed) < 62:
+            return False, None, f"Insufficient closed {bar_minutes}m bars for B2 (need >= 62)."
         raw_ts = (
-            df_15m_closed["timestamp"].iloc[-1]
-            if "timestamp" in df_15m_closed.columns
-            else (df_15m_closed.index[-1] if isinstance(df_15m_closed.index, pd.DatetimeIndex) else None)
+            df_closed["timestamp"].iloc[-1]
+            if "timestamp" in df_closed.columns
+            else (df_closed.index[-1] if isinstance(df_closed.index, pd.DatetimeIndex) else None)
         )
         if raw_ts is None:
-            return False, None, "Missing UTC timestamp on closed 15m bar for B2."
+            return False, None, f"Missing UTC timestamp on closed {bar_minutes}m bar for B2."
         closed_open_utc = pd.Timestamp(raw_ts)
         if pd.isna(closed_open_utc):
-            return False, None, "Invalid UTC timestamp on closed 15m bar for B2."
+            return False, None, f"Invalid UTC timestamp on closed {bar_minutes}m bar for B2."
         closed_open_utc = (
             closed_open_utc.tz_convert("UTC")
             if closed_open_utc.tzinfo is not None
@@ -432,10 +457,10 @@ class AutonomousTraderEngine:
         now_ts = pd.Timestamp(now_utc or datetime.now(timezone.utc))
         now_ts = now_ts.tz_convert("UTC") if now_ts.tzinfo is not None else now_ts.tz_localize("UTC")
 
-        closed_end_utc = closed_open_utc + pd.Timedelta(minutes=15)
+        closed_end_utc = closed_open_utc + pd.Timedelta(minutes=int(bar_minutes))
         age_s = (now_ts - closed_end_utc).total_seconds()
         bar_key = closed_open_utc.isoformat()
-        sym_key = self._canonical_pair_symbol(symbol)
+        sym_key = f"{self._canonical_pair_symbol(symbol)}|{int(bar_minutes)}m" if int(bar_minutes) != 15 else self._canonical_pair_symbol(symbol)
 
         if not hasattr(self, "_b2_last_eval_bar") or self._b2_last_eval_bar is None:
             self._b2_last_eval_bar = {}
@@ -3086,6 +3111,15 @@ class AutonomousTraderEngine:
                                 tom_allow_all_assets=bool(ov.get('tom_allow_all_assets', curr_settings.get('tom_allow_all_assets', False))),
                                 tom_allowed_tfs=ov.get('tom_allowed_tfs', curr_settings.get('tom_allowed_tfs')),
                             )
+                            if st_res and str(st_res.get('action', '')).upper() in ('BUY', 'SELL') and ov.get('override_tp_r'):
+                                _user_be_ov_th = (
+                                    bool(curr_settings.get('loose_breakeven', False))
+                                    or bool(curr_settings.get('smart_solution_enabled', False))
+                                    or str(curr_settings.get('breakeven_mode', '')).lower().strip() == 'loose'
+                                )
+                                if str(ov.get('override_be_mode', '')).upper() == 'NO_EARLY_BE' and not _user_be_ov_th:
+                                    st_res['breakeven_mode'] = 'NO_EARLY_BE'
+                                    st_res.setdefault('trade_setup', {})['breakeven_mode'] = 'NO_EARLY_BE'
                     elif strat_key == "B2_HTF_TREND_MICRO_PULLBACK":
                         ov = self._resolve_strategy_override(symbol, strat_key, curr_settings)
                         _exec_mode_auto_u = str(curr_settings.get('execution_mode', 'NATIVE') or 'NATIVE').upper().strip()
@@ -3108,26 +3142,35 @@ class AutonomousTraderEngine:
                             ov = {**ov, 'user_session_override': True}
                         from src.strategies.b2_sniper_strategy import B2HtfTrendMicroPullbackStrategy
                         b2_now_utc = datetime.now(timezone.utc)
+                        _b2_tf_mins = 60 if str(tf).lower().strip() == '1h' else 15
                         df_b2 = pred.get('df_indicators')
                         if df_b2 is None or len(df_b2) < 65:
                             df_b2 = self._fetch_live_ohlcv(symbol, tf, limit=250)
-                        df_b2 = self._strip_forming_bars(df_b2, 15, now_utc=b2_now_utc)
+                        df_b2 = self._strip_forming_bars(df_b2, _b2_tf_mins, now_utc=b2_now_utc)
                         b2_gate_ok, _, b2_gate_msg = self._evaluate_b2_live_gate(
-                            symbol, df_b2, now_utc=b2_now_utc, max_fresh_seconds=120.0
+                            symbol, df_b2, now_utc=b2_now_utc, max_fresh_seconds=120.0, bar_minutes=_b2_tf_mins
                         )
                         if not b2_gate_ok:
                             micro_skip_reasons.append(("Skipped: B2 Bar Timing Gate", b2_gate_msg))
                         else:
-                            if 'df_1h_b2' not in _live_cache:
-                                _live_cache['df_1h_b2'] = self._fetch_live_ohlcv(symbol, '1h', limit=600)
-                            df_1h_b2 = self._strip_forming_bars(_live_cache.get('df_1h_b2'), 60, now_utc=b2_now_utc)
-                            # Pass atr=0.0 so ATR(14) is computed strictly on closed 15m bars (zero forming-bar leakage)
+                            df_1h_b2 = None
+                            df_4h_b2 = None
+                            if _b2_tf_mins == 60:
+                                if 'df_4h_b2' not in _live_cache:
+                                    _live_cache['df_4h_b2'] = self._fetch_live_ohlcv(symbol, '4h', limit=600)
+                                df_4h_b2 = self._strip_forming_bars(_live_cache.get('df_4h_b2'), 240, now_utc=b2_now_utc)
+                            else:
+                                if 'df_1h_b2' not in _live_cache:
+                                    _live_cache['df_1h_b2'] = self._fetch_live_ohlcv(symbol, '1h', limit=600)
+                                df_1h_b2 = self._strip_forming_bars(_live_cache.get('df_1h_b2'), 60, now_utc=b2_now_utc)
+                            # Pass atr=0.0 so ATR(14) is computed strictly on closed bars (zero forming-bar leakage)
                             st_res = B2HtfTrendMicroPullbackStrategy.evaluate(
                                 df_b2,
                                 atr=0.0,
                                 timeframe=tf,
                                 symbol=sym_canon,
                                 df_1h=df_1h_b2,
+                                df_4h=df_4h_b2,
                                 spread_price=float(sp_price_live or 0.0),
                                 **ov,
                             )
@@ -3246,10 +3289,22 @@ class AutonomousTraderEngine:
                             except Exception:
                                 pass
                         # Enforce Strategy-Specific Execution Window from Sessions & Killzones Playbook
+                        _user_sess_ov_auto_st = bool(curr_settings.get('user_session_override', False))
+                        _pid_sess_auto_st = curr_settings.get('preset_id')
+                        if _pid_sess_auto_st and not _user_sess_ov_auto_st:
+                            try:
+                                from src.config.preset_loader import VERIFIED_CENT_PRESETS as _VCP_SA
+                                if _pid_sess_auto_st in _VCP_SA:
+                                    _def_sess_auto_st = set(_VCP_SA[_pid_sess_auto_st].get('active_sessions') or [])
+                                    if set(active_sessions or []) != _def_sess_auto_st:
+                                        _user_sess_ov_auto_st = True
+                            except Exception:
+                                pass
                         is_st_session_ok, st_session_desc = self._is_strat_session_allowed(
                             strategy_key=strat_key,
                             generic_allowed_sessions=active_sessions,
-                            asset_type=asset_type
+                            asset_type=asset_type,
+                            user_session_override=_user_sess_ov_auto_st,
                         )
 
                         if not is_st_session_ok:
@@ -3704,7 +3759,21 @@ class AutonomousTraderEngine:
                 and abs(tp2_rr_mult - 2.00) <= 0.01
                 and abs(tp3_rr_mult - 2.00) <= 0.01
             )
-            if (not _b2_geom_untouched) and effective_atr > 0 and entry_price > 0:
+            _th_ov_exec = self._resolve_strategy_override(symbol, strategy_used, settings) if strategy_used == 'TOM_HOUGAARD' else {}
+            _th_geom_untouched = (
+                strategy_used == 'TOM_HOUGAARD'
+                and bool(_th_ov_exec.get('override_tp_r'))
+                and abs(sl_atr_mult - 1.00) <= 0.01
+                and abs(tp1_atr_mult - 2.00) <= 0.01
+                and abs(tp2_rr_mult - 2.00) <= 0.01
+                and abs(tp3_rr_mult - 2.00) <= 0.01
+            )
+            if _th_geom_untouched and effective_atr > 0 and entry_price > 0:
+                _th_sl_d = float(_th_ov_exec.get('override_sl_atr_mult', 1.50)) * effective_atr
+                _th_tp_d = float(_th_ov_exec.get('override_tp_r', 1.0)) * _th_sl_d
+                sl_price = (entry_price - _th_sl_d) if action == 'BUY' else (entry_price + _th_sl_d)
+                tp1_price = tp2_price = tp3_price = (entry_price + _th_tp_d) if action == 'BUY' else (entry_price - _th_tp_d)
+            elif (not _b2_geom_untouched) and effective_atr > 0 and entry_price > 0:
                 _ui_lvls = compute_ui_levels(
                     action=action,
                     entry_price=entry_price,
@@ -3773,7 +3842,8 @@ class AutonomousTraderEngine:
                 logger.warning(f"BLOCKED EXECUTION: Broker symbol '{broker_sym}' is a 24/7 instrument but user selected '{symbol}'. Aborting cross-instrument contamination.")
                 return False
 
-            # HARD GUARD 4: Strict 1 Active Batch Per Symbol Limit & Candle Deduplication Ledger
+            # HARD GUARD 4: Strict 1 Active Batch Per Symbol Limit (unless user overrides concurrency) & Candle Deduplication Ledger
+            _relax_sym_cap_exec = self._should_relax_symbol_cap(settings)
             curr_st = self.load_state()
             curr_open_batches = curr_st.get('open_batches', {})
             active_on_sym = [
@@ -3781,7 +3851,7 @@ class AutonomousTraderEngine:
                 if self.normalize_symbol(b.get('symbol', '')).replace('/', '').upper() == norm_symbol
                 or self.normalize_symbol(b.get('broker_sym', '')).replace('/', '').upper() == norm_symbol
             ]
-            if active_on_sym:
+            if (not _relax_sym_cap_exec) and active_on_sym:
                 logger.warning(f"BLOCKED_DUPLICATE_OR_MAX_OPEN: Symbol '{symbol}' already has active batch running (Tickets: {[b.get('tickets') for b in active_on_sym]}). Multi-batch stacking blocked.")
                 return False
 
@@ -3932,7 +4002,11 @@ class AutonomousTraderEngine:
                 limit_price=_live_limit_price,
                 limit_expiry_minutes=_live_exp_mins,
                 stop_price=_live_stop_price,
-                max_open_per_symbol=int(settings.get('max_open_per_symbol', 1) or 1),
+                max_open_per_symbol=(
+                    max(int(settings.get('max_active_batches', 1) or 1), int(settings.get('max_open_per_symbol', 1) or 1))
+                    if _relax_sym_cap_exec
+                    else int(settings.get('max_open_per_symbol', 1) or 1)
+                ),
                 min_sl_spread_mult=float(setup.get('min_sl_spread_mult') or settings.get('min_sl_spread_mult') or 4.0),
                 preserve_single_tp1=True,
             )
@@ -4213,13 +4287,14 @@ class AutonomousTraderEngine:
                         if len(curr_open) >= max_active_batches:
                             return None
 
-                        # PER-SYMBOL BATCH CAP: strictly 1 active batch per symbol
+                        # PER-SYMBOL BATCH CAP: strictly 1 active batch per symbol unless user overrides concurrency
+                        _relax_sym_cap_w = self._should_relax_symbol_cap(settings)
                         active_on_sym = [
                             b for b in curr_open.values()
                             if self.normalize_symbol(b.get('symbol', '')).replace('/', '').upper() == norm_s
                             or self.normalize_symbol(b.get('broker_sym', '')).replace('/', '').upper() == norm_s
                         ]
-                        if active_on_sym:
+                        if (not _relax_sym_cap_w) and active_on_sym:
                             logger.info(f"[SymbolGuard] Skipping scan for {sym}: already has {len(active_on_sym)} active batch running.")
                             return None
 
@@ -4241,12 +4316,13 @@ class AutonomousTraderEngine:
                             with _TRADE_EXEC_LOCK:
                                 curr_st = self.load_state()
                                 curr_open = curr_st.get('open_batches', {})
+                                _relax_sym_cap_w2 = self._should_relax_symbol_cap(self.load_settings())
                                 active_on_sym = [
                                     b for b in curr_open.values()
                                     if self.normalize_symbol(b.get('symbol', '')).replace('/', '').upper() == norm_s
                                     or self.normalize_symbol(b.get('broker_sym', '')).replace('/', '').upper() == norm_s
                                 ]
-                                if len(curr_open) < max_active_batches and not active_on_sym:
+                                if len(curr_open) < max_active_batches and (_relax_sym_cap_w2 or not active_on_sym):
                                     traded = self.execute_trade_batch(
                                         setup,
                                         risk_pct=risk_pct,

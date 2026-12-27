@@ -1292,3 +1292,35 @@ ightarrow$ 30-day rolling step).
   - **`P1B` (`b2_btc_15m_limit500`)**: `N=83`, `WR 51.8%`, `PF 1.92` (`EngPF 1.93`), `+33.72R` (`+$3,860.27`), `DD 6.06R (6.6%)`, `2024/25/26 = +14.28 / +0.51 / +18.93R`. 91d real ticks (`10/10`): `+2.53R` Std / `+2.42R` Raw, `0` phantom flips, worst `-1.056R`.
   - **`P2B` (`b2_p2b_btc_lim500_xau_24h`)**: `N=405`, `WR 43.5%`, `PF 1.31`, `+63.24R` (`+$7,893.28`), `DD 8.52R (8.65%)`, `2024/25/26 = +11.81 / +18.51 / +32.92R` (`XAU leg: N=322, PF 1.17, +29.52R, Y=-2.47/+18.00/+13.99R`). 91d real ticks: `BTC 10/10 (+2.42R Raw, 0 flips)` + `XAU 27/27 (+3.92R Std / +3.78R Raw, 0 flips, worst -1.027R)`.
   - Unit tests: `17/17 OK` (`test_backtest_lookahead_fix.py` + `test_b2_sniper_strategy.py`).
+
+---
+
+## 2026-12-27 — Clear Preset Labels + `P2`, `R3 Gold 1H` & `ALL-STAR` Verified Presets (Full 17-Control Editability)
+- **Changes Implemented**:
+  - Updated display labels in `src/config/preset_loader.py` (IDs unchanged for backward compatibility):
+    - `b2_btc_15m_sniper` -> `P1 | BTC 15m Market Sniper`
+    - `b2_btc_15m_limit500` -> `P1B | BTC 15m Limit 50% Sniper`
+    - `b2_p2b_btc_lim500_xau_24h` -> `P2B | Hybrid: BTC Limit50% + Gold 15m`
+  - Added 3 new verified presets (`NO` `W150_50`, `NO` `EFFORT_WALL`, `NO` `RATIO_TRAP`, `NO` FX pairs):
+    - `b2_p2_btc_mkt_xau_24h` (`P2 | Market Combo: BTC 15m + Gold 15m`)
+    - `b2_xau_1h_ldny_sniper` (`R3 | Gold 1H Sniper (XAU 1H + 4H Gate)`)
+    - `master_all_verified_profitable` (`ALL-STAR | Master Combo (All Verified: BTC + Gold)`)
+  - Extended `src/strategies/b2_sniper_strategy.py` with opt-in `allow_1h` + strictly causal closed `4H` gate (`_causal_htf_regime`, `EMA50/200 + ADX >= 22`, `max_hold_minutes = 960`) and `allow_24h_1h` (so `ALL-STAR` keeps `XAU 1H` strictly `LDN+NY 07:00-20:00 UTC` while `XAU 15m` runs `24H`).
+  - Updated `src/engine/backtest_engine.py`: in-memory `4h` resample from `1h` (`45d` warmup, zero extra `.hcc` downloads), fixed `'atr'` column guard on auxiliary `4h` feed, `TOM_HOUGAARD` `ALL-STAR` override (`1.50 ATR SL`, `1.0R TP`, `NO_EARLY_BE` when untouched; user edits override), `user_session_override` forwarded to `SessionManager`, and per-symbol cap relaxation when user toggles `allow_same_tf`/`allow_diff_strat` or raises `max_active_batches`.
+  - Updated `src/engine/session_manager.py`: added `user_session_override` so editing `Active Trading Sessions` overrides strategy-specific killzones (incl. `TOM_HOUGAARD`).
+  - Updated `src/engine/autonomous_manager.py`: `bar_minutes` keying in `_evaluate_b2_live_gate` (prevents `XAU 15m` vs `1H` dedup collision), `_strip_forming_bars` for `1H` (`60m`) and `4H` (`240m`), `_should_relax_symbol_cap` parity, and guarded `TOM_HOUGAARD` `NO_EARLY_BE` against user `Loose BE` / `Smart Solution` overrides.
+  - Updated `app.py`: 2 rows of 3 verified preset buttons in both Autonomous & Backtesting tabs; tucked the 3 legacy presets inside collapsed `Legacy Presets (Archived)` expanders. Zero disabled controls.
+- **Verified Production `MT5BacktestEngine` 3Y Results (`2024-01-01..2026-12-22`, `$1,000` start, Raw `$5/lot BTC` / `$7/lot XAU`, `worst_case_sl_first=True`, `same_bar_tp=0` on all 9 runs)**:
+  - `P1` (`1%`): `159T | WR 48.4% | PF_r 1.60 | +45.16R (+$433.60) | DD 9.54R / 6.84% (MTM 7.90%) | Y=+9.08/+12.10/+23.99R`
+  - `P1B` (`1%`): `83T | WR 51.8% | PF_r 1.91 | +33.40R (+$282.46) | DD 6.12R / 4.28% (MTM 4.83%) | Y=+14.19/+0.45/+18.76R`
+  - `P2B` (`1%`): `403T | WR 43.4% | PF_r 1.32 | +64.92R (+$680.07) | DD 8.58R / 6.61% (MTM 7.16%) | Y=+11.72/+18.45/+34.75R`
+  - `P2` (`1%`): `479T | WR 43.6% | PF_r 1.32 | +76.69R (+$774.65) | DD 18.45R / 12.35% (MTM 12.43%) | IS PF 1.17 / OOS PF 1.46 | Y=+6.61/+30.09/+39.99R`
+  - `R3 Gold 1H` (`1%`): `73T | WR 56.2% | PF_r 2.19 | +32.07R (+$736.25) | DD 7.32R / 7.50% (MTM 7.97%) | IS PF 1.18 / OOS PF 3.97 | Y=-3.12/+22.88/+12.31R` *(2/3 yrs green; 2024 negative)*
+  - `ALL-STAR` (`0.75%`): `571T | WR 46.4% | PF_r 1.37 | +103.41R (+$1,428.67) | DD 21.07R / 13.63% (MTM 14.03%) | IS PF 1.16 / OOS PF 1.60 | Y=+4.42/+38.92/+60.07R` *(Legs: BTC 15m 156T PF 1.63 +46.16R; XAU 15m 277T PF 1.20 +28.59R; XAU 1H 68T PF 2.18 +29.17R; XAU 30m TOM_HOUGAARD 70T PF 0.99 -0.50R)*
+  - `ALL-STAR` ablations: `NO_TOM` (`523T | PF_r 1.36 | +93.80R | DD 13.69% [MTM 14.26%] | OOS PF 1.60`), `NO_XAU1H` (`528T | PF_r 1.33 | +86.29R | DD 10.64% [MTM 11.71%] | OOS PF 1.46`), `RISK_050` (`571T | PF_r 1.37 | +103.43R | DD 10.71% [MTM 11.12%]`). Note: on `$1,000` balance, `0.01` lot min floors small `XAUUSDm` risk sizes up.
+- **91-Day Real MT5 Bid/Ask Tick Verification (`2026-09-22..2026-12-22`, exact `filled_at` parity)**:
+  - `P2`: `41/41 | Bar +6.75R | Std +9.93R | Raw +9.64R | W->L=0, L->W=1 | worst -1.028R`
+  - `R3 Gold 1H`: `2/2 | Bar +0.14R | Std +0.15R | Raw +0.15R | W->L=0, L->W=0 | worst -0.322R`
+  - `ALL_STAR_NO_TOM` (all B2 legs): `39/39 | Bar +4.98R | Std +8.15R | Raw +7.88R | W->L=0, L->W=1 | worst -1.028R`
+  - `ALL_STAR`: `45/45 | Bar +15.66R | Std +18.90R | Raw +18.57R | W->L=1 (TOM_HOUGAARD 30m close-entry vs open-tick offset), L->W=1 | worst -1.028R`
+- **Verification**: `29/29` unit tests passing (`test_backtest_lookahead_fix.py`, `test_b2_sniper_strategy.py`, `test_ui_settings_overrides.py`), `ALL_AST_OK: 9`.

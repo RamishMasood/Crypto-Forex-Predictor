@@ -105,21 +105,27 @@ def _hold(cls, status: str, reason: str, metadata: Optional[Dict[str, Any]] = No
     }
 
 
-def _causal_1h_regime(df_1h: Optional[pd.DataFrame], exec_close_utc: pd.Timestamp, adx_min: float = 22.0) -> int:
+def _causal_htf_regime(
+    df_htf: Optional[pd.DataFrame],
+    exec_close_utc: pd.Timestamp,
+    htf_hours: int = 1,
+    adx_min: float = 22.0,
+) -> int:
     """
-    Evaluate strictly completed 1H bars closed <= exec_close_utc.
+    Evaluate strictly completed HTF bars (1H or 4H) closed <= exec_close_utc.
     Returns +1 (bull trend), -1 (bear trend), or 0 (no trend / insufficient data).
     """
-    if df_1h is None or len(df_1h) < 202:
+    if df_htf is None or len(df_htf) < 202:
         return 0
 
-    if "timestamp" in df_1h.columns:
-        ts_1h = pd.to_datetime(df_1h["timestamp"], utc=True, errors="coerce")
-        closed_mask = (ts_1h + pd.Timedelta(hours=1)) <= exec_close_utc
-        df_c = df_1h.loc[closed_mask]
-    elif isinstance(df_1h.index, pd.DatetimeIndex):
-        idx_u = df_1h.index.tz_convert("UTC") if df_1h.index.tzinfo is not None else df_1h.index.tz_localize("UTC")
-        df_c = df_1h.loc[(idx_u + pd.Timedelta(hours=1)) <= exec_close_utc]
+    delta = pd.Timedelta(hours=int(htf_hours))
+    if "timestamp" in df_htf.columns:
+        ts_h = pd.to_datetime(df_htf["timestamp"], utc=True, errors="coerce")
+        closed_mask = (ts_h + delta) <= exec_close_utc
+        df_c = df_htf.loc[closed_mask]
+    elif isinstance(df_htf.index, pd.DatetimeIndex):
+        idx_u = df_htf.index.tz_convert("UTC") if df_htf.index.tzinfo is not None else df_htf.index.tz_localize("UTC")
+        df_c = df_htf.loc[(idx_u + delta) <= exec_close_utc]
     else:
         return 0
 
@@ -149,6 +155,11 @@ def _causal_1h_regime(df_1h: Optional[pd.DataFrame], exec_close_utc: pd.Timestam
     return 0
 
 
+def _causal_1h_regime(df_1h: Optional[pd.DataFrame], exec_close_utc: pd.Timestamp, adx_min: float = 22.0) -> int:
+    """Backward-compatible 1H closed-bar regime wrapper."""
+    return _causal_htf_regime(df_1h, exec_close_utc, htf_hours=1, adx_min=adx_min)
+
+
 class B2HtfTrendMicroPullbackStrategy:
     KEY = "B2_HTF_TREND_MICRO_PULLBACK"
     NAME = "🎯 B2 Verified Sniper (BTC/USD 15m, 2R Fixed, 240m)"
@@ -171,26 +182,33 @@ class B2HtfTrendMicroPullbackStrategy:
         sym_norm = _norm_symbol(symbol)
         tf_norm = str(timeframe or "").lower().strip()
         allow_xau = bool(kwargs.get("allow_xau", False))
+        allow_1h = bool(kwargs.get("allow_1h", False))
         allowed_syms = set(cls.ALLOWED_SYMBOLS)
         if allow_xau:
             allowed_syms.add("XAUUSD")
+        allowed_tfs = set(cls.ALLOWED_TIMEFRAMES)
+        if allow_1h:
+            allowed_tfs.add("1h")
         if sym_norm and sym_norm not in allowed_syms:
-            return _hold(cls, "ASSET_INCOMPATIBLE", f"{sym_norm} excluded (B2 verified for BTC/USD 15m, opt-in XAU/USD 15m under P2B).")
-        if tf_norm and tf_norm not in cls.ALLOWED_TIMEFRAMES:
-            return _hold(cls, "TIMEFRAME_INCOMPATIBLE", f"{tf_norm} excluded (B2 verified for 15m ONLY).")
+            return _hold(cls, "ASSET_INCOMPATIBLE", f"{sym_norm} excluded (B2 verified for BTC/USD 15m, opt-in XAU/USD 15m/1h).")
+        if tf_norm and tf_norm not in allowed_tfs:
+            return _hold(cls, "TIMEFRAME_INCOMPATIBLE", f"{tf_norm} excluded (B2 verified for 15m, opt-in 1h with 4H gate).")
         if df is None or len(df) < 62:
-            return _hold(cls, "INSUFFICIENT_DATA", "Need >= 62 closed 15m bars.")
+            return _hold(cls, "INSUFFICIENT_DATA", f"Need >= 62 closed {tf_norm or '15m'} bars.")
 
         bar_open_utc = _extract_utc_ts(df)
         if bar_open_utc is None:
             return _hold(cls, "INSUFFICIENT_DATA", "Missing UTC timestamp on 15m bars.")
 
         # Session Gate: London + NY ONLY (07:00 <= hour < 20:00 UTC) unless opt-in allow_24h=True
+        # (for 15m; 1h requires explicit allow_24h_1h=True so ALL-STAR keeps XAU 1H LDN+NY while XAU 15m is 24H)
         # OR user explicitly edited Active Trading Sessions in the UI (SessionManager enforces their choice).
         allow_24h = bool(kwargs.get("allow_24h", False))
+        allow_24h_1h = bool(kwargs.get("allow_24h_1h", False))
+        _eff_allow_24h = allow_24h_1h if tf_norm == "1h" else allow_24h
         user_session_override = bool(kwargs.get("user_session_override", False))
         hr_utc = int(bar_open_utc.hour)
-        if (not allow_24h) and (not user_session_override) and (hr_utc < 7 or hr_utc >= 20):
+        if (not _eff_allow_24h) and (not user_session_override) and (hr_utc < 7 or hr_utc >= 20):
             return _hold(cls, "SESSION_INCOMPATIBLE", f"Outside London+NY 07:00-20:00 UTC ({hr_utc:02d}:00 UTC).")
 
         o = df["open"].to_numpy(dtype=np.float64)
@@ -252,12 +270,21 @@ class B2HtfTrendMicroPullbackStrategy:
         if action is None:
             return _hold(cls, "HOLD", "No B2 pullback + resumption trigger.")
 
-        # Strictly causal 1H Trend Gate (completed 1H bars closed <= 15m bar close)
-        exec_close_utc = bar_open_utc + pd.Timedelta(minutes=15)
-        adx_min = float(kwargs.get("adx_min_1h", 22.0))
-        regime = _causal_1h_regime(kwargs.get("df_1h"), exec_close_utc, adx_min=adx_min)
-        if (action == "BUY" and regime != 1) or (action == "SELL" and regime != -1):
-            return _hold(cls, "HOLD", "1H regime gate not aligned (need ADX>=22 & EMA50/200 stack).")
+        # Strictly causal HTF Trend Gate:
+        # - 15m signal -> completed 1H bars closed <= 15m bar close (default, untouched P1/P1B/P2B parity)
+        # - 1h signal (opt-in allow_1h=True) -> completed 4H bars closed <= 1h bar close (R3 Gold 1H)
+        is_1h_sig = (tf_norm == "1h")
+        exec_mins = 60 if is_1h_sig else 15
+        exec_close_utc = bar_open_utc + pd.Timedelta(minutes=exec_mins)
+        adx_min = float(kwargs.get("adx_min_htf", kwargs.get("adx_min_1h", 22.0)))
+        if is_1h_sig:
+            regime = _causal_htf_regime(kwargs.get("df_4h"), exec_close_utc, htf_hours=4, adx_min=adx_min)
+            if (action == "BUY" and regime != 1) or (action == "SELL" and regime != -1):
+                return _hold(cls, "HOLD", "4H regime gate not aligned (need ADX>=22 & EMA50/200 stack).")
+        else:
+            regime = _causal_1h_regime(kwargs.get("df_1h"), exec_close_utc, adx_min=adx_min)
+            if (action == "BUY" and regime != 1) or (action == "SELL" and regime != -1):
+                return _hold(cls, "HOLD", "1H regime gate not aligned (need ADX>=22 & EMA50/200 stack).")
 
         atr_arr = _sma_atr(h, l, c, 14)
         cur_atr = float(atr) if (atr and atr > 0 and np.isfinite(atr)) else float(atr_arr[-1])
@@ -312,6 +339,8 @@ class B2HtfTrendMicroPullbackStrategy:
                 metadata={"reject_stage": "SPREAD_GUARD"},
             )
 
+        max_hb = int(kwargs.get("max_hold_bars", 16) or 16)
+        max_hm = int(kwargs.get("max_hold_minutes_1h", max_hb * 60)) if is_1h_sig else int(kwargs.get("max_hold_minutes", max_hb * exec_mins) or (max_hb * exec_mins))
         trade_setup: Dict[str, Any] = {
             "entry_type": "LIMIT" if is_limit_mode else "MARKET",
             "next_bar_open_entry": (not is_limit_mode),
@@ -325,8 +354,8 @@ class B2HtfTrendMicroPullbackStrategy:
             "atr_14_signal": round(cur_atr, 5),
             "atr_used": round(cur_atr, 5),
             "booking_pcts": (100.0, 0.0, 0.0),
-            "max_hold_bars": 16,
-            "max_hold_minutes": 240,
+            "max_hold_bars": max_hb,
+            "max_hold_minutes": max_hm,
             "be_trigger_r": 999.0,
             "min_sl_spread_mult": min_sl_sp_mult,
             "breakeven_mode": "NO_EARLY_BE",
@@ -335,9 +364,10 @@ class B2HtfTrendMicroPullbackStrategy:
         if is_limit_mode:
             trade_setup["limit_price"] = round(entry_est, 5)
             trade_setup["limit_expiry_bars"] = limit_expiry_bars
-            trade_setup["limit_expiry_minutes"] = limit_expiry_bars * 15
+            trade_setup["limit_expiry_minutes"] = limit_expiry_bars * exec_mins
             trade_setup["limit_retrace"] = limit_retrace
 
+        htf_lbl = "4H" if is_1h_sig else "1H"
         mode_tag = f"LIMIT {int(round(limit_retrace * 100))}% TTL={limit_expiry_bars}b" if is_limit_mode else "MARKET"
         return {
             "strategy_key": cls.KEY,
@@ -350,12 +380,14 @@ class B2HtfTrendMicroPullbackStrategy:
             "candle_ts": bar_open_utc.isoformat(),
             "trade_setup": trade_setup,
             "reasons": [
-                f"{action} B2 1H-Trend Micro-Pullback [{mode_tag}] (CLV={clv:+.2f}, Vol={v[-1]/v_med20:.2f}x, SL={sl_dist:.2f}, TP={tp_r:.1f}R)"
+                f"{action} B2 {htf_lbl}-Trend Micro-Pullback [{mode_tag}] (CLV={clv:+.2f}, Vol={v[-1]/v_med20:.2f}x, SL={sl_dist:.2f}, TP={tp_r:.1f}R)"
             ],
             "metadata": {
                 "entry_type": "LIMIT" if is_limit_mode else "MARKET",
                 "entry_mode": "LIMIT_500" if is_limit_mode else "MARKET",
-                "allow_24h": allow_24h,
+                "allow_24h": _eff_allow_24h,
+                "htf_used": htf_lbl,
+                "regime_htf": regime,
                 "regime_1h": regime,
                 "clv": round(clv, 3),
                 "vol_ratio": round(float(v[-1] / v_med20), 2),

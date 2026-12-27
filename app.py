@@ -1541,7 +1541,7 @@ def render_mt5_autonomous_engine_view(live_exec):
         VERIFIED_CENT_PRESETS = _pl_auto.VERIFIED_CENT_PRESETS
         save_current_as_default_presets = _pl_auto.save_current_as_default_presets
         st.markdown("##### 🏆 Verified Low-Drawdown Presets (Audited, Fully Editable)")
-        auto_vp_c1, auto_vp_c2, auto_vp_c3, auto_vp_c4 = st.columns(4)
+        auto_vp_c1, auto_vp_c2, auto_vp_c3 = st.columns(3)
         with auto_vp_c1:
             st.button(
                 VERIFIED_CENT_PRESETS["b2_btc_15m_sniper"]["label"],
@@ -1553,34 +1553,6 @@ def render_mt5_autonomous_engine_view(live_exec):
             )
         with auto_vp_c2:
             st.button(
-                VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["label"],
-                key="btn_auto_preset_cent_gold_5m",
-                on_click=_on_apply_cent_preset_auto,
-                args=("cent_gold_5m_safest",),
-                use_container_width=True,
-                help=VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["description"],
-            )
-        with auto_vp_c3:
-            st.button(
-                VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["label"],
-                key="btn_auto_preset_raw_dual",
-                on_click=_on_apply_cent_preset_auto,
-                args=("raw_dual_xau5m_btc15m",),
-                use_container_width=True,
-                help=VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["description"],
-            )
-        with auto_vp_c4:
-            st.button(
-                VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["label"],
-                key="btn_auto_preset_raw_trio",
-                on_click=_on_apply_cent_preset_auto,
-                args=("raw_trio_xau5m_gbp15m_btc15m",),
-                use_container_width=True,
-                help=VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["description"],
-            )
-        auto_vp2_c1, auto_vp2_c2 = st.columns(2)
-        with auto_vp2_c1:
-            st.button(
                 VERIFIED_CENT_PRESETS["b2_btc_15m_limit500"]["label"],
                 key="btn_auto_preset_b2_btc_lim500",
                 on_click=_on_apply_cent_preset_auto,
@@ -1588,7 +1560,7 @@ def render_mt5_autonomous_engine_view(live_exec):
                 use_container_width=True,
                 help=VERIFIED_CENT_PRESETS["b2_btc_15m_limit500"]["description"],
             )
-        with auto_vp2_c2:
+        with auto_vp_c3:
             st.button(
                 VERIFIED_CENT_PRESETS["b2_p2b_btc_lim500_xau_24h"]["label"],
                 key="btn_auto_preset_b2_p2b",
@@ -1597,6 +1569,63 @@ def render_mt5_autonomous_engine_view(live_exec):
                 use_container_width=True,
                 help=VERIFIED_CENT_PRESETS["b2_p2b_btc_lim500_xau_24h"]["description"],
             )
+        auto_vp2_c1, auto_vp2_c2, auto_vp2_c3 = st.columns(3)
+        with auto_vp2_c1:
+            st.button(
+                VERIFIED_CENT_PRESETS["b2_p2_btc_mkt_xau_24h"]["label"],
+                key="btn_auto_preset_b2_p2",
+                on_click=_on_apply_cent_preset_auto,
+                args=("b2_p2_btc_mkt_xau_24h",),
+                use_container_width=True,
+                help=VERIFIED_CENT_PRESETS["b2_p2_btc_mkt_xau_24h"]["description"],
+            )
+        with auto_vp2_c2:
+            st.button(
+                VERIFIED_CENT_PRESETS["b2_xau_1h_ldny_sniper"]["label"],
+                key="btn_auto_preset_b2_xau_1h",
+                on_click=_on_apply_cent_preset_auto,
+                args=("b2_xau_1h_ldny_sniper",),
+                use_container_width=True,
+                help=VERIFIED_CENT_PRESETS["b2_xau_1h_ldny_sniper"]["description"],
+            )
+        with auto_vp2_c3:
+            st.button(
+                VERIFIED_CENT_PRESETS["master_all_verified_profitable"]["label"],
+                key="btn_auto_preset_master_all_star",
+                on_click=_on_apply_cent_preset_auto,
+                args=("master_all_verified_profitable",),
+                use_container_width=True,
+                help=VERIFIED_CENT_PRESETS["master_all_verified_profitable"]["description"],
+            )
+        with st.expander("Legacy Presets (Archived)", expanded=False):
+            auto_leg_c1, auto_leg_c2, auto_leg_c3 = st.columns(3)
+            with auto_leg_c1:
+                st.button(
+                    VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["label"],
+                    key="btn_auto_preset_cent_gold_5m",
+                    on_click=_on_apply_cent_preset_auto,
+                    args=("cent_gold_5m_safest",),
+                    use_container_width=True,
+                    help=VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["description"],
+                )
+            with auto_leg_c2:
+                st.button(
+                    VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["label"],
+                    key="btn_auto_preset_raw_dual",
+                    on_click=_on_apply_cent_preset_auto,
+                    args=("raw_dual_xau5m_btc15m",),
+                    use_container_width=True,
+                    help=VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["description"],
+                )
+            with auto_leg_c3:
+                st.button(
+                    VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["label"],
+                    key="btn_auto_preset_raw_trio",
+                    on_click=_on_apply_cent_preset_auto,
+                    args=("raw_trio_xau5m_gbp15m_btc15m",),
+                    use_container_width=True,
+                    help=VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["description"],
+                )
         st.caption("Loading a preset updates all controls below without turning Live Autonomous ON. Edit any field freely afterward.")
 
         auto_rst_c1, auto_rst_c2 = st.columns(2)
@@ -3500,7 +3529,7 @@ def render_mt5_backtest_engine_view():
     VERIFIED_CENT_PRESETS = _pl_bt.VERIFIED_CENT_PRESETS
     save_current_as_default_presets = _pl_bt.save_current_as_default_presets
     st.markdown("##### 🏆 Verified Low-Drawdown Presets (Audited, Fully Editable)")
-    bt_vp_c1, bt_vp_c2, bt_vp_c3, bt_vp_c4 = st.columns(4)
+    bt_vp_c1, bt_vp_c2, bt_vp_c3 = st.columns(3)
     with bt_vp_c1:
         st.button(
             VERIFIED_CENT_PRESETS["b2_btc_15m_sniper"]["label"],
@@ -3512,34 +3541,6 @@ def render_mt5_backtest_engine_view():
         )
     with bt_vp_c2:
         st.button(
-            VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["label"],
-            key="btn_bt_preset_cent_gold_5m",
-            on_click=_on_apply_cent_preset_bt,
-            args=("cent_gold_5m_safest",),
-            use_container_width=True,
-            help=VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["description"],
-        )
-    with bt_vp_c3:
-        st.button(
-            VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["label"],
-            key="btn_bt_preset_raw_dual",
-            on_click=_on_apply_cent_preset_bt,
-            args=("raw_dual_xau5m_btc15m",),
-            use_container_width=True,
-            help=VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["description"],
-        )
-    with bt_vp_c4:
-        st.button(
-            VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["label"],
-            key="btn_bt_preset_raw_trio",
-            on_click=_on_apply_cent_preset_bt,
-            args=("raw_trio_xau5m_gbp15m_btc15m",),
-            use_container_width=True,
-            help=VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["description"],
-        )
-    bt_vp2_c1, bt_vp2_c2 = st.columns(2)
-    with bt_vp2_c1:
-        st.button(
             VERIFIED_CENT_PRESETS["b2_btc_15m_limit500"]["label"],
             key="btn_bt_preset_b2_btc_lim500",
             on_click=_on_apply_cent_preset_bt,
@@ -3547,7 +3548,7 @@ def render_mt5_backtest_engine_view():
             use_container_width=True,
             help=VERIFIED_CENT_PRESETS["b2_btc_15m_limit500"]["description"],
         )
-    with bt_vp2_c2:
+    with bt_vp_c3:
         st.button(
             VERIFIED_CENT_PRESETS["b2_p2b_btc_lim500_xau_24h"]["label"],
             key="btn_bt_preset_b2_p2b",
@@ -3556,6 +3557,63 @@ def render_mt5_backtest_engine_view():
             use_container_width=True,
             help=VERIFIED_CENT_PRESETS["b2_p2b_btc_lim500_xau_24h"]["description"],
         )
+    bt_vp2_c1, bt_vp2_c2, bt_vp2_c3 = st.columns(3)
+    with bt_vp2_c1:
+        st.button(
+            VERIFIED_CENT_PRESETS["b2_p2_btc_mkt_xau_24h"]["label"],
+            key="btn_bt_preset_b2_p2",
+            on_click=_on_apply_cent_preset_bt,
+            args=("b2_p2_btc_mkt_xau_24h",),
+            use_container_width=True,
+            help=VERIFIED_CENT_PRESETS["b2_p2_btc_mkt_xau_24h"]["description"],
+        )
+    with bt_vp2_c2:
+        st.button(
+            VERIFIED_CENT_PRESETS["b2_xau_1h_ldny_sniper"]["label"],
+            key="btn_bt_preset_b2_xau_1h",
+            on_click=_on_apply_cent_preset_bt,
+            args=("b2_xau_1h_ldny_sniper",),
+            use_container_width=True,
+            help=VERIFIED_CENT_PRESETS["b2_xau_1h_ldny_sniper"]["description"],
+        )
+    with bt_vp2_c3:
+        st.button(
+            VERIFIED_CENT_PRESETS["master_all_verified_profitable"]["label"],
+            key="btn_bt_preset_master_all_star",
+            on_click=_on_apply_cent_preset_bt,
+            args=("master_all_verified_profitable",),
+            use_container_width=True,
+            help=VERIFIED_CENT_PRESETS["master_all_verified_profitable"]["description"],
+        )
+    with st.expander("Legacy Presets (Archived)", expanded=False):
+        bt_leg_c1, bt_leg_c2, bt_leg_c3 = st.columns(3)
+        with bt_leg_c1:
+            st.button(
+                VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["label"],
+                key="btn_bt_preset_cent_gold_5m",
+                on_click=_on_apply_cent_preset_bt,
+                args=("cent_gold_5m_safest",),
+                use_container_width=True,
+                help=VERIFIED_CENT_PRESETS["cent_gold_5m_safest"]["description"],
+            )
+        with bt_leg_c2:
+            st.button(
+                VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["label"],
+                key="btn_bt_preset_raw_dual",
+                on_click=_on_apply_cent_preset_bt,
+                args=("raw_dual_xau5m_btc15m",),
+                use_container_width=True,
+                help=VERIFIED_CENT_PRESETS["raw_dual_xau5m_btc15m"]["description"],
+            )
+        with bt_leg_c3:
+            st.button(
+                VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["label"],
+                key="btn_bt_preset_raw_trio",
+                on_click=_on_apply_cent_preset_bt,
+                args=("raw_trio_xau5m_gbp15m_btc15m",),
+                use_container_width=True,
+                help=VERIFIED_CENT_PRESETS["raw_trio_xau5m_gbp15m_btc15m"]["description"],
+            )
     st.caption("Loading a preset updates all Backtesting controls below. You can freely tweak pairs, timeframes, risk, or targets afterward.")
 
     bt_rst_c1, bt_rst_c2 = st.columns(2)

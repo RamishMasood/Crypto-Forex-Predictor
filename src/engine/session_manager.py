@@ -266,7 +266,8 @@ class SessionManager:
         strategy_key: str,
         dt: Optional[datetime] = None,
         generic_allowed_sessions: Optional[List[str]] = None,
-        asset_type: str = 'forex'
+        asset_type: str = 'forex',
+        user_session_override: bool = False,
     ) -> Tuple[bool, str]:
         """
         Validates whether trading is permitted for a specific strategy according to the
@@ -286,6 +287,10 @@ class SessionManager:
             dt = dt.astimezone(timezone.utc)
 
         current_min = dt.hour * 60 + dt.minute
+
+        # Explicit user UI session edit after selecting a preset overrides strategy killzones
+        if user_session_override and generic_allowed_sessions:
+            return cls.is_session_allowed(generic_allowed_sessions, dt)
 
         # Universal Rule 2: Avoid Session Roll-Over (5 PM EST / 21:45-22:15 UTC)
         # Prevents high spread execution and broker daily server resets (Forex & Metals)

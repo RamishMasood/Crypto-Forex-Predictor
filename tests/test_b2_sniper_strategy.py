@@ -428,6 +428,118 @@ class TestB2SniperStrategy(unittest.TestCase):
             self.assertEqual(res.get("blocked_reason"), "BLOCKED_DUPLICATE_OR_MAX_OPEN")
             mock_send.assert_not_called()
 
+    def test_r3_xau_1h_4h_closed_bar_causality_and_session_and_hold(self):
+        # Build 1h pullback bars + strictly causal 4h trend bars
+        sig_open = datetime(2026, 10, 1, 14, 0, tzinfo=timezone.utc)
+        start_1h = sig_open - timedelta(hours=69)
+        rows = []
+        base = 2500.0
+        for i in range(66):
+            ts = start_1h + timedelta(hours=i)
+            o, c = base, base + 1.0
+            rows.append({"timestamp": ts, "open": o, "high": max(o, c) + 2.0, "low": min(o, c) - 2.0, "close": c, "volume": 100.0})
+            base = c
+        p0 = base
+        rows.append({"timestamp": start_1h + timedelta(hours=66), "open": p0, "high": p0 + 1.0, "low": p0 - 15.0, "close": p0 - 2.0, "volume": 100.0})
+        rows.append({"timestamp": start_1h + timedelta(hours=67), "open": p0 - 2.0, "high": p0 + 0.5, "low": p0 - 14.0, "close": p0 - 1.5, "volume": 100.0})
+        rows.append({"timestamp": start_1h + timedelta(hours=68), "open": p0 - 1.5, "high": p0 + 2.0, "low": p0 - 7.0, "close": p0 + 0.5, "volume": 100.0})
+        rows.append({"timestamp": sig_open, "open": p0 + 0.5, "high": p0 + 12.0, "low": p0 - 0.5, "close": p0 + 11.5, "volume": 180.0})
+        df_1h = pd.DataFrame(rows)
+
+        # 4H bars closed <= 15:00 UTC (last closed bar opens 08:00, closes 12:00 UTC)
+        last_4h_open = datetime(2026, 10, 1, 8, 0, tzinfo=timezone.utc)
+        r4 = []
+        px = 2000.0
+        for i in range(250):
+            ts4 = last_4h_open - timedelta(hours=4 * (249 - i))
+            o, c = px, px + 5.0
+            r4.append({"timestamp": ts4, "open": o, "high": c + 2.0, "low": o - 1.0, "close": c, "volume": 1000.0})
+            px = c
+        df_4h_clean = pd.DataFrame(r4)
+        # Future poison 4H bar opens 12:00 UTC, closes 16:00 UTC (> 15:00 UTC exec close)
+        df_4h_poison = pd.concat([df_4h_clean, pd.DataFrame([{
+            "timestamp": datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc),
+            "open": px, "high": px + 5.0, "low": 100.0, "close": 100.0, "volume": 99999.0,
+        }])], ignore_index=True)
+
+        r_no_1h = B2HtfTrendMicroPullbackStrategy.evaluate(df_1h, timeframe="1h", symbol="XAU/USD", df_4h=df_4h_clean, spread_price=0.20, allow_xau=True)
+        self.assertEqual(r_no_1h["status"], "TIMEFRAME_INCOMPATIBLE")
+
+        r1 = B2HtfTrendMicroPullbackStrategy.evaluate(df_1h, timeframe="1h", symbol="XAU/USD", df_4h=df_4h_clean, spread_price=0.20, allow_xau=True, allow_1h=True)
+        r2 = B2HtfTrendMicroPullbackStrategy.evaluate(df_1h, timeframe="1h", symbol="XAU/USD", df_4h=df_4h_poison, spread_price=0.20, allow_xau=True, allow_1h=True)
+        self.assertEqual(r1["action"], "BUY")
+        self.assertEqual(r2["action"], "BUY")
+        self.assertEqual(r1["metadata"]["htf_used"], "4H")
+        self.assertEqual(r1["trade_setup"]["max_hold_minutes"], 960)
+        self.assertEqual(r1["trade_setup"]["stop_loss"], r2["trade_setup"]["stop_loss"])
+
+        # allow_24h=True with allow_24h_1h=False (ALL-STAR XAU override) MUST keep XAU 1H inside LDN+NY 07-20 UTC
+        df_1h_late = df_1h.copy()
+        df_1h_late["timestamp"] = pd.to_datetime(df_1h_late["timestamp"], utc=True) + pd.Timedelta(hours=8)  # 22:00 UTC
+        r_late = B2HtfTrendMicroPullbackStrategy.evaluate(
+            df_1h_late, timeframe="1h", symbol="XAU/USD", df_4h=df_4h_clean, spread_price=0.20,
+            allow_xau=True, allow_1h=True, allow_24h=True, allow_24h_1h=False,
+        )
+        self.assertEqual(r_late["status"], "SESSION_INCOMPATIBLE")
+
+    def test_p2_r3_and_allstar_presets_and_labels(self):
+        self.assertEqual(VERIFIED_CENT_PRESETS["b2_btc_15m_sniper"]["label"], "P1 | BTC 15m Market Sniper")
+        self.assertEqual(VERIFIED_CENT_PRESETS["b2_btc_15m_limit500"]["label"], "P1B | BTC 15m Limit 50% Sniper")
+        self.assertEqual(VERIFIED_CENT_PRESETS["b2_p2b_btc_lim500_xau_24h"]["label"], "P2B | Hybrid: BTC Limit50% + Gold 15m")
+        self.assertIn("b2_p2_btc_mkt_xau_24h", VERIFIED_CENT_PRESETS)
+        self.assertIn("b2_xau_1h_ldny_sniper", VERIFIED_CENT_PRESETS)
+        self.assertIn("master_all_verified_profitable", VERIFIED_CENT_PRESETS)
+
+        p2 = apply_verified_cent_preset("b2_p2_btc_mkt_xau_24h", {"enabled": False}, is_autonomous=True)
+        self.assertEqual(p2["execution_mode"], "MARKET")
+        self.assertEqual(p2["selected_symbols"], ["BTC/USD", "XAU/USD"])
+        self.assertEqual(p2["max_open_per_symbol"], 1)
+        self.assertEqual(p2["max_concurrent_batches"], 2)
+
+        r3 = apply_verified_cent_preset("b2_xau_1h_ldny_sniper", {"enabled": False}, is_autonomous=True)
+        self.assertEqual(r3["selected_symbols"], ["XAU/USD"])
+        self.assertEqual(r3["timeframes"], ["1h"])
+        self.assertEqual(r3["max_hold_minutes"], 960)
+        self.assertTrue(r3["symbol_strategy_overrides"]["XAU/USD::B2_HTF_TREND_MICRO_PULLBACK"]["allow_1h"])
+
+        star = apply_verified_cent_preset("master_all_verified_profitable", {"enabled": False}, is_autonomous=True)
+        self.assertEqual(star["max_open_per_symbol"], 1)
+        self.assertEqual(star["max_concurrent_batches"], 2)
+        self.assertFalse(star["symbol_strategy_overrides"]["XAU/USD::B2_HTF_TREND_MICRO_PULLBACK"]["allow_24h_1h"])
+        self.assertTrue(star["symbol_strategy_overrides"]["XAU/USD::B2_HTF_TREND_MICRO_PULLBACK"]["allow_24h"])
+        self.assertEqual(star["symbol_strategy_overrides"]["XAU/USD::TOM_HOUGAARD"]["override_sl_atr_mult"], 1.50)
+        self.assertEqual(star["symbol_strategy_overrides"]["XAU/USD::TOM_HOUGAARD"]["override_tp_r"], 1.0)
+        self.assertEqual(star["symbol_strategy_overrides"]["XAU/USD::TOM_HOUGAARD"]["override_be_mode"], "NO_EARLY_BE")
+
+    def test_allstar_b2_live_gate_separates_15m_and_1h_and_4h_strip(self):
+        from src.engine.autonomous_manager import AutonomousTraderEngine
+        eng = AutonomousTraderEngine.__new__(AutonomousTraderEngine)
+        eng._b2_last_eval_bar = {}
+        df_15 = _make_15m_pullback("BUY", hour_utc=14)  # closes 14:15 UTC
+        df_1h = _make_1h_trend("BUY", n=70, end_dt=datetime(2026, 10, 1, 13, 0, tzinfo=timezone.utc))  # closes 14:00 UTC
+
+        ok15, _, _ = eng._evaluate_b2_live_gate(
+            "XAU/USD", df_15, now_utc=datetime(2026, 10, 1, 14, 15, 30, tzinfo=timezone.utc), max_fresh_seconds=120.0, bar_minutes=15
+        )
+        ok1h, _, _ = eng._evaluate_b2_live_gate(
+            "XAU/USD", df_1h, now_utc=datetime(2026, 10, 1, 14, 0, 30, tzinfo=timezone.utc), max_fresh_seconds=120.0, bar_minutes=60
+        )
+        self.assertTrue(ok15)
+        self.assertTrue(ok1h)
+        # Re-evaluating same 1h bar blocked, while 15m key stayed distinct
+        ok1h_dup, _, _ = eng._evaluate_b2_live_gate(
+            "XAU/USD", df_1h, now_utc=datetime(2026, 10, 1, 14, 1, 0, tzinfo=timezone.utc), max_fresh_seconds=120.0, bar_minutes=60
+        )
+        self.assertFalse(ok1h_dup)
+
+        # 4H forming bar stripped at 15:00 UTC, kept at 16:00 UTC
+        df_4h = _make_1h_trend("BUY", n=10, end_dt=datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc))
+        df_4h["timestamp"] = [datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc) - timedelta(hours=4 * (9 - i)) for i in range(10)]
+        out_form = AutonomousTraderEngine._strip_forming_bars(df_4h, 240, now_utc=datetime(2026, 10, 1, 15, 0, tzinfo=timezone.utc))
+        self.assertEqual(len(out_form), 9)
+        out_cls = AutonomousTraderEngine._strip_forming_bars(df_4h, 240, now_utc=datetime(2026, 10, 1, 16, 0, tzinfo=timezone.utc))
+        self.assertEqual(len(out_cls), 10)
+
 
 if __name__ == "__main__":
     unittest.main()

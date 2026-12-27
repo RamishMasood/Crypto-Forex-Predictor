@@ -197,6 +197,153 @@ class TestUISettingsOverrides(unittest.TestCase):
         self.assertEqual(s_def["breakeven_mode"], "NO_EARLY_BE")
         self.assertFalse(s_def["smart_solution_enabled"])
 
+    def test_allstar_per_symbol_anti_stacking_and_relax_override(self):
+        base = apply_verified_cent_preset("master_all_verified_profitable", {}, is_autonomous=True)
+        self.assertFalse(AutonomousTraderEngine._should_relax_symbol_cap(base))
+        self.assertTrue(AutonomousTraderEngine._should_relax_symbol_cap(dict(base, allow_same_tf_trades=True)))
+        self.assertTrue(AutonomousTraderEngine._should_relax_symbol_cap(dict(base, allow_diff_strat_same_tf=True)))
+        self.assertTrue(AutonomousTraderEngine._should_relax_symbol_cap(dict(base, max_active_batches=3)))
+
+        # BacktestEngine: untouched ALL-STAR caps XAU/USD to 1 open position even across B2 15m + TOM 30m
+        eng = MT5BacktestEngine()
+        base_dt = datetime(2026, 10, 1, 1, 0, tzinfo=timezone.utc)
+        df_15 = _make_bt_df(n=60, start_dt=base_dt, px=2500.0)
+        df_15["spread_price"] = 0.20
+        df_15["atr"] = 5.0
+        df_30 = _make_bt_df(n=35, start_dt=base_dt, px=2500.0)
+        df_30["timestamp"] = [base_dt + timedelta(minutes=30 * k) for k in range(35)]
+        df_30["spread_price"] = 0.20
+        df_30["atr"] = 7.0
+        df_30["ci"] = 30.0
+
+        class _FakeB2Xau:
+            NAME = "FakeB2Xau"
+            BE_MODE = "NO_EARLY_BE"
+            @classmethod
+            def evaluate(cls, df_sl, **kw):
+                if kw.get("timeframe") == "15m" and len(df_sl) == 45:
+                    return {
+                        "strategy_key": "B2_HTF_TREND_MICRO_PULLBACK", "strategy_name": "FakeB2Xau",
+                        "breakeven_mode": "NO_EARLY_BE", "action": "BUY", "status": "SIGNAL_CONFIRMED",
+                        "trade_setup": {
+                            "entry_type": "MARKET", "next_bar_open_entry": True,
+                            "entry_price": 2510.0, "stop_loss": 2500.0, "tp1": 2530.0, "tp2": 2530.0, "tp3": 2530.0,
+                            "atr_14_signal": 5.0, "max_hold_bars": 16, "max_hold_minutes": 240,
+                            "booking_pcts": (100.0, 0.0, 0.0), "tp_r": 2.0, "min_sl_spread_mult": 6.5,
+                        },
+                    }
+                return {"action": "HOLD", "status": "HOLD"}
+
+        class _FakeTom:
+            NAME = "FakeTom"
+            BE_MODE = "HOUGAARD_VWAP_TRAIL"
+            @classmethod
+            def evaluate(cls, df_sl, **kw):
+                if kw.get("timeframe") == "30m" and len(df_sl) == 23:
+                    return {
+                        "strategy_key": "TOM_HOUGAARD", "strategy_name": "FakeTom",
+                        "breakeven_mode": "HOUGAARD_VWAP_TRAIL", "action": "BUY", "status": "SIGNAL_CONFIRMED",
+                        "trade_setup": {"entry_type": "MARKET", "stop_loss": 2495.0, "tp1": 2525.0},
+                    }
+                return {"action": "HOLD", "status": "HOLD"}
+
+        with patch.dict(MasterStreamerPlaybook.STRATEGY_MAP, {"B2_HTF_TREND_MICRO_PULLBACK": _FakeB2Xau, "TOM_HOUGAARD": _FakeTom}):
+            cfg_untouched = apply_verified_cent_preset("master_all_verified_profitable", {}, is_autonomous=False)
+            cfg_untouched.update({
+                "selected_symbols": ["XAU/USD"], "timeframes": ["15m", "30m"],
+                "initial_balance": 10000.0, "scan_delay_mins": 0.0,
+                "commission_per_lot": 0.0, "slippage_pips": 0.0, "enable_swaps": False,
+                "skip_state_save": True, "news_filter_enabled": False, "regime_filter_enabled": False,
+                "preloaded_feeds": {"data_feeds": {"XAU/USD": {"15m": df_15, "30m": df_30}}, "broker_symbols": {"XAU/USD": "XAUUSDm"}, "spread_maps": {"XAU/USD": 0.20}},
+            })
+            r_cap = eng.run_backtest(cfg_untouched)
+            self.assertEqual(len(r_cap["closed_batches"]), 1)
+
+            cfg_relax = dict(cfg_untouched, max_active_batches=3, allow_diff_strat_same_tf=True)
+            r_rel = eng.run_backtest(cfg_relax)
+            self.assertEqual(len(r_rel["closed_batches"]), 2)
+
+    def test_session_override_for_tom_hougaard_and_xau_1h(self):
+        from src.engine.session_manager import SessionManager
+        dt_asia = datetime(2026, 10, 1, 2, 0, tzinfo=timezone.utc)
+        ok_nat, _ = SessionManager.is_strategy_session_allowed(
+            "TOM_HOUGAARD", dt=dt_asia, generic_allowed_sessions=["Asian Session"], asset_type="commodity", user_session_override=False
+        )
+        self.assertFalse(ok_nat)
+        ok_ovr, _ = SessionManager.is_strategy_session_allowed(
+            "TOM_HOUGAARD", dt=dt_asia, generic_allowed_sessions=["Asian Session"], asset_type="commodity", user_session_override=True
+        )
+        self.assertTrue(ok_ovr)
+
+        # XAU 1H under ALL-STAR settings (allow_24h=True, allow_24h_1h=False) stays LDN+NY unless user edits sessions
+        df_1h = _make_b2_1h("BUY", n=70, end_dt=datetime(2026, 10, 1, 22, 0, tzinfo=timezone.utc))
+        df_4h = _make_b2_1h("BUY", n=250, end_dt=datetime(2026, 10, 1, 20, 0, tzinfo=timezone.utc))
+        df_4h["timestamp"] = [datetime(2026, 10, 1, 20, 0, tzinfo=timezone.utc) - timedelta(hours=4 * (249 - i)) for i in range(250)]
+        r_blk = B2HtfTrendMicroPullbackStrategy.evaluate(
+            df_1h, timeframe="1h", symbol="XAU/USD", df_4h=df_4h, spread_price=0.20,
+            allow_xau=True, allow_1h=True, allow_24h=True, allow_24h_1h=False, user_session_override=False,
+        )
+        self.assertEqual(r_blk["status"], "SESSION_INCOMPATIBLE")
+        r_ok = B2HtfTrendMicroPullbackStrategy.evaluate(
+            df_1h, timeframe="1h", symbol="XAU/USD", df_4h=df_4h, spread_price=0.20,
+            allow_xau=True, allow_1h=True, allow_24h=True, allow_24h_1h=False, user_session_override=True,
+        )
+        self.assertNotEqual(r_ok["status"], "SESSION_INCOMPATIBLE")
+
+    def test_tom_hougaard_allstar_untouched_vs_custom_overrides(self):
+        eng = MT5BacktestEngine()
+        base_dt = datetime(2026, 10, 1, 2, 0, tzinfo=timezone.utc)
+        df_30 = _make_bt_df(n=30, start_dt=base_dt, px=2500.0)
+        df_30["timestamp"] = [base_dt + timedelta(minutes=30 * k) for k in range(30)]
+        df_30["spread_price"] = 0.20
+        df_30["atr"] = 10.0
+        df_30["ci"] = 30.0
+
+        class _FakeTomOnly:
+            NAME = "FakeTomOnly"
+            BE_MODE = "HOUGAARD_VWAP_TRAIL"
+            @classmethod
+            def evaluate(cls, df_sl, **kw):
+                if len(df_sl) == 22:
+                    return {
+                        "strategy_key": "TOM_HOUGAARD", "strategy_name": "FakeTomOnly",
+                        "breakeven_mode": "HOUGAARD_VWAP_TRAIL", "action": "BUY", "status": "SIGNAL_CONFIRMED",
+                        "trade_setup": {"entry_type": "MARKET", "stop_loss": 2492.0, "tp1": 2520.0},
+                    }
+                return {"action": "HOLD", "status": "HOLD"}
+
+        with patch.dict(MasterStreamerPlaybook.STRATEGY_MAP, {"TOM_HOUGAARD": _FakeTomOnly}):
+            # Untouched ALL-STAR TOM_HOUGAARD -> 1.50 ATR SL (15.0), 1.0R TP, 100/0/0, no_early_be
+            cfg_u = apply_verified_cent_preset("master_all_verified_profitable", {}, is_autonomous=False)
+            cfg_u.update({
+                "selected_symbols": ["XAU/USD"], "timeframes": ["30m"], "active_strategies": ["TOM_HOUGAARD"],
+                "initial_balance": 10000.0, "scan_delay_mins": 0.0,
+                "commission_per_lot": 0.0, "slippage_pips": 0.0, "enable_swaps": False,
+                "skip_state_save": True, "news_filter_enabled": False, "regime_filter_enabled": False,
+                "preloaded_feeds": {"data_feeds": {"XAU/USD": {"30m": df_30}}, "broker_symbols": {"XAU/USD": "XAUUSDm"}, "spread_maps": {"XAU/USD": 0.20}},
+            })
+            tu = eng.run_backtest(cfg_u)["closed_batches"][0]
+            self.assertAlmostEqual(tu["orig_sl_dist"], 15.0, places=2)
+            self.assertAlmostEqual(abs(tu["tp1_price"] - tu["entry_price"]), 15.0, places=2)
+            self.assertEqual(tu["breakeven_mode"], "no_early_be")
+            self.assertAlmostEqual(tu["lot_tp2"], 0.0, places=4)
+
+            # Edited UI settings (fixed lot clearing dynamic keys, custom SL/TP/booking, Loose BE ON)
+            cfg_e = dict(cfg_u)
+            cfg_e.update({
+                "use_dynamic_risk_sizing": False, "dynamic_risk_pct": 0.0, "risk_pct_by_strategy": {},
+                "batch_lot_size": 0.10, "max_dollar_risk": 0.0,
+                "sl_atr_mult": 2.20, "tp1_atr_mult": 0.70, "tp2_rr_mult": 1.40, "tp3_rr_mult": 2.50,
+                "tp1_booking_pct": 50.0, "tp2_booking_pct": 30.0, "tp3_booking_pct": 20.0,
+                "loose_breakeven": True, "breakeven_mode": "loose",
+            })
+            te = eng.run_backtest(cfg_e)["closed_batches"][0]
+            self.assertAlmostEqual(te["orig_sl_dist"], 22.0, places=2)
+            self.assertAlmostEqual(te["lot_tp1"], 0.05, places=4)
+            self.assertAlmostEqual(te["lot_tp2"], 0.03, places=4)
+            self.assertAlmostEqual(te["lot_tp3"], 0.02, places=4)
+            self.assertEqual(te["breakeven_mode"], "loose")
+
 
 if __name__ == "__main__":
     unittest.main()
