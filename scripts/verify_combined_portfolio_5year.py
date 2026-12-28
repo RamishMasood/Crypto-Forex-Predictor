@@ -546,11 +546,49 @@ def _print_table(title: str, scenario: str, results: Dict[str, Any]) -> None:
         )
 
 
+def _worker_run_job(args: Tuple[Dict[str, Any], str]) -> Tuple[str, str, Dict[str, Any]]:
+    job, scenario = args
+    job_file = ROOT_DIR / "reports" / "5y_jobs" / f"{job['id']}__{scenario}.json"
+    if job_file.exists():
+        try:
+            data = json.load(open(job_file, encoding="utf-8"))
+            print(f"  [Skip] Cached: {job['id']} [{scenario}]", flush=True)
+            return job["id"], scenario, data
+        except Exception:
+            pass
+    # Prevent worker subprocess from overwriting UI state
+    MT5BacktestEngine.save_results = classmethod(lambda cls, results: None)
+    feed_cache = _load_feeds(job["symbols"], job["timeframes"], scenario)
+    summary = _run_single(job, scenario, feed_cache)
+    job_file.parent.mkdir(parents=True, exist_ok=True)
+    with open(job_file, "w", encoding="utf-8") as f:
+        json.dump(summary, f, indent=2)
+    return job["id"], scenario, summary
+
+
 def main() -> None:
+    import argparse
+    from concurrent.futures import ProcessPoolExecutor, as_completed
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--workers", type=int, default=2)
+    args = parser.parse_args()
+
     coverage = backfill_mt5_cache_to_2021()
     jobs = _build_jobs()
+    # Order fastest (15m) jobs first so results land quickly
+    priority = {
+        "Solo_B_SWARM_XAU_15m": 0,
+        "Ref_SWARM_Dual_15m": 1,
+        "Solo_A_VWAP_XAU_5m": 2,
+        "Comb_Gold_65_20_15_mo1": 3,
+        "Comb_Gold_65_20_15_mo2": 4,
+        "Comb_Gold_100_0_0_mo1": 5,
+        "Comb_Gold_100_0_0_mo2": 6,
+        "Ref_VWAP_5m_XAU_BTC": 7,
+    }
+    jobs = sorted(jobs, key=lambda j: priority.get(j["id"], 99))
 
-    # Load existing partial results if resuming
     out_data: Dict[str, Any] = {
         "meta": {
             "start_date": START_DATE,
@@ -561,31 +599,43 @@ def main() -> None:
         },
         "results": {},
     }
-    if REPORT_PATH.exists():
-        try:
-            prev = json.load(open(REPORT_PATH, encoding="utf-8"))
-            if isinstance(prev.get("results"), dict):
-                out_data["results"] = prev["results"]
-                out_data["meta"]["coverage"] = coverage
-        except Exception:
-            pass
 
-    for scenario in ("S2_STD_FRICTION", "S3_RAW_FRICTION"):
-        print(f"\n[Loader] Loading 5Y feeds for {scenario}...", flush=True)
-        feed_cache = _load_feeds(["XAU/USD", "BTC/USD"], ["5m", "15m", "1h"], scenario)
-        for job in jobs:
-            if scenario not in job["scenarios"]:
-                continue
-            jid = job["id"]
-            out_data["results"].setdefault(jid, {})
-            if scenario in out_data["results"][jid]:
-                print(f"  [Skip] Already completed: {jid} [{scenario}]", flush=True)
-                continue
-            summary = _run_single(job, scenario, feed_cache)
-            out_data["results"][jid][scenario] = summary
-            REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-            with open(REPORT_PATH, "w", encoding="utf-8") as f:
-                json.dump(out_data, f, indent=2)
+    tasks: List[Tuple[Dict[str, Any], str]] = []
+    jobs_dir = ROOT_DIR / "reports" / "5y_jobs"
+    for job in jobs:
+        for scenario in job["scenarios"]:
+            jf = jobs_dir / f"{job['id']}__{scenario}.json"
+            if jf.exists():
+                try:
+                    out_data["results"].setdefault(job["id"], {})[scenario] = json.load(open(jf, encoding="utf-8"))
+                    print(f"  [Cached] {job['id']} [{scenario}]", flush=True)
+                    continue
+                except Exception:
+                    pass
+            tasks.append((job, scenario))
+
+    print(f"\n[Runner] Executing {len(tasks)} pending 5Y jobs with --workers {args.workers}...\n", flush=True)
+    if tasks:
+        if args.workers <= 1:
+            for t in tasks:
+                jid, sc, summ = _worker_run_job(t)
+                out_data["results"].setdefault(jid, {})[sc] = summ
+                REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+                with open(REPORT_PATH, "w", encoding="utf-8") as f:
+                    json.dump(out_data, f, indent=2)
+        else:
+            with ProcessPoolExecutor(max_workers=args.workers) as ex:
+                futs = [ex.submit(_worker_run_job, t) for t in tasks]
+                for fut in as_completed(futs):
+                    jid, sc, summ = fut.result()
+                    out_data["results"].setdefault(jid, {})[sc] = summ
+                    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+                    with open(REPORT_PATH, "w", encoding="utf-8") as f:
+                        json.dump(out_data, f, indent=2)
+
+    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(REPORT_PATH, "w", encoding="utf-8") as f:
+        json.dump(out_data, f, indent=2)
 
     _print_table("TABLE 1: S2_STD_FRICTION (Standard / Standard Cent)", "S2_STD_FRICTION", out_data["results"])
     _print_table("TABLE 2: S3_RAW_FRICTION (Raw Spread)", "S3_RAW_FRICTION", out_data["results"])

@@ -33,13 +33,13 @@
   "min_pillars_required": 5,
   "batch_lot_size": 60.0,
   "allow_same_tf_trades": false,
-  "allow_diff_strat_same_tf": false,
+  "allow_diff_strat_same_tf": true,
   "breakeven_mode": "tight",
   "active_sessions": [
     "London Session",
     "New York Session"
   ],
-  "htf_filter_enabled": false,
+  "htf_filter_enabled": true,
   "recommended_mode": false,
   "active_strategy_mode": "M5_VWAP_PULLBACK_M1_LIMIT",
   "active_strategies": [
@@ -82,7 +82,7 @@
       "tp1_pct": 85.0
     }
   },
-  "smart_solution_enabled": false,
+  "smart_solution_enabled": true,
   "max_daily_loss_pct": 3.0,
   "enforce_daily_cb_all_strategies": true,
   "max_consecutive_sl_per_strategy_day": 3,
